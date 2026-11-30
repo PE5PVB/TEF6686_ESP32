@@ -77,8 +77,8 @@ The DP-666 keypad works with the screen off.
 ## Building
 
 PlatformIO: `pio run`. The flags in `platformio.ini` make an English-only build without the games and
-splash screen so that eSpeak fits in flash. `upload_port` in `platformio.ini` is set for the author's
-computer: change or remove it.
+splash screen so that eSpeak fits in flash. The serial port is found automatically; with several
+serial devices use `pio run -t upload --upload-port COM5`.
 
 - eSpeak NG is vendored in `lib/espeak-ng`, from
   [pschatzmann/arduino-espeak-ng](https://github.com/pschatzmann/arduino-espeak-ng).
