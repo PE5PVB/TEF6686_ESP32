@@ -1,5 +1,6 @@
 #include "audiocues.h"
 #include "TEF668X.h"
+#include "speech.h"
 
 extern TEF6686 radio;
 extern bool setupmode;
@@ -13,13 +14,17 @@ static bool cuesOff() {
 // radio.tone() unmutes the audio, so the mute is put back when it was on
 static void cueTone(uint16_t ms, uint16_t hz) {
   morseStop();
+  if (speechBeforePlay) speechBeforePlay();     // speech build: no SSB volume boost on the beeps
   radio.tone(ms, CUE_LEVEL, hz);
+  if (speechAfterPlay) speechAfterPlay();
   if (radio.mute) radio.setMute();
 }
 
 static void cueTwoTones(uint16_t first, uint16_t second) {
   morseStop();
+  if (speechBeforePlay) speechBeforePlay();
   radio.tone(35, CUE_LEVEL, first);
+  if (speechAfterPlay) speechAfterPlay();
   delay(10);
   cueTone(45, second);
 }

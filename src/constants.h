@@ -397,10 +397,15 @@
 
 static const char* const unitString[] = {"dBμV", "dBf", "dBm"};
 static const char* const FreqFont[] = {"Classic", "Roubenstil", "Motoya", "Aura2", "Modern"};
+#ifdef SPEECH_SINGLE_THEME            // speech build: one colour theme
+static const char* const Theme[] = {"Essence"};
+#else
 static const char* const Theme[] = {"Essence", "Cyan", "Crimson", "Monochrome", "Volcano", "Dendro", "Sakura", "Whiteout", "Tangerine", "Ocean", "Indigo", "Queer", "GoldBrite", "Bubblegum", "Aurora", "Ember", "Glacier"};
+#endif
 static const char* const Skin[] = {"Essential"};
 static const char* BWButtonLabelsFM[] = {"56 kHz", "64 kHz", "72 kHz", "84 kHz", "97 kHz", "114 kHz", "133 kHz", "151 kHz", "168 kHz", "184 kHz", "200 kHz", "217 kHz", "236 kHz", "254 kHz", "287 kHz", "311 kHz", "Auto", "iMS", "EQ"};
-static const char* BWButtonLabelsAM[] = {"3 kHz", "4 kHz", "6 kHz", "8 kHz"};
+static const char* BWButtonLabelsAM[] = {"3 kHz", "4 kHz", "6 kHz", "8 kHz", "LSB", "USB", "AM", "Wide"};   // width, mode, wide audio
+#define AM_BW_BUTTONS 8
 
 // Memory channel database
 typedef struct {
@@ -416,7 +421,7 @@ enum LONGBANDBUTTONPRESS {
   STANDBY = 0, SCREENOFF
 };
 
-enum menupage {INDEX, MAINSETTINGS, AUDIOSETTINGS, DISPLAYSETTINGS, RDSSETTINGS, FMSETTINGS, AMSETTINGS, CONNECTIVITY, DXMODE, AUTOMEM, SCREENSETTINGS, DEVICESETTINGS
+enum menupage {INDEX, MAINSETTINGS, AUDIOSETTINGS, DISPLAYSETTINGS, RDSSETTINGS, FMSETTINGS, AMSETTINGS, CONNECTIVITY, DXMODE, AUTOMEM, SCREENSETTINGS, DEVICESETTINGS, SPEECHSETTINGS
               };
 
 enum AUTOMEMPIMODES {
