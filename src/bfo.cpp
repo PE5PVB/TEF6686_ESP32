@@ -16,13 +16,8 @@
 #include "soc/gpio_struct.h"
 
 static uint32_t bfoHz = 0;
-static gpio_drive_cap_t bfoDrive = GPIO_DRIVE_CAP_0;
+static const gpio_drive_cap_t bfoDrive = GPIO_DRIVE_CAP_0;   // weakest: BOOT may be pressed while it runs
 
-// The converter test asks for full strength for a few seconds; normally the weakest (BOOT may be pressed).
-void bfoSetStrong(bool strong) {
-  bfoDrive = strong ? GPIO_DRIVE_CAP_3 : GPIO_DRIVE_CAP_0;
-  gpio_set_drive_capability(GPIO_NUM_0, bfoDrive);
-}
 static bool bfoOn = false;
 
 uint32_t bfoFrequency() { return bfoOn ? bfoHz : 0; }
@@ -76,11 +71,4 @@ void bfoStop() {
   rtc_clk_apll_enable(false);
   bfoOn = false;
   DBG("[bfo] off\n");
-}
-
-// Switches the BFO output on and off without reprogramming the APLL (used as AM modulation in the detector test).
-void bfoGate(bool on) {
-  if (!bfoOn) return;
-  if (on) PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO0_U, FUNC_GPIO0_CLK_OUT1);
-  else { PIN_FUNC_SELECT(PERIPHS_IO_MUX_GPIO0_U, PIN_FUNC_GPIO); GPIO.enable_w1ts = 1; GPIO.out_w1tc = 1; }
 }

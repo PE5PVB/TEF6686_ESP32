@@ -312,14 +312,6 @@ void TEF6686::init(byte TEF) {
     if (devTEF_APPL_Get_Operation_Status(&bootstatus)) break;
     delay(5);
   }
-  if (bootstatus != 0) {               // speech build: running already (an ESP-only restart): it may still have the
-    Tuner_Reset();                     // shifted clock of extended short wave, so it is started from scratch
-    delay(50);
-    for (uint8_t retry = 0; retry < 40; retry++) {
-      if (devTEF_APPL_Get_Operation_Status(&bootstatus) && bootstatus == 0) break;
-      delay(10);
-    }
-  }
   if (bootstatus == 0) {
     Tuner_Patch(TEF);
     delay(50);
@@ -368,13 +360,10 @@ void TEF6686::SetFreq(uint16_t frequency) {
   currentfreq2 = frequency;
 }
 
-int16_t amTuneOffset = 0;   // kHz; experimental LSB/USB in the speech build tunes beside the carrier
-
-bool amClockShift = false;  // speech build: TEF told 9.216 MHz with a 12 MHz crystal, so it is tuned x1.302
+int16_t amTuneOffset = 0;   // kHz; LSB/USB in the speech build tunes beside the carrier
 
 void TEF6686::SetFreqAM(uint16_t frequency) {
   uint32_t f = frequency + amTuneOffset;
-  if (amClockShift) f = (f * 9216UL + 6000) / 12000;     // what the TEF has to be told for the real frequency
   devTEF_Radio_Tune_AM (f);
 }
 

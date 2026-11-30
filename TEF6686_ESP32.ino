@@ -31,44 +31,21 @@ using fs::FS;
 #else
 #define SPRITE_BPP 16
 #endif
-#ifdef SPEECH_AIR_EXPERIMENT
-// Experimental bands on the FM receiver (see ToggleBand): 1 = air 118 - 137 MHz, 2 = VHF 136 - 174 MHz.
-struct ExBand { const char *name; uint32_t low, high, step; };
-static const ExBand exBands[3] = {{"", 0, 0, 0}, {"Air band", 118000, 136975, 25000}, {"V H F", 136000, 140500, 5000}};
-byte exBand = 0;
-uint32_t exHz[3] = {0, 118100000UL, 136000000UL};   // in Hz, so 12.5 kHz steps stay exact
-unsigned int airSavedFM;
-bool airAM = false;                     // air band: AM detector from the signal level (BW short press)
-#endif
 bool speechAFJumped = false;            // the last frequency change came from an AF switch
-bool amWide = false;
-bool amCar = false;
+bool amWide = false;                    // AM "wide audio": the TEF's weak-signal treble/bass cut and softmute off
+bool amCar = false;                     // AM noise reduction (AM settings), NXP field values
 bool speechBrief = false, speechSignalAfterTune = false, speechHourly = false;   // screen reader settings
 bool speechAutoRT = false;
 byte speechTuneDelayIdx = 1;            // 0 short 250 ms, 1 normal 450 ms, 2 long 900 ms
 #define speechTuneDelay() ((uint32_t)(speechTuneDelayIdx == 0 ? 250 : speechTuneDelayIdx == 2 ? 900 : 450))
-bool screenDarkSet = true;              // screen reader: panel and backlight off (on by default)                     // AM car-style noise reduction (AM settings), NXP field values                    // AM "wide audio": the TEF's weak-signal treble/bass cut and softmute off, +6 dB
+bool screenDarkSet = true;              // screen reader: screen curtain (on by default)
 static const int EE_AM_WIDE = 2305;     // a byte of the removed games' scores; 0xA5 = on
 
 byte ssbMode = 0, ssbOpen = 0;          // experimental: 1 = LSB, 2 = USB (AM receiver, 3 kHz filter, tuned 1 kHz beside)
 extern int16_t amTuneOffset;
-extern bool amClockShift;
 int16_t ssbFineHz = 0;                  // SSB fine tuning beside the 1 kHz grid, -500 .. +499 Hz
 void bfoStart(uint32_t hz);
 void bfoStop();
-void bfoSetStrong(bool strong);
-void bfoGate(bool on);
-#ifdef SPEECH_AIR_EXPERIMENT
-#define airMode (exBand != 0)
-static const uint32_t EX_IF_HZ = 70000000UL;   // (converter test only)
-// Clock trick: the DP-666 crystal is 12 MHz; declared as 9.216 MHz, the TEF tunes 12 / 9.216 = 1.302 times higher
-// than it believes, so its 65 - 108 MHz check covers 84.6 - 140.6 MHz for real.
-static const uint32_t XTAL_REAL = 12000000UL;
-uint32_t XTAL_CLAIM = 9216000UL;       // a value the TEF supports; the 12 MHz crystal makes it tune 1.302 x higher
-bool tefShifted = false;
-#define EX_BANDS_IN_CYCLE 0             // the owner dropped the air / VHF experiment (2026-11-29)
-#define airKHz (exHz[exBand] / 1000)
-#endif
 #ifdef SPEECH_NO_CJK_FONTS            // speech build: room for the voice; Chinese menus use the regular fonts
 #define FONT16_CHS FONT16
 #define FONT28_CHS FONT28
@@ -1235,14 +1212,6 @@ void setup() {
 
 // The frequency as it is shown, for the voice.
 static String speechFrequencyText() {
-#ifdef SPEECH_AIR_EXPERIMENT
-  if (airMode) {
-    uint32_t hz = exHz[exBand];
-    String k = String(hz % 1000000UL / 100 + 10000).substring(1);   // four decimals: 145.5125
-    while (k.length() > 1 && k.endsWith("0")) k.remove(k.length() - 1);
-    return String(hz / 1000000UL) + (k == "0" ? "" : "." + k) + " megahertz" + (airAM ? ", A M" : "");
-  }
-#endif
   if (band == BAND_FM || band == BAND_OIRT) {
     unsigned int f = band == BAND_FM ? frequency + ConverterSet * 100 : frequency_OIRT;   // as on the display
     String dec = String(f % 100 + 100).substring(1);   // two decimals, trailing zero dropped
@@ -1285,19 +1254,13 @@ static void speechWatchFrequency() {
   if (wasAway) { wasAway = false; pending = true; changedAt = millis() - speechTuneDelay(); }   // back on the main screen
   const uint32_t key = (uint32_t)tunemode << 28 ^ (uint32_t)memorypos << 20 ^ band * 1000000UL +
                        (band == BAND_OIRT ? frequency_OIRT : band == BAND_FM ? frequency : frequency_AM) ^ ((uint32_t)(ssbFineHz + 1000) << 10)
-#ifdef SPEECH_AIR_EXPERIMENT
-                       ^ (airMode ? exHz[exBand] / 100 : 0)
-#endif
                        ;
   if (key != lastKey) { lastKey = key; changedAt = millis(); pending = true; psPending = band < BAND_GAP; psSeen = ""; return; }
   if (pending && millis() - changedAt >= speechTuneDelay() && !seek) {
     pending = false;
     String s;
     byte shownBand = band;
-#ifdef SPEECH_AIR_EXPERIMENT
-    if (airMode) shownBand = 100 + exBand;   // experimental band
-#endif
-    if (shownBand != lastBand) { s = String(shownBand >= 100 ? exBands[shownBand - 100].name : speechBandName(shownBand)) + ", "; lastBand = shownBand; }
+    if (shownBand != lastBand) { s = String(speechBandName(shownBand)) + ", "; lastBand = shownBand; }
     if (tunemode != lastMode) {
       static const char *const modes[] = {"Manual", "Auto", "Memory", "Broadcast band"};
       if (tunemode < sizeof(modes) / sizeof(modes[0]) && tunemode != TUNE_MEM) s += String(modes[tunemode]) + ", ";
@@ -1634,9 +1597,6 @@ static String speechRTPlusText() {
 struct SpeechItem { const char *name; String (*value)(); bool rdsOnly; };
 static const SpeechItem speechMainItems[] = {
   {"Frequency", []() -> String {
-#ifdef SPEECH_AIR_EXPERIMENT
-    if (airMode) return String(exBands[exBand].name) + ", " + speechFrequencyText();
-#endif
     return String(speechBandName(band)) + ", " + speechFrequencyText(); }, false},
   {"Station", []() -> String { return speechOr(radio.rds.stationName, "no name"); }, true},
   {"Radio text", []() -> String { String t = radio.rds.stationText + " " + radio.rds.stationText32; return speechOr(t, "none"); }, true},
@@ -1750,11 +1710,6 @@ static void speechReaderLive() {
 void loop() {
   if (ssbMode && band < BAND_GAP) { ssbMode = 0; amTuneOffset = 0; bfoStop(); radio.setVolume(VolSet); applyAMAudio(); }
   if (ssbMode) bfoStart((uint32_t)frequency_AM * 1000UL + ssbFineHz);   // the carrier on the dial frequency
-#ifdef SPEECH_AIR_EXPERIMENT
-  if (airMode && (band != BAND_FM || frequency != exClaimed(exHz[exBand]))) { exBand = 0; bfoStop(); }   // retuned elsewhere
-  if (exBand != 1) airAM = false;
-  airLog();
-#endif
   {
     static uint32_t heapLogAt = 0;   // speech build diagnostics
     if (millis() - heapLogAt > 3000) { heapLogAt = millis(); DBG("[heap] %u free, largest %u, min ever %u, wifi=%d\n", ESP.getFreeHeap(), heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), ESP.getMinFreeHeap(), wifi); }
@@ -1770,9 +1725,6 @@ void loop() {
   speechWatchView();
   speechReaderLive();
   speechService();
-#ifdef SPEECH_AIR_EXPERIMENT
-  if (airAM && !menu && !BWtune && !freqkeypadtune && !freqBandPicker && !speechBusy() && rotary == 0) levelAMRun();
-#endif
   morseStep();
   wifiPoll();
 
@@ -2648,269 +2600,7 @@ void FMjumptoAM() {
 #endif
 }
 
-#ifdef SPEECH_AIR_EXPERIMENT
-// Experimental air band (118 - 137 MHz) on the FM receiver: BAND steps FM -> Air -> AM bands. The TEF6686 is
-// specified for 65 - 108 MHz and its FM demodulator does not detect AM, so this is a test of what comes through.
-// Converter without wires: GPIO0 radiates a local oscillator; it mixes with the air / VHF signal in the TEF's input
-// stage, and the product at 70 MHz is received as usual. Air: LO = f - 70 MHz (48 - 67 MHz). VHF: the LO's 3rd
-// harmonic is used, LO = (f - 70 MHz) / 3.
-static uint32_t exLOHz(uint32_t t) { return t - EX_IF_HZ <= 60000000UL ? t - EX_IF_HZ : (t - EX_IF_HZ) / 3; }
-static uint16_t exClaimed(uint32_t realHz) {     // what the TEF has to be told, in its 10 kHz units
-  return (uint16_t)(((uint64_t)realHz * XTAL_CLAIM / XTAL_REAL + 5000) / 10000);
-}
-// Full restart of the TEF with another declared clock (the reference can only be set at start-up).
-static void tefRestartClock(uint32_t claimHz) {
-  Tuner_Reset();
-  delay(50);
-  uint8_t st = 1;
-  for (byte r = 0; r < 40 && !(devTEF_APPL_Get_Operation_Status(&st) && st == 0); r++) delay(10);
-  Tuner_Patch(TEF);
-  delay(50);
-  Tuner_Init_ClockHz(claimHz, 0);
-  radio.power(1);
-  Tuner_Init(tuner_init_tab);
-  radio.power(0);                    // normal operation and a preset tune: wakes the receiver (jump tunes alone do not)
-  delay(50);
-  applyRadioSettings();
-  radio.setUnMute();
-  DBG("[clock] TEF restarted, declared %lu Hz (boot status %u)\n", (unsigned long)claimHz, st);
-}
-static void exApplyTuning() {
-  frequency = exClaimed(exHz[exBand]);
-  radio.SetFreq(frequency);
-}
-
-static void airTune(int dir) {
-  const ExBand &e = exBands[exBand];
-  uint32_t &hz = exHz[exBand];
-  hz += dir * (int32_t)e.step;
-  if (hz > e.high * 1000UL) hz = e.low * 1000UL; else if (hz < e.low * 1000UL) hz = e.high * 1000UL;
-  exApplyTuning();
-  radio.clearRDS(fullsearchrds);
-  ShowFreq(0);
-  levelAMReset();
-}
-static void airApply() {           // narrowest filter, mono, tuned through the clock trick
-  if (!tefShifted) { tefRestartClock(XTAL_CLAIM); tefShifted = true; }
-  radio.setFMBandw(56);
-  radio.setMono(true);
-  exApplyTuning();
-}
-static void airLog() {
-  static uint32_t at = 0;
-  if (!airMode || millis() - at < 1000) return;
-  at = millis();
-  DBG("[%s] %lu Hz (LO %lu, TEF %u): level %d.%d dBuV, USN %u, WAM %u, offset %d, bandwidth %u kHz, mute %d, SQ %d, squelch %d/%d, usesquelch %d\n", exBands[exBand].name, (unsigned long)exHz[exBand], (unsigned long)exLOHz(exHz[exBand]), frequency,
-                SStatus / 10, abs(SStatus % 10), USN, WAM, OStatus, BW, radio.mute, SQ, Squelch, SquelchShow, usesquelch);
-}
-#endif
-
-// Tuning test for the experimental bands: the BFO (a square wave on GPIO0) also radiates its 3rd harmonic, so a
-// BFO at a third of the frequency is a small test transmitter. The level is measured with it off and on, at 100 MHz
-// (inside the TEF's range, as a control) and at the air / VHF frequency.
-static int16_t tuningTestLevel(uint16_t tef, uint32_t beaconHz) {
-  if (beaconHz) bfoStart(beaconHz); else bfoStop();
-  radio.SetFreq(tef);
-  delay(200);
-  int32_t sum = 0;
-  for (byte i = 0; i < 10; i++) {
-    int16_t lv, off; uint16_t usn, wam, bw, mod; int8_t snr;
-    radio.getStatus(lv, usn, wam, off, bw, mod, snr);
-    sum += lv;
-    delay(25);
-  }
-  return sum / 10;
-}
-
-// Harmonic search: can the TEF receive the target on a harmonic of its local oscillator? The test transmitter (BFO
-// 3rd harmonic) sits on the target; the FM receiver is swept around target / 2 and the AM receiver around
-// target / 5, and the strongest rise of the level over the transmitter-off level is reported.
-static int16_t levelNow(bool am) {
-  int16_t lv, off; uint16_t a, b2, bw, mod; int8_t snr;
-  if (am) radio.getStatusAM(lv, a, b2, off, bw, mod, snr); else radio.getStatus(lv, a, b2, off, bw, mod, snr);
-  return lv;
-}
-// Result through gain/at (Arduino's prototype generator cannot return a struct defined in the .ino).
-static void harmonicSweep(bool am, uint32_t centre, uint32_t span, uint32_t step, uint32_t beaconHz, int16_t &gain, uint32_t &at) {
-  // centre/span/step in the receiver's own units: FM 10 kHz, AM kHz
-  struct { int16_t gain; uint32_t at; } r = {-999, 0};
-  if (am) { radio.setAMBandw(8); } else radio.setFMBandw(56);
-  for (int pass = 0; pass < 2; pass++) {     // pass 0: transmitter off (noise per point), pass 1: on
-    if (pass) bfoStart(beaconHz); else bfoStop();
-    static int16_t off[201];
-    int i = 0;
-    for (uint32_t f = centre - span; f <= centre + span && i < 201; f += step, i++) {
-      if (am) radio.SetFreqAM(f); else radio.SetFreq(f);
-      delay(am ? 60 : 40);
-      int16_t lv = levelNow(am);
-      if (!pass) off[i] = lv;
-      else if (lv - off[i] > r.gain) { r.gain = lv - off[i]; r.at = f; }
-      if (speechAbortCheck && speechAbortCheck()) { bfoStop(); gain = -999; at = 0; return; }
-    }
-  }
-  bfoStop();
-  gain = r.gain; at = r.at;
-}
-
-// Converter test without any outside signal: the backlight pin (GPIO2) makes 40 MHz, whose 3rd harmonic is a test
-// signal at 120 MHz. The TEF listens at 70 MHz. The product appears only when the oscillator on GPIO0 is on as well,
-// so the level with both on, over the higher of the two alone, shows whether the mixing works.
-// Test signal source: the display's SPI clock (GPIO18) runs continuously from the other core, with the display
-// deselected. Its 3rd harmonic is the test signal (26.67 MHz -> 80 MHz, received directly; 40 MHz -> 120 MHz).
-static volatile bool spiTestRun = false, spiTestDone = true;
-static uint32_t spiTestHz = 0;
-static void spiTestTask(void *) {
-  static uint8_t zeros[256] = {0};
-  digitalWrite(TFT_CS, HIGH);
-  SPI.beginTransaction(SPISettings(spiTestHz, MSBFIRST, SPI_MODE0));
-  while (spiTestRun) SPI.writeBytes(zeros, sizeof zeros);
-  SPI.endTransaction();
-  spiTestDone = true;
-  vTaskDelete(nullptr);
-}
-static void spiTest(uint32_t hz) {
-  if (spiTestRun) { spiTestRun = false; while (!spiTestDone) delay(1); }
-  if (!hz) return;
-  spiTestHz = hz;
-  spiTestRun = true;
-  spiTestDone = false;
-  xTaskCreatePinnedToCore(spiTestTask, "spitest", 3072, nullptr, 1, nullptr, 0);
-}
-
-static int16_t convLevel(uint32_t rfHz, uint32_t lo) {
-  spiTest(rfHz);
-  if (lo) bfoStart(lo); else bfoStop();
-  delay(250);
-  int32_t sum = 0;
-  for (byte i = 0; i < 10; i++) { sum += levelNow(false); delay(25); }
-  return sum / 10;
-}
-
-// Band edge test: where does reception stop above 108 MHz? The test transmitter (BFO on GPIO0, full strength,
-// 3rd harmonic) is put on each frequency and the TEF tuned to it. A cliff right after 108.0 MHz points to the tuning
-// limit in the chip's ROM; a gradual fall points to the input filter.
-// Clock trick test: the test transmitter (BFO 3rd harmonic, full strength) on real 100, 118.1, 125 and 137 MHz, the
-// TEF told the shifted frequency. A rise at 118 - 137 means the TEF really tunes there.
-// Clock test: how far can the declared clock go before the TEF stops working? For each value the TEF restarts, and
-// the test transmitter (BFO 3rd harmonic) is measured at a real 100 MHz (does the chip work at all?) and at a real
-// 118.1 MHz where the shift reaches it. The lowest value that works is kept for the air band.
-// Clock trick test with the values the TEF supports: 12 MHz (true, control) and 9.216 MHz (x1.302). The test
-// transmitter (BFO 3rd harmonic) is put on real 100, 118.1, 125 and 137 MHz, the TEF told the shifted frequency.
-// AM detector test: the test transmitter on the air frequency in use, switched on and off at 150 - 2000 Hz, and the
-// detector's response read out (how much of each tone gets through, against 150 Hz).
-static void airTuningTest() {
-  while (digitalRead(BWBUTTON) == LOW) delay(10);
-  delay(100);
-  rotary = 0;
-  speechSayNow("A M detector test. Do not press boot.");
-  const uint32_t savedHz = exHz[exBand];
-  exHz[exBand] = 136975000UL;               // the strongest point of the test transmitter (+46 dB at 137 MHz)
-  exApplyTuning();
-  bfoSetStrong(true);
-  bfoStart(exHz[exBand] / 3);
-  delay(300);
-  static const uint16_t tones[] = {150, 300, 600, 1000, 1500, 2000};
-  int16_t dB[6];
-  levelAMResponse(bfoGate, tones, 6, dB);
-  bfoStop();
-  bfoSetStrong(false);
-  exHz[exBand] = savedHz;
-  exApplyTuning();
-  String say;
-  for (byte i = 0; i < 6; i++) say += String(tones[i]) + " hertz " + String(dB[i]) + ". ";
-  speak(say);
-}
-
-// AM range test: where does the AM receiver stop, and do the clock tricks move it? The test transmitter is the BFO on
-// GPIO0 at its fundamental (full strength). Normal 12 MHz clock: 10 - 30 MHz. Declared 9.216 MHz (x1.302): real 28 -
-// 33 MHz. Declared 4 MHz (x3): real 30 - 60 MHz. The radio restarts afterwards to put everything back.
-static int16_t amLevelAt(uint16_t khz, uint32_t beaconHz) {
-  if (beaconHz) bfoStart(beaconHz); else bfoStop();
-  radio.SetFreqAM(khz);
-  delay(250);
-  int32_t sum = 0;
-  for (byte i = 0; i < 8; i++) {
-    int16_t lv, off; uint16_t a, b2, bw, mod; int8_t snr;
-    radio.getStatusAM(lv, a, b2, off, bw, mod, snr);
-    sum += lv;
-    delay(25);
-  }
-  return sum / 8;
-}
-static void amRangeTest() {
-  while (digitalRead(BWBUTTON) == LOW) delay(10);
-  delay(100);
-  rotary = 0;
-  speechSayNow("A M range test, about a minute. Do not press boot.");
-  ssbMode = 0; amTuneOffset = 0;
-  bfoSetStrong(true);
-  String say;
-  struct Step { uint32_t claim; uint32_t realKHz; };
-  const Step steps[] = {
-    {12000000UL, 26900}, {12000000UL, 27000},
-    {9216000UL, 10000}, {9216000UL, 27000}, {9216000UL, 27250}, {9216000UL, 27500}, {9216000UL, 27750}, {9216000UL, 28000},
-    {9216000UL, 28250}, {9216000UL, 28500}, {9216000UL, 28750}, {9216000UL, 29000}, {9216000UL, 29250}, {9216000UL, 29500},
-    {9216000UL, 29750}, {9216000UL, 30000}};
-  amClockShift = false;
-  uint32_t clock = 0;
-  for (const Step &st : steps) {
-    if (st.claim != clock) {
-      clock = st.claim;
-      tefRestartClock(clock);
-      say += clock == 12000000UL ? "Normal. " : clock == 9216000UL ? "Times 1.3. " : "Times 3. ";
-    }
-    uint16_t told = (uint16_t)((uint64_t)st.realKHz * clock / XTAL_REAL);
-    // no limit here: whether the TEF takes more than 27 MHz is what is measured
-    int16_t off = amLevelAt(told, 0), on = amLevelAt(told, st.realKHz * 1000UL);
-    int d = (on - off) / 10;
-    DBG("[AM range] clock %lu: real %lu kHz (told %u): %d -> %d, %+d dB\n", (unsigned long)clock, (unsigned long)st.realKHz, told, off, on, d);
-    say += String(st.realKHz / 1000) + (st.realKHz % 1000 ? "." + String(st.realKHz % 1000 / 100) : "") + ": " + String(d) + ". ";
-    if (speechAbortCheck && speechAbortCheck()) { say = "Stopped. " + say; break; }
-  }
-  bfoStop();
-  bfoSetStrong(false);
-  speechSayNow(say);
-  delay(500);
-  ESP.restart();                       // back to the true clock and all settings
-}
-
-// LW low edge test at the normal clock: the test transmitter (BFO fundamental) on 150 down to 30 kHz.
-static void lwRangeTest() {
-  while (digitalRead(BWBUTTON) == LOW) delay(10);
-  delay(100);
-  rotary = 0;
-  speechSayNow("Long wave range test. Do not press boot.");
-  ssbMode = 0; amTuneOffset = 0;
-  bfoSetStrong(true);
-  const uint16_t ks[] = {150, 144, 140, 130, 100, 70, 50, 30};
-  String say;
-  for (uint16_t k : ks) {
-    int16_t off = amLevelAt(k, 0), on = amLevelAt(k, k * 1000UL);
-    int d = (on - off) / 10;
-    DBG("[LW range] %u kHz: %d -> %d, %+d dB\n", k, off, on, d);
-    say += String(k) + ": " + String(d) + ". ";
-  }
-  bfoStop();
-  bfoSetStrong(false);
-  radio.SetFreqAM(frequency_AM);
-  speak(say);
-}
-
 void ToggleBand(byte nowBand) {
-#ifdef SPEECH_AIR_EXPERIMENT
-  if (EX_BANDS_IN_CYCLE && nowBand == BAND_FM && exBand < 2) {   // FM -> Air -> VHF (switched off)
-    if (exBand == 0) airSavedFM = frequency;
-    exBand++;
-    if (exBand == 1) airAM = true;               // air is AM: the level detector
-    frequency = exClaimed(exHz[exBand]);         // airApply() restarts the TEF with the shifted clock
-    return;
-  }
-  if (exBand) {                                  // VHF -> on as from FM
-    exBand = 0;
-    bfoStop();
-    frequency = airSavedFM;
-  }
-#endif
   switch (nowBand) {
 #ifdef HAS_AIR_BAND
     case BAND_LW:
@@ -3090,11 +2780,7 @@ void StoreFrequency() {
     case BAND_AIR: freqold = frequency_AIR; frequency_AM = frequency_AIR; break;
 #endif
   }
-#ifdef SPEECH_AIR_EXPERIMENT
-  EEPROM.writeUInt(EE_UINT16_FREQUENCY_FM, airMode ? airSavedFM : frequency);
-#else
   EEPROM.writeUInt(EE_UINT16_FREQUENCY_FM, frequency);
-#endif
   EEPROM.writeUInt(EE_UINT16_FREQUENCY_OIRT, frequency_OIRT);
   EEPROM.writeUInt(EE_UINT16_FREQUENCY_AM, frequency_AM);
   EEPROM.writeByte(EE_BYTE_BAND, band);
@@ -3622,17 +3308,8 @@ void BWButtonPress() {
         while (digitalRead(BWBUTTON) == LOW && counter - counterold <= 1000) counter = millis();
 
         if (counter - counterold < 1000) {
-#ifdef SPEECH_AIR_EXPERIMENT
-          if (airMode && exBand == 1) {      // air band: BW switches the experimental AM detector
-            airAM = !airAM;
-            speak(airAM ? "A M on" : "A M off");
-          } else
-#endif
           BWSelectorOpen();
         } else {
-#ifdef SPEECH_AIR_EXPERIMENT
-          if (airMode) airTuningTest(); else      // air / VHF: long BW press runs the tuning test
-#endif
           if (band == BAND_FM || band == BAND_OIRT) {
             doStereoToggle();
           } else {
@@ -4023,12 +3700,6 @@ void KeyUp() {
     ssbFine(1);
     return;
   }
-#ifdef SPEECH_AIR_EXPERIMENT
-  if (airMode && !scandxmode && !afscreen && !rdsstatscreen && !BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
-    airTune(1);
-    return;
-  }
-#endif
   if (scandxmode) {
     ShowFreq(5);
     ShowFreq(0);
@@ -4111,12 +3782,6 @@ void KeyDown() {
     ssbFine(-1);
     return;
   }
-#ifdef SPEECH_AIR_EXPERIMENT
-  if (airMode && !scandxmode && !afscreen && !rdsstatscreen && !BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
-    airTune(-1);
-    return;
-  }
-#endif
   if (scandxmode) {
     ShowFreq(5);
     ShowFreq(0);
@@ -6671,9 +6336,6 @@ void doBandToggle() {
     radio.clearRDS(fullsearchrds);
     StoreFrequency();
     SelectBand();
-#ifdef SPEECH_AIR_EXPERIMENT
-    if (airMode) airApply(); else if (band == BAND_FM && StereoToggle) radio.setMono(false);
-#endif
     cuePosition(band < BAND_GAP ? band : band - 1, 6);  // OIRT, FM, LW, MW, SW, AIR
     MorseFrequency(true);
     if (XDRGTKUSB || XDRGTKTCP) {

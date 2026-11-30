@@ -23,10 +23,6 @@ bool speechBusy();                          // something is queued, being render
 void speechStop();
 void speechRepeat();                        // the last phrase again
 String speechTakeEarly();                   // what was said before the engine started (boot messages)
-void levelAMRun();                          // experimental AM detector from the signal level (air band)
-void levelAMReset();                        // after retuning: the squelch learns the noise floor again
-bool levelAMOpen();
-void levelAMResponse(void (*gate)(bool), const uint16_t *tones, uint8_t count, int16_t *dB);                          // drop what is queued or playing
 bool speechEnabled();
 void speechSetEnabled(bool on);
 void speechSetRate(int wordsPerMinute);     // 80 - 900 (above 450: eSpeak at 400 + sonic)
