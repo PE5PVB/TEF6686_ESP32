@@ -14,3 +14,15 @@ build/
 Thumbs.db
 /.claude
 /.vscode
+
+# DP-666 speech build: unused eSpeak language headers (142 MB), see lib/espeak-ng/src/espeak-ng-data.h
+lib/espeak-ng/src/data/**
+!lib/espeak-ng/src/data/
+!lib/espeak-ng/src/data/lang/
+!lib/espeak-ng/src/data/lang/gmw/
+!lib/espeak-ng/src/data/en_dict.h
+!lib/espeak-ng/src/data/phontab.h
+!lib/espeak-ng/src/data/phondata.h
+!lib/espeak-ng/src/data/intonations.h
+!lib/espeak-ng/src/data/phonindex.h
+!lib/espeak-ng/src/data/lang/gmw/en.h

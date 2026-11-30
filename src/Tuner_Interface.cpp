@@ -205,6 +205,20 @@ void Tuner_Init_Clock(byte xtal) {
   delay(100);
 }
 
+// Speech build experiment: any reference value. Declaring a lower clock than the crystal really has shifts every
+// tuned frequency up by real / declared (the chip's own 65 - 108 MHz check then covers higher real frequencies).
+void Tuner_Init_ClockHz(uint32_t hz, uint16_t type) {
+  unsigned char activate[] = {0x14, 0x00, 0x01};
+  Tuner_WriteBuffer(activate, 3);
+  delay(50);
+  unsigned char clockCmd[9] = {0x40, 0x04, 0x01, (unsigned char)(hz >> 24), (unsigned char)(hz >> 16),
+                               (unsigned char)(hz >> 8), (unsigned char)hz, (unsigned char)(type >> 8), (unsigned char)type};
+  Tuner_WriteBuffer(clockCmd, 9);
+  unsigned char enable[] = {0x40, 0x05, 0x01, 0x00, 0x01};
+  Tuner_WriteBuffer(enable, 5);
+  delay(100);
+}
+
 void Tuner_Init(const unsigned char *table) {
   const unsigned char *p = table;
   uint16_t i = 0;
