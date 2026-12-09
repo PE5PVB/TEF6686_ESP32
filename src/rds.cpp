@@ -863,12 +863,49 @@ void showCT() {
   hasCTold = radio.rds.hasCT;
 }
 
+// Draw the radio text, with the control codes (<0D>, <00>, ...) of the raw RT in ActiveColor
+// as long as RDS is received.
+// Everything else is drawn in the RDS colour that is passed in.
+static void drawRTString(TFT_eSprite &spr, const String &text, int x, int y, int color, int smooth) {
+  spr.setTextDatum(TL_DATUM);
+  if (radio.rds.rtbuffer) {
+    spr.setTextColor(color, smooth, false);
+    spr.drawString(text, x, y);
+    return;
+  }
+
+  int start = 0;
+  int len = text.length();
+  while (start < len) {
+    int pos = start;
+    while (pos < len && !(pos + 3 < len && text[pos] == '<' && isxdigit(text[pos + 1]) && isxdigit(text[pos + 2]) && text[pos + 3] == '>')) pos++;
+    if (pos > start) {
+      String part = text.substring(start, pos);
+      spr.setTextColor(color, smooth, false);
+      spr.drawString(part, x, y);
+      x += spr.textWidth(part);
+    }
+    if (pos < len) {
+      String code = text.substring(pos, pos + 4);
+      if (RDSstatus) spr.setTextColor(ActiveColor, ActiveColorSmooth, false); else spr.setTextColor(color, smooth, false);  // On RDS loss the codes grey out with the rest
+      spr.drawString(code, x, y);
+      x += spr.textWidth(code);
+      pos += 4;
+    }
+    start = pos;
+  }
+}
+
 void showRadioText() {
+  // With RT buffering off the control codes are shown as well (discussion #840)
+  String rt64 = radio.rds.rtbuffer ? radio.rds.stationText : radio.rds.stationTextCodes;
+  String rt32 = radio.rds.rtbuffer ? radio.rds.stationText32 : radio.rds.stationText32Codes;
+
   // Build the radio text string
   String RTString = String(
-                      radio.rds.stationText +
-                      (radio.rds.stationText.length() > 0 ? " " : "") +
-                      radio.rds.stationText32 +
+                      rt64 +
+                      (rt64.length() > 0 ? " " : "") +
+                      rt32 +
                       (radio.rds.hasEnhancedRT ? " eRT: " + String(radio.rds.enhancedRTtext) : "") +
                       "      "
                     );
@@ -882,31 +919,18 @@ void showRadioText() {
 
   if (!screenmute) {
     // Display RDS information if RT is available
-    if (radio.rds.hasRT &&
-        (radio.rds.stationText.length() > 0 || radio.rds.stationText32.length() > 0)) {
+    if (radio.rds.hasRT && (rt64.length() > 0 || rt32.length() > 0)) {
 
       // Determine whether to use advanced RDS mode
       if (advancedRDS && RDSSprite.textWidth(radio.trimTrailingSpaces(RTString)) < 165) {
         xPos = 0;
         RDSSprite.fillSprite(BackgroundColor);
-        RDSSprite.setTextDatum(TL_DATUM);
-        RDSSprite.setTextColor(
-          RDSstatus ? RDSColor : RDSDropoutColor,
-          RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth,
-          false
-        );
-        RDSSprite.drawString(RTString, xPos, 2);
+        drawRTString(RDSSprite, RTString, xPos, 2, RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth);
         RDSSprite.pushSprite(36, 220);
       } else if (!advancedRDS && RDSSprite.textWidth(radio.trimTrailingSpaces(RTString)) < 270) {
         xPos = 0;
         FullLineSprite.fillSprite(BackgroundColor);
-        FullLineSprite.setTextDatum(TL_DATUM);
-        FullLineSprite.setTextColor(
-          RDSstatus ? RDSColor : RDSDropoutColor,
-          RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth,
-          false
-        );
-        FullLineSprite.drawString(RTString, xPos, 2);
+        drawRTString(FullLineSprite, RTString, xPos, 2, RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth);
         FullLineSprite.fillRect(275, 0, 8, 19, BackgroundColor);
         FullLineSprite.drawLine(283, 0, 283, 19, FrameColor);
 
@@ -930,25 +954,13 @@ void showRadioText() {
 
           if (advancedRDS) {
             RDSSprite.fillSprite(BackgroundColor);
-            RDSSprite.setTextDatum(TL_DATUM);
-            RDSSprite.setTextColor(
-              RDSstatus ? RDSColor : RDSDropoutColor,
-              RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth,
-              false
-            );
-            RDSSprite.drawString(RTString, xPos, 2);
-            RDSSprite.drawString(RTString, xPos + RadiotextWidth, 2);
+            drawRTString(RDSSprite, RTString, xPos, 2, RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth);
+            drawRTString(RDSSprite, RTString, xPos + RadiotextWidth, 2, RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth);
             RDSSprite.pushSprite(36, 220);
           } else {
             FullLineSprite.fillSprite(BackgroundColor);
-            FullLineSprite.setTextDatum(TL_DATUM);
-            FullLineSprite.setTextColor(
-              RDSstatus ? RDSColor : RDSDropoutColor,
-              RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth,
-              false
-            );
-            FullLineSprite.drawString(RTString, xPos, 2);
-            FullLineSprite.drawString(RTString, xPos + RadiotextWidth, 2);
+            drawRTString(FullLineSprite, RTString, xPos, 2, RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth);
+            drawRTString(FullLineSprite, RTString, xPos + RadiotextWidth, 2, RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth);
             FullLineSprite.fillRect(275, 0, 8, 19, BackgroundColor);
             FullLineSprite.drawLine(283, 0, 283, 19, FrameColor);
 

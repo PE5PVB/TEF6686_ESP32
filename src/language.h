@@ -180,7 +180,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Battery options", // 173
     "Show voltage", // 174
     "Show percentage", // 175
-    "RT buffering", // 176
+    "Show raw RT", // 176
     "Main settings", // 177
     "Audio settings", // 178
     "Display settings", // 179
@@ -537,7 +537,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Batterij weergave", // 173
     "Toon spanning", // 174
     "Toon percentage", // 175
-    "RT buffer", // 176
+    "Toon ruwe RT", // 176
     "Algemeen", // 177
     "Audio", // 178
     "Weergave", // 179
@@ -894,7 +894,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Opcje baterii", // 173
     "Pokaż napięcie", // 174
     "Pokaż procent naład.", // 175
-    "Buforowanie RT", // 176
+    "Pokaż surowy RT", // 176
     "Główne ustawienia", // 177
     "Ustawienia dźwięku", // 178
     "Ustawienia wyświetlacza", // 179
@@ -1251,7 +1251,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Postavke za bateriju", // 173
     "Prikaži napon", // 174
     "Prikaži postotak", // 175
-    "RT pufer", // 176
+    "Prikaži sirovi RT", // 176
     "Glavno", // 177
     "Zvuk", // 178
     "Zaslon", // 179
@@ -1608,7 +1608,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Επιλογές μπαταρίας", // 173
     "Εμφάνιση τάσης", // 174
     "Εμφάνιση ποσοστού", // 175
-    "RT προφόρτωση", // 176
+    "Εμφάνιση ακατέργαστου RT", // 176
     "Βασικές ρυθμίσεις", // 177
     "Ρυθμίσεις ήχου", // 178
     "Ρυθμίσεις εμφάνισης", // 179
@@ -1965,7 +1965,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Opțiuni Baterie", // 173
     "Arată tensiunea", // 174
     "Arată procente", // 175
-    "Porțiune RT", // 176
+    "Afișează RT brut", // 176
     "Setări de bază", // 177
     "Setări Audio", // 178
     "Setări ecran", // 179
@@ -2322,7 +2322,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Akkuoptionen", // 173
     "Spannung anzeigen", // 174
     "Prozente anzeigen", // 175
-    "RT puffern", // 176
+    "Rohen RT zeigen", // 176
     "Haupteinstellungen", // 177
     "Audioeinstellungen", // 178
     "Anzeigeeinstellungen", // 179
@@ -2679,7 +2679,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Úroveň nabití baterie", // 173
     "Zobrazit napětí", // 174
     "Zobrazit procenta", // 175
-    "RT buffering", // 176
+    "Zobrazit surový RT", // 176
     "Hlavní nastavení", // 177
     "Nastavení zvuku", // 178
     "Nastavení displeje", // 179
@@ -3036,7 +3036,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Akkumulátor jelzése", // 173
     "Feszültség mutatása", // 174
     "Százalék mutatása", // 175
-    "RT pufferelés", // 176
+    "Nyers RT mutatása", // 176
     "Fő beállítások", // 177
     "Audió beállítások", // 178
     "Kijelző beállítások", // 179
@@ -3393,7 +3393,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Options de batterie", // 173
     "Montrer la tension", // 174
     "Montrer le pourcentage", // 175
-    "Mise en mémoire tampon RT", // 176
+    "Afficher RT brut", // 176
     "Paramètres principaux", // 177
     "Paramètres audio", // 178
     "Paramètres d'affichage", // 179
@@ -3750,7 +3750,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Напрежение", // 173
     "Процент", // 174
     "Показване на процент", // 175
-    "Буфериране на RT", // 176
+    "Покажи суров RT", // 176
     "Основни настройки", // 177
     "Аудио настройки", // 178
     "Настройки на дисплея", // 179
@@ -4107,7 +4107,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Индикатор батареи", // 173
     "Вольтаж", // 174
     "Процент заряда", // 175
-    "Буфер RT", // 176
+    "Показать сырой RT", // 176
     "Основные настройки", // 177
     "Звуковые настройки", // 178
     "Настройки отображения", // 179
@@ -4464,7 +4464,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Налаштування показу\nакумулятора", // 173
     "Напруга", // 174
     "Відсоток", // 175
-    "Буферизація RT", // 176
+    "Показати сирий RT", // 176
     "Основні налаштування", // 177
     "Налаштування аудіо", // 178
     "Налаштування екрану", // 179
@@ -4821,7 +4821,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Opzioni batteria", // 173
     "Mostra tensione", // 174
     "Mostra percentuale", // 175
-    "Buffering RT", // 176
+    "Mostra RT grezzo", // 176
     "Impostazioni principali", // 177
     "Impostazioni audio", // 178
     "Impostazioni display", // 179
@@ -5178,7 +5178,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "显示电池", // 173
     "电压值", // 174
     "电池百分比", // 175
-    "RT 缓存", // 176
+    "显示原始RT", // 176
     "主要设置", // 177
     "音频设置", // 178
     "显示设置", // 179
@@ -5535,7 +5535,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Batterialternativer", // 173
     "Vis spenning", // 174
     "Vis prosent", // 175
-    "RT buffring", // 176
+    "Vis rå RT", // 176
     "Hovedinnstillinger", // 177
     "Lydinnstillinger", // 178
     "Skjerminnstillinger", // 179
@@ -5892,7 +5892,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Opciones de batería", // 173
     "Mostrar voltaje", // 174
     "Mostrar porcentaje", // 175
-    "Buffer RT", // 176
+    "Mostrar RT bruto", // 176
     "Ajustes principales", // 177
     "Ajustes de audio", // 178
     "Ajustes de pantalla", // 179
@@ -6249,7 +6249,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Opções de bateria", // 173
     "Mostrar voltagem", // 174
     "Mostrar porcentagem", // 175
-    "Buffering RT", // 176
+    "Mostrar RT bruto", // 176
     "Configurações principais", // 177
     "Configurações de áudio", // 178
     "Configurações de exibição", // 179
@@ -6606,7 +6606,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Opcije baterije", // 173
     "Prikazivanje napona", // 174
     "Prikazivanje procenta", // 175
-    "RT keširanje", // 176
+    "Prikaži sirovi RT", // 176
     "Glavna podešavanja", // 177
     "Audio podešavanja", // 178
     "Podešavanja ekrana", // 179
@@ -6963,7 +6963,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Akkumääritykset", // 173
     "Näytä jännite", // 174
     "Näytä prosentti", // 175
-    "RT pusku", // 176
+    "Näytä raaka RT", // 176
     "Pään asetukset", // 177
     "Ääniasetukset", // 178
     "Näyttöasetukset", // 179
@@ -7320,7 +7320,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Batteriindstillinger", // 173
     "Vis spænding", // 174
     "Vis procent", // 175
-    "RT-buffering", // 176
+    "Vis rå RT", // 176
     "Hovedindstillinger", // 177
     "Lydindstillinger", // 178
     "Skærmindstillinger", // 179
@@ -7677,7 +7677,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Batterialternativ", // 173
     "Visa spänning", // 174
     "Visa procent", // 175
-    "RT buffring", // 176
+    "Visa rå RT", // 176
     "Huvudinställningar", // 177
     "Ljudinställningar", // 178
     "Skärminställningar", // 179
@@ -8034,7 +8034,7 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Roghanna ceallraí", // 173
     "Taispeáin voltas", // 174
     "Taispeáin céatadán", // 175
-    "Maolánú RT", // 176
+    "Taispeáin RT amh", // 176
     "Príomhshocruithe", // 177
     "Socruithe fuaime", // 178
     "Socruithe taispeána", // 179

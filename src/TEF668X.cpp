@@ -1430,6 +1430,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               rds.stationText = convertToUTF8(RTtext);                                          // Convert RDS characterset to ASCII
               rds.stationText = extractUTF8Substring(rds.stationText, 0, endmarkerRT64, (underscore > 1 ? true : false));  // Make sure RT does not exceed 64 characters
               rds.stationText = trimTrailingSpaces(rds.stationText);                            // Trim empty spaces at the end
+              rds.stationTextCodes = rds.rtbuffer ? "" : rtWithCodes(rt_buffer, 64, underscore > 1);
             }
 
             for (int i = 0; i < 64; i++) rt_buffer2[i] = rt_buffer[i];
@@ -1481,6 +1482,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             rds.stationText32 = convertToUTF8(RTtext);                                          // Convert RDS characterset to ASCII
             rds.stationText32 = extractUTF8Substring(rds.stationText32, 0, endmarkerRT32, (underscore > 1 ? true : false));// Make sure RT does not exceed 32 characters
             rds.stationText32 = trimTrailingSpaces(rds.stationText32);                          // Trim empty spaces at the end
+            rds.stationText32Codes = rds.rtbuffer ? "" : rtWithCodes(rt_buffer32, 32, underscore > 1);
           }
         } break;
 
@@ -1887,6 +1889,8 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.stationText = "";
   rds.stationNameLong = "";
   rds.stationText32 = "";
+  rds.stationTextCodes = "";
+  rds.stationText32Codes = "";
   rds.RTContent1 = "";
   rds.RTContent2 = "";
   rds.PTYN = "";
@@ -2152,6 +2156,34 @@ String TEF6686::extractUTF8Substring(const String & utf8String, size_t start, si
   return substring;
 }
 
+// Radiotext with the control codes left visible, RDS Spy style: <0D> for the end marker,
+// <00> for null padding, <0A> for a line feed and so on. Nothing is cut at the end marker,
+// so everything the station sends after it stays visible too. Only the trailing spaces
+// (segments not received yet) are dropped.
+String TEF6686::rtWithCodes(const char* buf, byte len, bool under) {
+  byte end = len;
+  while (end > 0 && buf[end - 1] == 0x20) end--;
+
+  char expanded[64 * 4 + 1];                                                                    // Worst case: every position is a control code
+  size_t n = 0;
+  for (byte i = 0; i < end; i++) {
+    uint8_t c = buf[i];
+    if (c < 0x20) {
+      const char hex[] = "0123456789ABCDEF";
+      expanded[n++] = '<';
+      expanded[n++] = hex[c >> 4];
+      expanded[n++] = hex[c & 0x0F];
+      expanded[n++] = '>';
+    } else {
+      expanded[n++] = c;
+    }
+  }
+  expanded[n] = '\0';
+
+  wchar_t text[64 * 4 + 1] = L"";
+  RDScharConverter(expanded, text, n + 1, under);
+  return convertToUTF8(text);
+}
 
 void TEF6686::RDScharConverter(const char* input, wchar_t* output, size_t size, bool under) {
   for (size_t i = 0; i < size - 1; i++) {

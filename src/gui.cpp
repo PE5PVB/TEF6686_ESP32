@@ -1498,7 +1498,7 @@ void ShowOneLine(byte position, byte item, bool selected) {
 
           FullLineSprite.setTextDatum(TR_DATUM);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          FullLineSprite.drawString((radio.rds.rtbuffer ? textUI(31) : textUI(30)), 298, 2);
+          FullLineSprite.drawString((radio.rds.rtbuffer ? textUI(30) : textUI(31)), 298, 2);
           break;
 
         case FMSETTINGS:
@@ -2629,7 +2629,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString(shortLine(removeNewline(textUI(176))), 75, 1);
 
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          PSSprite.drawString((radio.rds.rtbuffer ? textUI(31) : textUI(30)), 75, 15);
+          PSSprite.drawString((radio.rds.rtbuffer ? textUI(30) : textUI(31)), 75, 15);
           break;
 
         case FMSETTINGS:
@@ -3612,7 +3612,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
         case ITEM4: return CueMenuToggle(radio.rds.filter);
         case ITEM5: return CueMenuToggle(radio.rds.pierrors);
         case ITEM6: return CueMenuChoice(af, 3);
-        case ITEM7: return CueMenuToggle(radio.rds.rtbuffer);
+        case ITEM7: return CueMenuToggle(!radio.rds.rtbuffer);
         case ITEM8: return CueMenuToggle(radio.rds.sortaf);
         case ITEM9: return CueMenuChoice(radio.rds.fastps, 3);
         case ITEM10: return CueMenuToggle(showlongps);
@@ -4331,7 +4331,7 @@ void MenuUpDown(bool dir) {
           case ITEM7:
             radio.rds.rtbuffer = !radio.rds.rtbuffer;
 
-            OneBigLineSprite.drawString((radio.rds.rtbuffer ? textUI(31) : textUI(30)), 135, 0);
+            OneBigLineSprite.drawString((radio.rds.rtbuffer ? textUI(30) : textUI(31)), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -5592,7 +5592,7 @@ void DoMenu() {
           case ITEM7:
             Infoboxprint(textUI(176));
 
-            OneBigLineSprite.drawString((radio.rds.rtbuffer ? textUI(31) : textUI(30)), 135, 0);
+            OneBigLineSprite.drawString((radio.rds.rtbuffer ? textUI(30) : textUI(31)), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
