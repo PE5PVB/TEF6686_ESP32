@@ -2432,6 +2432,7 @@ void ToggleSWMIBand(bool frequencyup) {
 }
 
 void SelectBand() {
+  EibiClear();
   if (afscreen || advancedRDS || rdsstatscreen) {
     BuildDisplay();
     freq_in = 0;
