@@ -836,6 +836,7 @@ class TEF6686 {
     bool runningbit;
     bool initrt;
     bool initab;
+    uint16_t rtSegments;                  // RT segments received since the last clear
     bool afinit;
     bool errorfreepi;
     bool rdsAerrorThreshold, rdsBerrorThreshold, rdsCerrorThreshold, rdsDerrorThreshold;

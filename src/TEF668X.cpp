@@ -1377,6 +1377,23 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               initab = false;
             }
 
+            byte segment = rds.rdsB & 0xf;                                                      // RT character segment
+            char seg[4] = { (char)(rds.rdsC >> 8), (char)(rds.rdsC & 0xff), (char)(rds.rdsD >> 8), (char)(rds.rdsD & 0xff) };
+
+            // A new text starts with a toggled A/B flag. Stations that never toggle it are
+            // caught by a segment that no longer matches what was received for it before.
+            bool newText = rds.rtAB != rtABold;
+            if (!newText && (rtSegments & (1 << segment)) && memcmp(seg, rt_buffer + segment * 4, 4) != 0) newText = true;
+            if (newText) {
+              for (byte i = 0; i < 64; i++) rt_buffer[i] = 0x20;
+              rt_buffer[64] = '\0';
+              rtSegments = 0;
+              rtABold = rds.rtAB;
+            }
+
+            memcpy(rt_buffer + segment * 4, seg, 4);
+            rtSegments |= 1 << segment;
+
             byte endmarkerRT64 = 64;
             for (byte i = 0; i < endmarkerRT64; i++) {
               if (rt_buffer[i] == 0x0d) {
@@ -1385,44 +1402,15 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               }
             }
 
-            if (rds.rtAB != rtABold) {                                                          // Erase old RT, because of AB change
-              initrt = false;
-              if (rds.rtbuffer) {
-                char rt_buffer_temp[129];
-                bool found = false;
-                strcpy(rt_buffer_temp, rt_buffer);
+            // Complete when every segment up to the end marker, or all 16, has been received.
+            uint16_t needed = endmarkerRT64 < 64 ? (1 << (endmarkerRT64 / 4 + 1)) - 1 : 0xFFFF;
+            bool complete = (rtSegments & needed) == needed;
 
-                for (int i = 0; i < 129; i++) {
-                  if (rt_buffer_temp[i] == 0x0D) {
-                    found = true;
-                  }
-                  if (found) {
-                    rt_buffer_temp[i] = '\0';
-                  }
-                }
-
-                wchar_t RTtext[65] = L"";                                                         // Create 16 bit char buffer for Extended ASCII
-                RDScharConverter(rt_buffer_temp, RTtext, sizeof(RTtext) / sizeof(wchar_t), (underscore > 1 ? true : false)); // Convert 8 bit ASCII to 16 bit ASCII
-                rds.stationText = convertToUTF8(RTtext);                                          // Convert RDS characterset to ASCII
-                rds.stationText = extractUTF8Substring(rds.stationText, 0, endmarkerRT64, (underscore > 1 ? true : false));  // Make sure RT does not exceed 64 characters
-                rds.stationText = trimTrailingSpaces(rds.stationText);                            // Trim empty spaces at the end
-              }
-
-              for (byte i = 0; i < 64; i++) {
-                rt_buffer[i] = 0x20;
-              }
-              rt_buffer[64] = '\0';
-              rtABold = rds.rtAB;
-            }
-
-            offset = (rds.rdsB & 0xf) * 4;                                                      // Get RT character segment
-            rt_buffer[offset + 0] = rds.rdsC >> 8;                                              // First character of segment
-            rt_buffer[offset + 1] = rds.rdsC & 0xff;                                            // Second character of segment
-            rt_buffer[offset + 2] = rds.rdsD >> 8;                                              // Thirth character of segment
-            rt_buffer[offset + 3] = rds.rdsD & 0xff;                                            // Fourth character of segment
-
-
-            if (initrt || !rds.rtbuffer) {
+            // Without RT buffering the text builds up on screen as it comes in. With it the
+            // screen keeps the previous text until the new one is complete; only the first
+            // text after tuning builds up, so the screen is not empty for seconds.
+            if (!rds.rtbuffer || initrt || complete) {
+              if (complete) initrt = false;
               char rt_buffer_temp[129];
               bool found = false;
               strcpy(rt_buffer_temp, rt_buffer);
@@ -2051,6 +2039,7 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.rdsDerror = true;
   initrt = true;
   initab = true;
+  rtSegments = 0;
   rds.rdsplusTag1 = 169;
   rds.rdsplusTag2 = 169;
   afinit = false;
