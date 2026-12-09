@@ -2,6 +2,7 @@
 #include "constants.h"
 #include <EEPROM.h>
 #include <ESPmDNS.h>
+#include <lwip/sockets.h>
 
 
 bool MPXsetbyXDR = false;
@@ -9,6 +10,35 @@ bool scanner_is_am = false;
 extern mem presets[];
 
 static bool _wifiServicesUp = false;
+
+// Output to the TCP client (XDR-GTK or RDS Spy) without ever blocking the main loop.
+// NetworkClient::write() waits up to 10 s when the peer acknowledges slowly, as an
+// Android hotspot does, which froze the display while the audio kept playing (#979).
+// Data is sent with MSG_DONTWAIT; what does not fit is kept in a small pending
+// buffer and goes out first next time. When that buffer is full as well, new data is
+// dropped rather than queued, so after a frequency change the client is not fed
+// several seconds of data from the previous station.
+static String _tcpPending;
+static const size_t TCP_PENDING_MAX = 1024;
+
+static void tcpFlushPending() {
+  int fd = RemoteClient.fd();
+  if (fd < 0 || _tcpPending.length() == 0) return;
+  int sent = send(fd, _tcpPending.c_str(), _tcpPending.length(), MSG_DONTWAIT);
+  if (sent <= 0) return;
+  _tcpPending.remove(0, sent);
+}
+
+void TcpPrint(const String &text) {
+  if (!RemoteClient.connected()) {
+    _tcpPending = "";
+    return;
+  }
+  tcpFlushPending();
+  if (_tcpPending.length() + text.length() > TCP_PENDING_MAX) return;  // peer too slow: drop
+  _tcpPending += text;
+  tcpFlushPending();
+}
 
 void Communication() {
   if (!menu) {
@@ -171,8 +201,10 @@ void Communication() {
       } else {
         wificonnected = true;
         RemoteClient = Server.accept();
+        RemoteClient.setNoDelay(true);  // small lines go out at once, no Nagle wait
+        _tcpPending = "";
         passwordcrypt();
-        RemoteClient.print(saltkey + "\n");
+        TcpPrint(saltkey + "\n");
       }
     } else {
       if (Server.hasClient()) Server.accept().stop();
@@ -198,11 +230,11 @@ void Communication() {
           }
           XDRGTKTCP = true;
           if (XDRGTKMuteScreen) MuteScreen(1);
-          RemoteClient.print("o1,0\n");
-          RemoteClient.print("G" + String(!EQset) + String(!iMSset) + "\n");
+          TcpPrint("o1,0\n");
+          TcpPrint("G" + String(!EQset) + String(!iMSset) + "\n");
           store = true;
         } else {
-          RemoteClient.print("a0\n");
+          TcpPrint("a0\n");
         }
       }
     }

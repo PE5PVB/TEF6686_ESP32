@@ -125,6 +125,7 @@ extern unsigned long signalstatustimer;
 extern TFTPanel tft;
 extern TEF6686 radio;
 extern WiFiClient RemoteClient;
+void TcpPrint(const String &text);  // non-blocking output to the TCP client
 extern WiFiUDP Udp;
 extern WiFiServer Server;
 extern WiFiConnect wc;
