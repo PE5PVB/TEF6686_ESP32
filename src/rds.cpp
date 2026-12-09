@@ -10,6 +10,7 @@ int RadiotextWidth, PSLongWidth, AIDWidth, afstringWidth, eonstringWidth, rtplus
 String afstringold, eonstringold, rtplusstringold, stationNameLongOld, AIDStringold;
 bool rtABold;
 bool psCharErrorOld[8];
+bool pisquelchblockold;
 
 void ShowAdvancedRDS() {
   if (!dropout) {
@@ -550,7 +551,7 @@ void ShowErrors() {
 }
 
 void showPI() {
-  if ((radio.rds.region != 0 && (String(radio.rds.picode) != PIold || radio.rds.stationIDtext != stationIDold || radio.rds.stationStatetext != stationStateold)) || (radio.rds.region == 0 && String(radio.rds.picode) != PIold)) {
+  if (pisquelchblock != pisquelchblockold || (radio.rds.region != 0 && (String(radio.rds.picode) != PIold || radio.rds.stationIDtext != stationIDold || radio.rds.stationStatetext != stationStateold)) || (radio.rds.region == 0 && String(radio.rds.picode) != PIold)) {
     if (!rdsstatscreen && !afscreen && !radio.rds.rdsAerror && !radio.rds.rdsBerror && !radio.rds.rdsCerror && !radio.rds.rdsDerror && radio.rds.piLocked && radio.rds.rdsA != radio.rds.correctPI && PIold.length() > 1) {
       radio.clearRDS(fullsearchrds);
       if (RDSSPYUSB) Serial.print("G:\r\nRESET-------\r\n\r\n");
@@ -560,17 +561,17 @@ void showPI() {
     if (!screenmute) {
       if (advancedRDS) {
         if (radio.rds.region == 0) {
-          if (!RDSstatus) {
+          if (!RDSstatus || pisquelchblock) {
             tftReplace(ACENTER, PIold, radio.rds.picode, 275, 77, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 28);
           } else {
             tftReplace(ACENTER, PIold, radio.rds.picode, 275, 77, RDSColor, RDSColorSmooth, BackgroundColor, 28);
           }
         } else {
-          if (!RDSstatus) {
-            if (String(radio.rds.picode) != PIold) tftReplace(ALEFT, PIold, radio.rds.picode, 240, 72, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
+          if (!RDSstatus || pisquelchblock) {
+            if (pisquelchblock != pisquelchblockold || String(radio.rds.picode) != PIold) tftReplace(ALEFT, PIold, radio.rds.picode, 240, 72, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
             tftReplace(ALEFT, stationIDold, radio.rds.stationIDtext, 240, 89, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
           } else {
-            if (String(radio.rds.picode) != PIold) tftReplace(ALEFT, PIold, radio.rds.picode, 240, 72, RDSColor, RDSColorSmooth, BackgroundColor, 16);
+            if (pisquelchblock != pisquelchblockold || String(radio.rds.picode) != PIold) tftReplace(ALEFT, PIold, radio.rds.picode, 240, 72, RDSColor, RDSColorSmooth, BackgroundColor, 16);
             tftReplace(ALEFT, stationIDold, radio.rds.stationIDtext, 240, 89, RDSColor, RDSColorSmooth, BackgroundColor, 16);
           }
           tftReplace(ARIGHT, stationStateold, radio.rds.stationStatetext, 318, 89, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
@@ -579,20 +580,20 @@ void showPI() {
         tftReplace(ALEFT, PIold, radio.rds.picode, 30, 201, BWAutoColor, BWAutoColorSmooth, BackgroundColor, 16);
       } else if (!rdsstatscreen) {
         if (radio.rds.region == 0) {
-          if (!RDSstatus) {
+          if (!RDSstatus || pisquelchblock) {
             tftReplace(ACENTER, PIold, radio.rds.picode, 275, 189, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 28);
           } else {
             tftReplace(ACENTER, PIold, radio.rds.picode, 275, 189, RDSColor, RDSColorSmooth, BackgroundColor, 28);
           }
         } else {
-          if (!RDSstatus) {
-            if (String(radio.rds.picode) != PIold || radio.rds.stationIDtext != stationIDold || radio.rds.stationStatetext != stationStateold) {
+          if (!RDSstatus || pisquelchblock) {
+            if (pisquelchblock != pisquelchblockold || String(radio.rds.picode) != PIold || radio.rds.stationIDtext != stationIDold || radio.rds.stationStatetext != stationStateold) {
               tftReplace(ALEFT, PIold, radio.rds.picode, 240, 184, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
               tftReplace(ALEFT, stationIDold, radio.rds.stationIDtext, 240, 201, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
               tftReplace(ARIGHT, stationStateold, radio.rds.stationStatetext, 318, 201, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
             }
           } else {
-            if (String(radio.rds.picode) != PIold || radio.rds.stationIDtext != stationIDold) {
+            if (pisquelchblock != pisquelchblockold || String(radio.rds.picode) != PIold || radio.rds.stationIDtext != stationIDold) {
               tftReplace(ALEFT, PIold, radio.rds.picode, 240, 184, RDSColor, RDSColorSmooth, BackgroundColor, 16);
               tftReplace(ALEFT, stationIDold, radio.rds.stationIDtext, 240, 201, RDSColor, RDSColorSmooth, BackgroundColor, 16);
               tftReplace(ARIGHT, stationStateold, radio.rds.stationStatetext, 318, 201, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
@@ -601,6 +602,7 @@ void showPI() {
         }
       }
       PIold = radio.rds.picode;
+      pisquelchblockold = pisquelchblock;
       stationIDold = radio.rds.stationIDtext;
       stationStateold = radio.rds.stationStatetext;
     }

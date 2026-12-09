@@ -51,6 +51,8 @@ extern bool RDSstatusold;
 extern bool rdsstatscreen;
 extern bool rdsstereoold;
 extern bool usesquelch;
+extern bool pisquelch;
+extern bool pisquelchblock;
 extern bool scandxmode;
 extern bool scanholdonsignal;
 extern bool scanmem;

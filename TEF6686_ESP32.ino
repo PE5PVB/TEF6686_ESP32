@@ -145,6 +145,8 @@ bool setupmode;
 bool showclock;
 bool showlongps;
 bool usesquelch;
+bool pisquelch;
+bool pisquelchblock;
 bool softmuteam;
 bool softmutefm;
 bool SQ;
@@ -212,7 +214,7 @@ byte amgain;
 byte freqoldcount;
 byte HighCutLevel;
 byte HighCutOffset;
-byte items[12] = {10, static_cast<byte>(dynamicspi ? 10 : 9), 7, 10, 10, 10, 10, 10, 10, 9, 4, 7};
+byte items[12] = {10, static_cast<byte>(dynamicspi ? 10 : 9), 8, 10, 10, 10, 10, 10, 10, 9, 4, 7};
 byte iMSEQ;
 byte iMSset;
 byte language;
@@ -598,6 +600,7 @@ void setup() {
   RabbitearsUser = EEPROM.readString(EE_STRING_RABBITEARSUSER);
   RabbitearsPassword = EEPROM.readString(EE_STRING_RABBITEARSPASSWORD);
   usesquelch = EEPROM.readByte(EE_BYTE_USESQUELCH);
+  pisquelch = EEPROM.readByte(EE_BYTE_PISQUELCH) == 1;
   showmodulation = EEPROM.readByte(EE_BYTE_SHOWMODULATION);
   amnb = EEPROM.readByte(EE_BYTE_AM_NB);
   fmnb = EEPROM.readByte(EE_BYTE_FM_NB);
@@ -3790,6 +3793,40 @@ void showAutoSquelch(bool mode) {
 }
 
 void doSquelch() {
+  // PI squelch (discussion #421): on a memory channel with a stored PI the audio only opens
+  // when that PI is confirmed. Another PI mutes at once, RDS loss mutes after a short hold.
+  static unsigned long pilosttimer;
+  static bool pishown;
+  bool piactive = pisquelch && tunemode == TUNE_MEM && band < BAND_GAP && presets[memorypos].RDSPI[0] != '\0';
+  bool piblock = false;
+  if (piactive) {
+    uint16_t storedPI = (uint16_t)strtol(presets[memorypos].RDSPI, NULL, 16);
+    if (radio.rds.hasRDS) pilosttimer = millis();
+    if (!radio.rds.piLocked || radio.rds.correctPI != storedPI || millis() - pilosttimer > 3000) piblock = true;
+  }
+  pisquelchblock = piblock;
+
+  // The squelch box shows "PI" while the PI squelch is the reason for the mute. Squelchold is
+  // set to -2 whenever the main screen is rebuilt, so that is the cue to draw it again.
+  bool mainscreen = !screenmute && !advancedRDS && !afscreen && !rdsstatscreen && !BWtune && !freqkeypadtune && !freqBandPicker && !menu;
+  if (piblock && mainscreen && (!pishown || Squelchold == -2)) {
+    if (language == LANGUAGE_CHS) SquelchSprite.loadFont(FONT16_CHS); else SquelchSprite.loadFont(FONT16);
+    SquelchSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+    SquelchSprite.fillSprite(BackgroundColor);
+    SquelchSprite.drawString("PI", 0, 0);
+    SquelchSprite.pushSprite(223, 147);
+    SquelchSprite.unloadFont();
+    pishown = true;
+    Squelchold = -3;
+  } else if (!piblock && pishown) {
+    pishown = false;
+    Squelchold = -2;                                                                            // Bring the normal squelch indication back
+    if (autosquelch && mainscreen) {
+      tft.fillRect(223, 147, 27, 19, BackgroundColor);
+      showAutoSquelch(true);
+    }
+  }
+
   if (!XDRGTKUSB && !XDRGTKTCP && usesquelch && !autosquelch) Squelch = map(analogRead(PIN_POT), 0, 4095, -100, 920);
   if (Squelch < - 800) Squelch = -100;
   if (Squelch > 900) Squelch = 920;
@@ -3801,7 +3838,7 @@ void doSquelch() {
 
   if (autosquelch) {
     if (band < BAND_GAP) {
-      if ((USN < fmscansens * 30) && (WAM < 230) && (OStatus < 100 && OStatus > -100) && (!scandxmode || (scandxmode && !scanmute))) {
+      if ((USN < fmscansens * 30) && (WAM < 230) && (OStatus < 100 && OStatus > -100) && (!scandxmode || (scandxmode && !scanmute)) && !piblock) {
         if (SQ || BWreset) {
           if (!seek) radio.setUnMute();
           if (!screenmute && !seek) {
@@ -3839,7 +3876,7 @@ void doSquelch() {
     if (language == LANGUAGE_CHS) SquelchSprite.loadFont(FONT16_CHS); else SquelchSprite.loadFont(FONT16);
 
     if (!XDRGTKUSB && !XDRGTKTCP && usesquelch && (!scandxmode || (scandxmode && !scanmute))) {
-      if (!screenmute && usesquelch && !advancedRDS && !afscreen && !rdsstatscreen) {
+      if (!screenmute && usesquelch && !advancedRDS && !afscreen && !rdsstatscreen && !piblock) {
         if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu && (Squelch > Squelchold + 2 || Squelch < Squelchold - 2)) {
           SquelchSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
           SquelchSprite.fillSprite(BackgroundColor);
@@ -3859,7 +3896,7 @@ void doSquelch() {
     if ((XDRGTKUSB || XDRGTKTCP) && (!scandxmode || (scandxmode && !scanmute))) {
       if (!XDRMute) {
         if (Squelch != -1) {
-          if (Squelch < SStatus || Squelch == -100 || Squelch == 0) {
+          if ((Squelch < SStatus || Squelch == -100 || Squelch == 0) && !piblock) {
             if (!seek) radio.setUnMute();
             if (!screenmute && !seek) {
               tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
@@ -3873,7 +3910,7 @@ void doSquelch() {
             SQ = true;
           }
         } else {
-          if (Stereostatus) {
+          if (Stereostatus && !piblock) {
             radio.setUnMute();
             if (!screenmute && !seek) {
               tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
@@ -3887,7 +3924,7 @@ void doSquelch() {
             SQ = true;
           }
         }
-        if (!screenmute && usesquelch && !advancedRDS && !afscreen && !rdsstatscreen) {
+        if (!screenmute && usesquelch && !advancedRDS && !afscreen && !rdsstatscreen && !piblock) {
           if (Squelch != Squelchold) {
             SquelchSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
             SquelchSprite.fillSprite(BackgroundColor);
@@ -3908,7 +3945,7 @@ void doSquelch() {
       }
     } else if (usesquelch && (!scandxmode || (scandxmode && !scanmute))) {
       if (Squelch != 920) {
-        if (Squelch < SStatus || Squelch == -100 || Squelch == 0) {
+        if ((Squelch < SStatus || Squelch == -100 || Squelch == 0) && !piblock) {
           if (!seek) radio.setUnMute();
           if (!screenmute && !seek) {
             tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
@@ -3922,7 +3959,7 @@ void doSquelch() {
           SQ = true;
         }
       } else {
-        if (Stereostatus) {
+        if (Stereostatus && !piblock) {
           if (!seek) radio.setUnMute();
           if (!screenmute && !seek) {
             tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
@@ -3935,6 +3972,15 @@ void doSquelch() {
           }
           SQ = true;
         }
+      }
+    } else if (!scandxmode || (scandxmode && !scanmute)) {
+      // No signal squelch in use, so the PI squelch drives the mute on its own
+      static bool piblockold;
+      if (piblock != piblockold) {
+        if (piblock) radio.setMute(); else if (!seek) radio.setUnMute();
+        if (!screenmute && !seek) tft.drawBitmap(249, 4, Speaker, 28, 24, piblock ? PrimaryColor : GreyoutColor);
+        SQ = piblock;
+        piblockold = piblock;
       }
     }
   }
@@ -4855,6 +4901,7 @@ void DefaultSettings() {
   EEPROM.writeString(EE_STRING_RABBITEARSUSER, "");
   EEPROM.writeString(EE_STRING_RABBITEARSPASSWORD, "");
   EEPROM.writeByte(EE_BYTE_USESQUELCH, 1);
+  EEPROM.writeByte(EE_BYTE_PISQUELCH, 0);
   EEPROM.writeByte(EE_BYTE_SHOWMODULATION, 1);
   EEPROM.writeByte(EE_BYTE_AM_NB, 0);
   EEPROM.writeByte(EE_BYTE_FM_NB, 0);
@@ -5192,6 +5239,7 @@ void endMenu() {
   EEPROM.writeByte(EE_BYTE_RDS_FILTER, radio.rds.filter);
   EEPROM.writeByte(EE_BYTE_RDS_PIERRORS, radio.rds.pierrors);
   EEPROM.writeByte(EE_BYTE_USESQUELCH, usesquelch);
+  EEPROM.writeByte(EE_BYTE_PISQUELCH, pisquelch);
   EEPROM.writeByte(EE_BYTE_SHOWMODULATION, showmodulation);
   EEPROM.writeByte(EE_BYTE_AM_NB, amnb);
   EEPROM.writeByte(EE_BYTE_FM_NB, fmnb);

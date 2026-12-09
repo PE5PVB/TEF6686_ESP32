@@ -3,7 +3,7 @@
 
 // [number of languages][number of texts]
 
-static const char* const myLanguage[23][355] PROGMEM = {
+static const char* const myLanguage[23][356] PROGMEM = {
   { "English", // English
     "Rotary direction changed", // 1
     "Please release button", // 2
@@ -358,7 +358,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "On + morse", // 351
     "Download EiBi schedule", // 352
     "Downloading", // 353
-    "Download failed" // 354
+    "Download failed", // 354
+    "PI squelch" // 355
   },
 
   { "Nederlands", // Dutch
@@ -715,7 +716,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Aan + morse", // 351
     "EiBi-schema downloaden", // 352
     "Downloaden", // 353
-    "Download mislukt" // 354
+    "Download mislukt", // 354
+    "PI-squelch" // 355
   },
 
   { "Polski", // Polish
@@ -1072,7 +1074,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Włącz. + morse", // 351
     "Pobierz harmonogram EiBi", // 352
     "Pobieranie", // 353
-    "Błąd pobierania" // 354
+    "Błąd pobierania", // 354
+    "Blokada PI" // 355
   },
 
   { "Hrvatski", // Croatian
@@ -1429,7 +1432,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Uključeno + morse", // 351
     "Preuzmi EiBi raspored", // 352
     "Preuzimanje", // 353
-    "Preuzimanje neuspjelo" // 354
+    "Preuzimanje neuspjelo", // 354
+    "PI squelch" // 355
   },
 
   { "Ελληνικά", // Greek
@@ -1786,7 +1790,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Ενεργό + μορς", // 351
     "Λήψη προγράμματος EiBi", // 352
     "Λήψη", // 353
-    "Η λήψη απέτυχε" // 354
+    "Η λήψη απέτυχε", // 354
+    "PI squelch" // 355
   },
 
   { "Română", // Romanian
@@ -2143,7 +2148,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Pornit + morse", // 351
     "Descarcă programul EiBi", // 352
     "Descărcare", // 353
-    "Descărcare eșuată" // 354
+    "Descărcare eșuată", // 354
+    "Squelch PI" // 355
   },
 
   { "Deutsch", // German
@@ -2500,7 +2506,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Ein + Morse", // 351
     "EiBi-Sendeplan laden", // 352
     "Herunterladen", // 353
-    "Download fehlgeschlagen" // 354
+    "Download fehlgeschlagen", // 354
+    "PI-Rauschsperre" // 355
   },
 
   { "Čeština", // Czech
@@ -2857,7 +2864,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Zap. + morse", // 351
     "Stáhnout rozvrh EiBi", // 352
     "Stahování", // 353
-    "Stahování selhalo" // 354
+    "Stahování selhalo", // 354
+    "PI squelch" // 355
   },
 
   { "Magyar", // Hungarian
@@ -3214,7 +3222,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Be + morze", // 351
     "EiBi menetrend letöltése", // 352
     "Letöltés", // 353
-    "Letöltés sikertelen" // 354
+    "Letöltés sikertelen", // 354
+    "PI zajzár" // 355
   },
 
   { "Français", // French
@@ -3571,7 +3580,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Allumé + morse", // 351
     "Télécharger la grille EiBi", // 352
     "Téléchargement", // 353
-    "Échec du téléchargement" // 354
+    "Échec du téléchargement", // 354
+    "Squelch PI" // 355
   },
 
   { "Български", // Bulgarian
@@ -3928,7 +3938,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Включв. + морз", // 351
     "Изтегли график EiBi", // 352
     "Изтегляне", // 353
-    "Неуспешно изтегляне" // 354
+    "Неуспешно изтегляне", // 354
+    "PI сквич" // 355
   },
 
   { "Русский", // Russian
@@ -4285,7 +4296,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Вкл. + морзе", // 351
     "Загрузить расписание EiBi", // 352
     "Загрузка", // 353
-    "Ошибка загрузки" // 354
+    "Ошибка загрузки", // 354
+    "PI шумодав" // 355
   },
 
   { "Українська", // Ukranian
@@ -4642,7 +4654,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Увімк. + морзе", // 351
     "Завантажити розклад EiBi", // 352
     "Завантаження", // 353
-    "Помилка завантаження" // 354
+    "Помилка завантаження", // 354
+    "PI затихання" // 355
   },
 
   { "Italiano", // Italian
@@ -4999,7 +5012,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "On + morse", // 351
     "Scarica palinsesto EiBi", // 352
     "Download", // 353
-    "Download fallito" // 354
+    "Download fallito", // 354
+    "Squelch PI" // 355
   },
 
   { "Simplified Chinese", // Simplified Chinese
@@ -5356,7 +5370,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "打开 + 莫尔斯", // 351
     "下载 EiBi 时间表", // 352
     "下载中", // 353
-    "下载失败" // 354
+    "下载失败", // 354
+    "PI 静噪" // 355
   },
 
   { "Norsk", // Norwegian
@@ -5713,7 +5728,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "På + morse", // 351
     "Last ned EiBi-sendeplan", // 352
     "Laster ned", // 353
-    "Nedlasting mislyktes" // 354
+    "Nedlasting mislyktes", // 354
+    "PI squelch" // 355
   },
 
   { "Español", // Spanish
@@ -6070,7 +6086,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Encendido + morse", // 351
     "Descargar horario EiBi", // 352
     "Descargando", // 353
-    "Descarga fallida" // 354
+    "Descarga fallida", // 354
+    "Squelch PI" // 355
   },
 
   { "Português", // Portuguese
@@ -6427,7 +6444,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Ligado + morse", // 351
     "Baixar horário EiBi", // 352
     "Baixando", // 353
-    "Falha no download" // 354
+    "Falha no download", // 354
+    "Squelch PI" // 355
   },
 
   { "Srpski", // Serbian
@@ -6784,7 +6802,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Uključeno + morse", // 351
     "Preuzmi EiBi raspored", // 352
     "Preuzimanje", // 353
-    "Preuzimanje neuspelo" // 354
+    "Preuzimanje neuspelo", // 354
+    "PI squelch" // 355
   },
 
   { "Suomi", // Finnish
@@ -7141,7 +7160,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Päällä + morse", // 351
     "Lataa EiBi-aikataulu", // 352
     "Ladataan", // 353
-    "Lataus epäonnistui" // 354
+    "Lataus epäonnistui", // 354
+    "PI squelch" // 355
   },
 
   { "Dansk", // Danish
@@ -7498,7 +7518,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Tændt + morse", // 351
     "Download EiBi-sendeplan", // 352
     "Downloader", // 353
-    "Download mislykkedes" // 354
+    "Download mislykkedes", // 354
+    "PI squelch" // 355
   },
 
   { "Svenska", // Swedish
@@ -7855,7 +7876,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "På + morse", // 351
     "Hämta EiBi-schema", // 352
     "Hämtar", // 353
-    "Hämtning misslyckades" // 354
+    "Hämtning misslyckades", // 354
+    "PI brusspärr" // 355
   },
 
   { "Gaeilge", // Irish
@@ -8212,7 +8234,8 @@ static const char* const myLanguage[23][355] PROGMEM = {
     "Air + morse", // 351
     "Íoslódáil sceideal EiBi", // 352
     "Á íoslódáil", // 353
-    "Theip ar an íoslódáil" // 354
+    "Theip ar an íoslódáil", // 354
+    "Scuailse PI" // 355
   }
 };
 #endif
