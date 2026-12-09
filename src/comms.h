@@ -123,6 +123,7 @@ extern unsigned long aftimer;
 extern unsigned long signalstatustimer;
 
 extern TFTPanel tft;
+extern void drawIcon(int x, int y, const uint8_t *mask, int w, int h, int color);
 extern TEF6686 radio;
 extern WiFiClient RemoteClient;
 void TcpPrint(const String &text);  // non-blocking output to the TCP client

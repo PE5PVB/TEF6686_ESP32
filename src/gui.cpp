@@ -3331,13 +3331,13 @@ void BuildAdvancedRDS() {
 
   tftPrint(ALEFT, "kHz", 205, 4, ActiveColor, ActiveColorSmooth, 28);
 
-  tft.drawBitmap(68, 5, RDSLogo, 35, 22, GreyoutColor);
-  tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+  drawIcon(68, 5, RDSLogo, 35, 22, GreyoutColor);
+  drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
 
   if (!StereoToggle) {
-    tft.drawBitmap(38, 5, Mono, 22, 22, SecondaryColor);
+    drawIcon(38, 5, Mono, 22, 22, SecondaryColor);
   } else {
-    tft.drawBitmap(32, 5, Stereo, 32, 22, GreyoutColor);
+    drawIcon(32, 5, Stereo, 32, 22, GreyoutColor);
   }
 
   tftPrint(ALEFT, "TP", 2, 51, GreyoutColor, BackgroundColor, 16);
@@ -3472,13 +3472,13 @@ void BuildDisplay() {
   tftPrint(ARIGHT, "kHz", 246, 4, ActiveColor, ActiveColorSmooth, 28);
   tftPrint(ARIGHT, unitString[unit], 316, 128, ActiveColor, ActiveColorSmooth, 16);
 
-  tft.drawBitmap(68, 5, RDSLogo, 35, 22, GreyoutColor);
-  tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+  drawIcon(68, 5, RDSLogo, 35, 22, GreyoutColor);
+  drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
 
   if (!StereoToggle) {
-    tft.drawBitmap(38, 5, Mono, 22, 22, SecondaryColor);
+    drawIcon(38, 5, Mono, 22, 22, SecondaryColor);
   } else {
-    tft.drawBitmap(32, 5, Stereo, 32, 22, GreyoutColor);
+    drawIcon(32, 5, Stereo, 32, 22, GreyoutColor);
   }
 
   if (autosquelch) showAutoSquelch(1);

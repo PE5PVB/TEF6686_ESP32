@@ -851,7 +851,7 @@ void XDRGTKRoutine() {
 
           case '\0':
             radio.setMute();
-            if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+            if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
             if (!screenmute) {
               tft.drawRoundRect(10, 30, 300, 170, 5, ActiveColor);
               tft.fillRoundRect(12, 32, 296, 166, 5, BackgroundColor);
@@ -894,7 +894,7 @@ void XDRGTKRoutine() {
             XDRScan = false;
             if (!XDRMute) {
               radio.setUnMute();
-              if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+              if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
               radio.setVolume(VolSet);
             }
             break;
@@ -934,12 +934,12 @@ void XDRGTKRoutine() {
         if (xdrvol == 0) {
           VolSet = 0;
           radio.setMute();
-          if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+          if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
           XDRMute = true;
           SQ = true;
         } else {
           radio.setUnMute();
-          if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+          if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
           // VolSet holds the volume in dB and is what the menu shows, what is
           // written to EEPROM and what is fed to setVolume everywhere else.
           // Keep it equal to the level actually applied, or the display and
@@ -972,7 +972,7 @@ void XDRGTKRoutine() {
         store = true;
         XDRMute = false;
         radio.setUnMute();
-        if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+        if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
         VolSet = EEPROM.readByte(EE_BYTE_VOLSET);
         LowLevelSet = EEPROM.readByte(EE_BYTE_LOWLEVELSET);
         softmuteam = EEPROM.readByte(EE_BYTE_SOFTMUTEAM);
