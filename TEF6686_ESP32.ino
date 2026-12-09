@@ -113,7 +113,7 @@ bool memreset;
 bool memtune;
 bool menu;
 bool menuopen;
-bool mwstepsize;
+bool lwmwstepsize;
 #ifdef HAS_AIR_BAND
 bool airstepsize;
 #endif
@@ -631,7 +631,7 @@ void setup() {
   nowToggleSWMIBand = EEPROM.readByte(EE_BYTE_BANDAUTOSW);
   radio.rds.fastps = EEPROM.readByte(EE_BYTE_FASTPS);
   tot = EEPROM.readByte(EE_BYTE_TOT);
-  mwstepsize = EEPROM.readByte(EE_BYTE_MWREGION);
+  lwmwstepsize = EEPROM.readByte(EE_BYTE_MWREGION);
 #ifdef HAS_AIR_BAND
   airstepsize = EEPROM.readByte(EE_BYTE_AIRSTEPSIZE);
 #endif
@@ -680,8 +680,8 @@ void setup() {
 
   LWLowEdgeSet = FREQ_LW_LOW_EDGE_MIN;
   LWHighEdgeSet = FREQ_LW_HIGH_EDGE_MAX;
-  MWLowEdgeSet = mwstepsize == false ? FREQ_MW_LOW_EDGE_MIN_9K : FREQ_MW_LOW_EDGE_MIN_10K;
-  MWHighEdgeSet = mwstepsize == false ? FREQ_MW_HIGH_EDGE_MAX_9K : FREQ_MW_HIGH_EDGE_MAX_10K;
+  MWLowEdgeSet = lwmwstepsize == false ? FREQ_MW_LOW_EDGE_MIN_9K : FREQ_MW_LOW_EDGE_MIN_10K;
+  MWHighEdgeSet = lwmwstepsize == false ? FREQ_MW_HIGH_EDGE_MAX_9K : FREQ_MW_HIGH_EDGE_MAX_10K;
   SWLowEdgeSet = FREQ_SW_LOW_EDGE_MIN;
   SWHighEdgeSet = FREQ_SW_HIGH_EDGE_MAX;
   LowEdgeOIRTSet = FREQ_FM_OIRT_START;
@@ -2713,8 +2713,8 @@ void ModeButtonPress() {
           CheckBandForbiddenFM();
           CheckBandForbiddenAM();
           if (!usesquelch) radio.setUnMute();
-          MWLowEdgeSet = mwstepsize == false ? FREQ_MW_LOW_EDGE_MIN_9K : FREQ_MW_LOW_EDGE_MIN_10K;
-          MWHighEdgeSet = mwstepsize == false ? FREQ_MW_HIGH_EDGE_MAX_9K : FREQ_MW_HIGH_EDGE_MAX_10K;
+          MWLowEdgeSet = lwmwstepsize == false ? FREQ_MW_LOW_EDGE_MIN_9K : FREQ_MW_LOW_EDGE_MIN_10K;
+          MWHighEdgeSet = lwmwstepsize == false ? FREQ_MW_HIGH_EDGE_MAX_9K : FREQ_MW_HIGH_EDGE_MAX_10K;
           doBandSelectionFM();
           doBandSelectionAM();
           screensavertimer = millis();
@@ -2824,13 +2824,13 @@ void RoundStep() {//todo air
     radio.SetFreq(frequency_OIRT);
   } else {
     if (band == BAND_LW) {
-      unsigned int freq = frequency_AM / (mwstepsize == false ? FREQ_MW_STEP_9K : FREQ_MW_STEP_10K);
-      frequency_AM = freq * (mwstepsize == false ? FREQ_MW_STEP_9K : FREQ_MW_STEP_10K);
+      unsigned int freq = frequency_AM / (lwmwstepsize == false ? FREQ_MW_STEP_9K : FREQ_MW_STEP_10K);
+      frequency_AM = freq * (lwmwstepsize == false ? FREQ_MW_STEP_9K : FREQ_MW_STEP_10K);
       frequency_LW = frequency_AM;
       radio.SetFreqAM(frequency_AM);
     } else if (band == BAND_MW) {
-      unsigned int freq = frequency_AM / (mwstepsize == false ? FREQ_MW_STEP_9K : FREQ_MW_STEP_10K);
-      frequency_AM = freq * (mwstepsize == false ? FREQ_MW_STEP_9K : FREQ_MW_STEP_10K);
+      unsigned int freq = frequency_AM / (lwmwstepsize == false ? FREQ_MW_STEP_9K : FREQ_MW_STEP_10K);
+      frequency_AM = freq * (lwmwstepsize == false ? FREQ_MW_STEP_9K : FREQ_MW_STEP_10K);
       frequency_MW = frequency_AM;
       radio.SetFreqAM(frequency_AM);
     } else if (band == BAND_SW) {
@@ -4423,16 +4423,16 @@ void TuneUp() {
   if (stepsize == 0) {
     if (band > BAND_GAP) {
       if (frequency_AM <= MWHighEdgeSet && frequency_AM >= MWLowEdgeSet) {
-        if (!mwstepsize) {
+        if (!lwmwstepsize) {
           temp = FREQ_MW_STEP_9K;
           frequency_AM = (frequency_AM / FREQ_MW_STEP_9K) * FREQ_MW_STEP_9K;
-        } else if (mwstepsize) {
+        } else if (lwmwstepsize) {
           temp = FREQ_MW_STEP_10K;
           frequency_AM = (frequency_AM / FREQ_MW_STEP_10K) * FREQ_MW_STEP_10K;
         }
-      } else if (frequency_AM < MWLowEdgeSet) {
-        temp = FREQ_MW_STEP_9K;
-        frequency_AM = (frequency_AM / FREQ_MW_STEP_9K) * FREQ_MW_STEP_9K;
+      } else if (frequency_AM < MWLowEdgeSet) {                                            // LW follows the MW region setting
+        temp = lwmwstepsize ? FREQ_MW_STEP_10K : FREQ_MW_STEP_9K;
+        frequency_AM = (frequency_AM / temp) * temp;
       } else if (frequency_AM <= SWHighEdgeSet && frequency_AM >= SWLowEdgeSet) {
         temp = FREQ_SW_STEP_5K;
         frequency_AM = (frequency_AM / FREQ_SW_STEP_5K) * FREQ_SW_STEP_5K;
@@ -4539,16 +4539,16 @@ void TuneDown() {
   if (stepsize == 0) {
     if (band > BAND_GAP) {
       if (frequency_AM < MWHighEdgeSet && frequency_AM > MWLowEdgeSet) {
-        if (!mwstepsize) {
+        if (!lwmwstepsize) {
           temp = FREQ_MW_STEP_9K;
           frequency_AM = (frequency_AM / FREQ_MW_STEP_9K) * FREQ_MW_STEP_9K;
-        } else if (mwstepsize) {
+        } else if (lwmwstepsize) {
           temp = FREQ_MW_STEP_10K;
           frequency_AM = (frequency_AM / FREQ_MW_STEP_10K) * FREQ_MW_STEP_10K;
         }
-      } else if (frequency_AM < MWLowEdgeSet) {
-        temp = FREQ_MW_STEP_9K;
-        frequency_AM = (frequency_AM / FREQ_MW_STEP_9K) * FREQ_MW_STEP_9K;
+      } else if (frequency_AM < MWLowEdgeSet) {                                            // LW follows the MW region setting
+        temp = lwmwstepsize ? FREQ_MW_STEP_10K : FREQ_MW_STEP_9K;
+        frequency_AM = (frequency_AM / temp) * temp;
       } else {
         temp = FREQ_SW_STEP_5K;
         frequency_AM = (frequency_AM / FREQ_SW_STEP_5K) * FREQ_SW_STEP_5K;
@@ -5167,7 +5167,7 @@ void endMenu() {
   EEPROM.writeByte(EE_BYTE_FM_DEEMPHASIS, fmdeemphasis);
   EEPROM.writeByte(EE_BYTE_FASTPS, radio.rds.fastps);
   EEPROM.writeByte(EE_BYTE_TOT, tot);
-  EEPROM.writeByte(EE_BYTE_MWREGION, mwstepsize);
+  EEPROM.writeByte(EE_BYTE_MWREGION, lwmwstepsize);
 #ifdef HAS_AIR_BAND
   EEPROM.writeByte(EE_BYTE_AIRSTEPSIZE, airstepsize);
 #endif

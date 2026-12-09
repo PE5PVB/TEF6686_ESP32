@@ -44,7 +44,7 @@ extern bool hastmcold;
 extern bool LowLevelInit;
 extern bool menu;
 extern bool menuopen;
-extern bool mwstepsize;
+extern bool lwmwstepsize;
 extern bool rdsreset;
 extern bool RDSstatus;
 extern bool RDSstatusold;
