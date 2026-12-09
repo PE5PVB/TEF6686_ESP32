@@ -1084,7 +1084,7 @@ void loop() {
     if (shouldScan) {
       if (scanmute && scanholdonsignal) {
         radio.setMute();
-        if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+        if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
         SQ = true;
       }
       scanholdflag = false;
@@ -1117,7 +1117,7 @@ void loop() {
       if (scanmute && scanholdonsignal) {
         radio.setUnMute();
         SQ = false;
-        if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+        if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
       }
     }
 
@@ -1174,7 +1174,7 @@ void loop() {
       if (radio.af_counter == 0) {
         if (findMemoryAF && radio.rds.correctPI != 0 && tunemode == TUNE_MEM && (USN > 250 || WAM > 250)) {
           radio.setMute();
-          tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+          drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
           SQ = true;
           if (!screenmute) {
             if (advancedRDS) {
@@ -1218,7 +1218,7 @@ void loop() {
 
           radio.setUnMute();
           SQ = false;
-          tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+          drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
         }
         findMemoryAF = false;
       } else {
@@ -1346,7 +1346,7 @@ void loop() {
         tftPrint(ALEFT, "RT:", 3, 221, GreyoutColor, BackgroundColor, 16);
         tftPrint(ALEFT, "PTY:", 3, 163, GreyoutColor, BackgroundColor, 16);
         tft.drawLine(16, 143, 189, 143, GreyoutColor);
-        tft.drawBitmap(68, 5, RDSLogo, 35, 22, GreyoutColor);
+        drawIcon(68, 5, RDSLogo, 35, 22, GreyoutColor);
       }
       modLevelForceRedraw = true;
       LowLevelInit = false;
@@ -2442,7 +2442,7 @@ void SelectBand() {
   }
 
   if (band > BAND_GAP) {
-    if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+    if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
     if (tunemode == TUNE_MI_BAND && band != BAND_SW) tunemode = TUNE_MAN;
     BWreset = true;
     BWset = BWsetAM;
@@ -2479,7 +2479,7 @@ void SelectBand() {
       tftPrint(ALEFT, "PS:", 3, 193, GreyoutColor, BackgroundColor, 16);
       tftPrint(ALEFT, "RT:", 3, 221, GreyoutColor, BackgroundColor, 16);
       tftPrint(ALEFT, "PTY:", 3, 163, GreyoutColor, BackgroundColor, 16);
-      tft.drawBitmap(68, 5, RDSLogo, 35, 22, GreyoutColor);
+      drawIcon(68, 5, RDSLogo, 35, 22, GreyoutColor);
       tft.fillRoundRect(249, 57, 30, 18, 2, GreyoutColor);
       tftPrint(ACENTER, "iMS", 265, 59, BackgroundColor, GreyoutColor, 16);
       tft.fillRoundRect(287, 57, 30, 18, 2, GreyoutColor);
@@ -2577,7 +2577,7 @@ void BWButtonPress() {
     } else {
       if (!usesquelch) radio.setUnMute();
       if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
-        if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+        if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
         unsigned long counterold = millis();
         unsigned long counter = millis();
         while (digitalRead(BWBUTTON) == LOW && counter - counterold <= 1000) counter = millis();
@@ -2601,15 +2601,15 @@ void BWButtonPress() {
 void doStereoToggle() {
   if (StereoToggle) {
     if (!screenmute) {
-      tft.drawBitmap(32, 5, Stereo, 32, 22, BackgroundColor);
-      tft.drawBitmap(38, 5, Mono, 22, 22, SecondaryColor);
+      drawIcon(32, 5, Stereo, 32, 22, BackgroundColor);
+      drawIcon(38, 5, Mono, 22, 22, SecondaryColor);
     }
     radio.setMono(true);
     StereoToggle = false;
   } else {
     if (!screenmute) {
-      tft.drawBitmap(38, 5, Mono, 22, 22, BackgroundColor);
-      tft.drawBitmap(32, 5, Stereo, 32, 22, GreyoutColor);
+      drawIcon(38, 5, Mono, 22, 22, BackgroundColor);
+      drawIcon(32, 5, Stereo, 32, 22, GreyoutColor);
     }
     radio.setMono(false);
     Stereostatusold = false;
@@ -2676,7 +2676,7 @@ void ModeButtonPress() {
     } else {
       if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
         if (!screenmute) {
-          tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+          drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
         }
         memorystore = false;
         unsigned long counterold = millis();
@@ -2887,7 +2887,7 @@ void ButtonPress() {
           }
         }
       } else {
-        if (!screenmute) tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+        if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
         unsigned long counterold = millis();
         unsigned long counter = millis();
         while (digitalRead(ROTARY_BUTTON) == LOW && counter - counterold <= 1000) counter = millis();
@@ -3215,12 +3215,12 @@ void DoMemoryPosTune() {
     StereoToggle = presets[memorypos].ms;
     if (!StereoToggle) {
       Stereostatusold = false;
-      tft.drawBitmap(32, 5, Stereo, 32, 22, BackgroundColor);
-      tft.drawBitmap(38, 5, Mono, 22, 22, SecondaryColor);
+      drawIcon(32, 5, Stereo, 32, 22, BackgroundColor);
+      drawIcon(38, 5, Mono, 22, 22, SecondaryColor);
     } else {
       Stereostatusold = false;
-      tft.drawBitmap(38, 5, Mono, 22, 22, BackgroundColor);
-      tft.drawBitmap(32, 5, Stereo, 32, 22, GreyoutColor);
+      drawIcon(38, 5, Mono, 22, 22, BackgroundColor);
+      drawIcon(32, 5, Stereo, 32, 22, GreyoutColor);
     }
   }
 
@@ -3557,9 +3557,9 @@ void ShowRDSLogo(bool RDSstatus) {
   if (!screenmute) {
     if (RDSstatus != RDSstatusold) {
       if (RDSstatus) {
-        tft.drawBitmap(68, 5, RDSLogo, 35, 22, RDSColor);
+        drawIcon(68, 5, RDSLogo, 35, 22, RDSColor);
       } else {
-        tft.drawBitmap(68, 5, RDSLogo, 35, 22, GreyoutColor);
+        drawIcon(68, 5, RDSLogo, 35, 22, GreyoutColor);
       }
     }
     RDSstatusold = RDSstatus;
@@ -3571,10 +3571,10 @@ void ShowStereoStatus() {
     if (band < BAND_GAP) Stereostatus = radio.getStereoStatus(); else Stereostatus = false;
     if (Stereostatus != Stereostatusold) {
       if (Stereostatus && !screenmute) {
-        tft.drawBitmap(32, 5, Stereo, 32, 22, StereoColor);
+        drawIcon(32, 5, Stereo, 32, 22, StereoColor);
       } else {
         if (!screenmute) {
-          tft.drawBitmap(32, 5, Stereo, 32, 22, GreyoutColor);
+          drawIcon(32, 5, Stereo, 32, 22, GreyoutColor);
         }
       }
       Stereostatusold = Stereostatus;
@@ -3786,9 +3786,9 @@ void ShowModLevel() {
 
 void showAutoSquelch(bool mode) {
   if (mode) {
-    tft.drawBitmap(223, 145, AutoSQ, 18, 18, PrimaryColor);
+    drawIcon(223, 145, AutoSQ, 18, 18, PrimaryColor);
   } else {
-    tft.drawBitmap(223, 145, AutoSQ, 18, 18, BackgroundColor);
+    drawIcon(223, 145, AutoSQ, 18, 18, BackgroundColor);
   }
 }
 
@@ -3842,7 +3842,7 @@ void doSquelch() {
         if (SQ || BWreset) {
           if (!seek) radio.setUnMute();
           if (!screenmute && !seek) {
-            tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+            drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
           }
           autosquelchtimer = millis();
           SQ = false;
@@ -3851,7 +3851,7 @@ void doSquelch() {
         if ((!SQ || BWreset) && (millis() >= autosquelchtimer + 1000)) {
           radio.setMute();
           if (!screenmute && !seek) {
-            tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+            drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
           }
           autosquelchtimer = millis();
           SQ = true;
@@ -3861,13 +3861,13 @@ void doSquelch() {
       if ((USN < amscansens * 30) && (OStatus < 20 && OStatus > -20) && (!scandxmode || (scandxmode && !scanmute))) {
         if (!seek) radio.setUnMute();
         if (!screenmute && !seek) {
-          tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+          drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
         }
         SQ = false;
       } else {
         radio.setMute();
         if (!screenmute && !seek) {
-          tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+          drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
         }
         SQ = true;
       }
@@ -3899,13 +3899,13 @@ void doSquelch() {
           if ((Squelch < SStatus || Squelch == -100 || Squelch == 0) && !piblock) {
             if (!seek) radio.setUnMute();
             if (!screenmute && !seek) {
-              tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+              drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
             }
             SQ = false;
           } else {
             radio.setMute();
             if (!screenmute && !seek) {
-              tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+              drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
             }
             SQ = true;
           }
@@ -3913,13 +3913,13 @@ void doSquelch() {
           if (Stereostatus && !piblock) {
             radio.setUnMute();
             if (!screenmute && !seek) {
-              tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+              drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
             }
             SQ = false;
           } else {
             radio.setMute();
             if (!screenmute && !seek) {
-              tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+              drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
             }
             SQ = true;
           }
@@ -3948,13 +3948,13 @@ void doSquelch() {
         if ((Squelch < SStatus || Squelch == -100 || Squelch == 0) && !piblock) {
           if (!seek) radio.setUnMute();
           if (!screenmute && !seek) {
-            tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+            drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
           }
           SQ = false;
         } else {
           radio.setMute();
           if (!screenmute && !seek) {
-            tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+            drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
           }
           SQ = true;
         }
@@ -3962,13 +3962,13 @@ void doSquelch() {
         if (Stereostatus && !piblock) {
           if (!seek) radio.setUnMute();
           if (!screenmute && !seek) {
-            tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+            drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
           }
           SQ = false;
         } else {
           radio.setMute();
           if (!screenmute && !seek) {
-            tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+            drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
           }
           SQ = true;
         }
@@ -3978,7 +3978,7 @@ void doSquelch() {
       static bool piblockold;
       if (piblock != piblockold) {
         if (piblock) radio.setMute(); else if (!seek) radio.setUnMute();
-        if (!screenmute && !seek) tft.drawBitmap(249, 4, Speaker, 28, 24, piblock ? PrimaryColor : GreyoutColor);
+        if (!screenmute && !seek) drawIcon(249, 4, Speaker, 28, 24, piblock ? PrimaryColor : GreyoutColor);
         SQ = piblock;
         piblockold = piblock;
       }
@@ -4360,24 +4360,24 @@ void ShowTuneMode() {
 void ShowRSSI() {
   if (wifi) rssi = WiFi.RSSI(); else rssi = 0;
   if (rssiold != rssi) {
-    if (rssiold == 0) tft.drawBitmap(282, 3, WiFiX, 30, 25, BackgroundColor);
+    if (rssiold == 0) drawIcon(282, 3, WiFiX, 30, 25, BackgroundColor);
     rssiold = rssi;
     if (!wifi && batterydetect) {
-      tft.drawBitmap(282, 3, WiFi4, 30, 25, BackgroundColor);
+      drawIcon(282, 3, WiFi4, 30, 25, BackgroundColor);
     } else if (rssi == 0) {
-      tft.drawBitmap(282, 3, WiFi4, 30, 25, GreyoutColor);
-      tft.drawBitmap(282, 3, WiFiX, 30, 25, BarSignificantColor);
+      drawIcon(282, 3, WiFi4, 30, 25, GreyoutColor);
+      drawIcon(282, 3, WiFiX, 30, 25, BarSignificantColor);
     } else if (rssi > -50 && rssi < 0) {
-      tft.drawBitmap(282, 3, WiFi4, 30, 25, WifiColorHigh);
+      drawIcon(282, 3, WiFi4, 30, 25, WifiColorHigh);
     } else if (rssi > -60) {
-      tft.drawBitmap(282, 3, WiFi4, 30, 25, GreyoutColor);
-      tft.drawBitmap(282, 3, WiFi3, 30, 25, WifiColorHigh);
+      drawIcon(282, 3, WiFi4, 30, 25, GreyoutColor);
+      drawIcon(282, 3, WiFi3, 30, 25, WifiColorHigh);
     } else if (rssi > -70) {
-      tft.drawBitmap(282, 3, WiFi4, 30, 25, GreyoutColor);
-      tft.drawBitmap(282, 3, WiFi2, 30, 25, WifiColorLow);
+      drawIcon(282, 3, WiFi4, 30, 25, GreyoutColor);
+      drawIcon(282, 3, WiFi2, 30, 25, WifiColorLow);
     } else {
-      tft.drawBitmap(282, 3, WiFi4, 30, 25, GreyoutColor);
-      tft.drawBitmap(282, 3, WiFi1, 30, 25, WifiColorLow);
+      drawIcon(282, 3, WiFi4, 30, 25, GreyoutColor);
+      drawIcon(282, 3, WiFi1, 30, 25, WifiColorLow);
     }
   }
 }
@@ -4674,12 +4674,12 @@ void EdgeBeeper() {
   if (radio.mute) {
     radio.setMute();
     if (!screenmute) {
-      tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+      drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
     }
   } else {
     radio.setUnMute();
     if (!screenmute) {
-      tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+      drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
     }
   }
 }
@@ -4696,7 +4696,7 @@ void Seek(bool mode) {
   }
 
   if (!screenmute) {
-    tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+    drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
   }
   if (!mode) TuneDown(); else TuneUp();
   delay(50);
@@ -4712,7 +4712,7 @@ void Seek(bool mode) {
       seek = false;
       radio.setUnMute();
       if (!screenmute) {
-        tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+        drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
       }
       store = true;
     } else {
@@ -4726,7 +4726,7 @@ void Seek(bool mode) {
       seek = false;
       radio.setUnMute();
       if (!screenmute) {
-        tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+        drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
       }
       store = true;
     } else {
@@ -5010,6 +5010,23 @@ void DefaultSettings() {
   handleCreateNewLogbook();
 }
 
+// Draw an anti-aliased pictogram: an 8-bit coverage mask blended with the background colour,
+// the same way the smooth fonts are drawn. Drawing in BackgroundColor erases the pictogram,
+// as it did with the old 1-bit bitmaps. The pictograms always sit on a plain background.
+void drawIcon(int x, int y, const uint8_t *mask, int w, int h, int color) {
+  if (color == BackgroundColor) {
+    tft.fillRect(x, y, w, h, BackgroundColor);
+    return;
+  }
+  uint16_t buf[35 * 25];                                                                        // Largest pictogram
+  if (w * h > 35 * 25) return;
+  for (int i = 0; i < w * h; i++) buf[i] = tft.alphaBlend(pgm_read_byte(mask + i), color, BackgroundColor);
+  bool swap = tft.getSwapBytes();
+  tft.setSwapBytes(true);                                                                       // Native colour values, as alphaBlend returns them
+  tft.pushImage(x, y, w, h, buf);
+  tft.setSwapBytes(swap);
+}
+
 void tftReplace(int8_t offset, const String & textold, const String & text, int16_t x, int16_t y, int color, int smoothcolor, int background, uint8_t fontsize) {
   const uint8_t *selectedFont = nullptr;
   if (language == LANGUAGE_CHS) {
@@ -5185,7 +5202,7 @@ void cancelDXScan() {
   scandxmode = false;
   if (scanmute) {
     radio.setUnMute();
-    tft.drawBitmap(249, 4, Speaker, 28, 24, GreyoutColor);
+    drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
 
     if (!flashing) {
       tft.fillRoundRect(2, 80, 40, 18, 2, SecondaryColor);
@@ -5353,7 +5370,7 @@ void startFMDXScan() {
   }
   if (scanmute) {
     radio.setMute();
-    tft.drawBitmap(249, 4, Speaker, 28, 24, PrimaryColor);
+    drawIcon(249, 4, Speaker, 28, 24, PrimaryColor);
     SQ = true;
     Squelchold = -2;
   }
