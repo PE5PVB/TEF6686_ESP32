@@ -5620,10 +5620,9 @@ static bool DirectFrequencyEntryActive() {
 
 // P2 is noisy on some sets. Keep it out of digit scanning and accept only a
 // debounced press/release while editing; a held key at boot cannot be a click.
-static bool DXBackspaceClick(uint16_t raw, bool enabled) {
+static bool DXBackspaceClick(bool down, bool enabled) {
   static bool lastDown = true, stableDown = true, armed = false;
   static unsigned long changedAt = 0;
-  const bool down = (raw & 0x0004) == 0;
   const unsigned long now = millis();
   if (!enabled) armed = false;
   if (down != lastDown) {
@@ -5642,14 +5641,19 @@ static bool DXBackspaceClick(uint16_t raw, bool enabled) {
 }
 
 int GetNum(void) {
-  // DP-666 keypad on a PCA9555: 12 keys on P0..P11, active low. P2 is handled
-  // separately for backspace; P12..P15 are not connected and never count.
+  // DP-666 keypad on a PCA9555: 12 keys on P0..P11. P2 (DX) is handled separately
+  // for backspace; P12..P15 are not connected and never count.
+  // Not every key line idles high: on some sets half of them idle low and go high
+  // while pressed. A key is therefore a line that differs from its rest level. The
+  // rest level is learned at the first read and corrected when a line stays away
+  // from it for a long time (a key held during boot).
   const uint16_t usable = 0x0FFB;
-  static int heldNum = -1;
   static bool firstRead = true;
-  static uint16_t stuckMask = 0;          // pins ignored until seen high again
-  static uint16_t lastLow = 0;            // previous sample, for confirmation
-  static unsigned long lowSince[16];      // when each pin went low, 0 = high
+  static uint16_t restLevel = 0;          // level of each pin with no key pressed
+  static uint16_t stuckMask = 0;          // pins ignored until back at rest
+  static uint16_t lastActive = 0;         // previous sample, for confirmation
+  static uint16_t confirmed = 0;          // last confirmed state, for edge detection
+  static unsigned long awaySince[16];     // when each pin left its rest level, 0 = at rest
 
   Wire.beginTransmission(0x20);
   Wire.write(0x00);
@@ -5661,57 +5665,51 @@ int GetNum(void) {
   }
   uint16_t raw = Wire.read() & 0xFF;
   raw |= (Wire.read() & 0xFF) << 8;
-  uint16_t low = (~raw) & usable;         // pressed pins
-  const bool dxClick = DXBackspaceClick(raw, DirectFrequencyEntryActive() &&
-                                       !(low & ~stuckMask) && heldNum == -1);
 
   if (firstRead) {
-    // A pin that is already low at boot is not a key press; ignore it until it releases.
     firstRead = false;
-    stuckMask = low;
-    lastLow = low;
+    restLevel = raw;
     return -1;
   }
 
   unsigned long now = millis();
   if (now == 0) now = 1;
+  uint16_t away = raw ^ restLevel;        // pins that differ from their rest level
   for (byte b = 0; b < 16; b++) {
     uint16_t bit = 1 << b;
-    if (!(usable & bit)) continue;
-    if (low & bit) {
-      if (lowSince[b] == 0) lowSince[b] = now;
-      else if (now - lowSince[b] > 2000) stuckMask |= bit;   // held or stuck: stop counting it
+    if (away & bit) {
+      if (awaySince[b] == 0) awaySince[b] = now;
+      else if (now - awaySince[b] > 10000) {                 // this is the real rest level after all
+        restLevel ^= bit;
+        away &= ~bit;
+        awaySince[b] = 0;
+        stuckMask &= ~bit;
+      } else if (now - awaySince[b] > 2000) stuckMask |= bit; // held or stuck: stop counting it
     } else {
-      lowSince[b] = 0;
-      stuckMask &= ~bit;                                      // released: usable again
+      awaySince[b] = 0;
+      stuckMask &= ~bit;                                      // back at rest: usable again
     }
   }
+  away &= ~stuckMask;
 
-  uint16_t pressed = low & ~stuckMask;
+  uint16_t active = away & usable;        // keys pressed right now
+  const bool dxClick = DXBackspaceClick(away & 0x0004, DirectFrequencyEntryActive() && !active);
 
   // Accept a state only when two consecutive samples agree (glitch filter, 25 ms poll).
-  if (pressed != lastLow) {
-    lastLow = pressed;
+  if (active != lastActive) {
+    lastActive = active;
     return -1;
   }
 
-  byte cnt = 0;
-  byte key = 0;
-  for (byte b = 0; b < 12; b++) {
-    if (pressed & (1 << b)) {
-      cnt++;
-      key = b;
-    }
-  }
-
-  if (cnt == 1) {
-    if (heldNum == -1) {
-      heldNum = numval[key];
-      keypadtimer = millis();
-      return heldNum;
-    }
-  } else if (cnt == 0) {
-    heldNum = -1;
+  // A key counts once, when its line becomes active. A second key pressed while the
+  // first is still down counts as well, so quick typing does not lose digits.
+  uint16_t newKeys = active & ~confirmed;
+  confirmed = active;
+  if (newKeys && !(newKeys & (newKeys - 1))) {              // exactly one new key
+    byte key = 0;
+    while (!(newKeys & (1 << key))) key++;
+    keypadtimer = now;
+    return numval[key];
   }
 
   if (dxClick) {
@@ -5720,6 +5718,7 @@ int GetNum(void) {
   }
   return -1;
 }
+
 
 void ShowNum(int val, int color, int colorSmooth) {
   switch (freqfont) {
