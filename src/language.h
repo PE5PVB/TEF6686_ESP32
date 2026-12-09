@@ -3,7 +3,7 @@
 
 // [number of languages][number of texts]
 
-static const char* const myLanguage[23][356] PROGMEM = {
+static const char* const myLanguage[23][357] PROGMEM = {
   { "English", // English
     "Rotary direction changed", // 1
     "Please release button", // 2
@@ -359,7 +359,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Download EiBi schedule", // 352
     "Downloading", // 353
     "Download failed", // 354
-    "PI squelch" // 355
+    "PI squelch", // 355
+    "EON TA switch" // 356
   },
 
   { "Nederlands", // Dutch
@@ -717,7 +718,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "EiBi-schema downloaden", // 352
     "Downloaden", // 353
     "Download mislukt", // 354
-    "PI-squelch" // 355
+    "PI-squelch", // 355
+    "EON TA-omschakeling" // 356
   },
 
   { "Polski", // Polish
@@ -1075,7 +1077,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Pobierz harmonogram EiBi", // 352
     "Pobieranie", // 353
     "Błąd pobierania", // 354
-    "Blokada PI" // 355
+    "Blokada PI", // 355
+    "Przełączanie EON TA" // 356
   },
 
   { "Hrvatski", // Croatian
@@ -1433,7 +1436,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Preuzmi EiBi raspored", // 352
     "Preuzimanje", // 353
     "Preuzimanje neuspjelo", // 354
-    "PI squelch" // 355
+    "PI squelch", // 355
+    "EON TA prebacivanje" // 356
   },
 
   { "Ελληνικά", // Greek
@@ -1791,7 +1795,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Λήψη προγράμματος EiBi", // 352
     "Λήψη", // 353
     "Η λήψη απέτυχε", // 354
-    "PI squelch" // 355
+    "PI squelch", // 355
+    "Εναλλαγή EON TA" // 356
   },
 
   { "Română", // Romanian
@@ -2149,7 +2154,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Descarcă programul EiBi", // 352
     "Descărcare", // 353
     "Descărcare eșuată", // 354
-    "Squelch PI" // 355
+    "Squelch PI", // 355
+    "Comutare EON TA" // 356
   },
 
   { "Deutsch", // German
@@ -2507,7 +2513,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "EiBi-Sendeplan laden", // 352
     "Herunterladen", // 353
     "Download fehlgeschlagen", // 354
-    "PI-Rauschsperre" // 355
+    "PI-Rauschsperre", // 355
+    "EON TA-Umschaltung" // 356
   },
 
   { "Čeština", // Czech
@@ -2865,7 +2872,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Stáhnout rozvrh EiBi", // 352
     "Stahování", // 353
     "Stahování selhalo", // 354
-    "PI squelch" // 355
+    "PI squelch", // 355
+    "Přepínání EON TA" // 356
   },
 
   { "Magyar", // Hungarian
@@ -3223,7 +3231,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "EiBi menetrend letöltése", // 352
     "Letöltés", // 353
     "Letöltés sikertelen", // 354
-    "PI zajzár" // 355
+    "PI zajzár", // 355
+    "EON TA átkapcsolás" // 356
   },
 
   { "Français", // French
@@ -3581,7 +3590,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Télécharger la grille EiBi", // 352
     "Téléchargement", // 353
     "Échec du téléchargement", // 354
-    "Squelch PI" // 355
+    "Squelch PI", // 355
+    "Commutation EON TA" // 356
   },
 
   { "Български", // Bulgarian
@@ -3939,7 +3949,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Изтегли график EiBi", // 352
     "Изтегляне", // 353
     "Неуспешно изтегляне", // 354
-    "PI сквич" // 355
+    "PI сквич", // 355
+    "EON TA превключване" // 356
   },
 
   { "Русский", // Russian
@@ -4297,7 +4308,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Загрузить расписание EiBi", // 352
     "Загрузка", // 353
     "Ошибка загрузки", // 354
-    "PI шумодав" // 355
+    "PI шумодав", // 355
+    "Переключение EON TA" // 356
   },
 
   { "Українська", // Ukranian
@@ -4655,7 +4667,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Завантажити розклад EiBi", // 352
     "Завантаження", // 353
     "Помилка завантаження", // 354
-    "PI затихання" // 355
+    "PI затихання", // 355
+    "Перемикання EON TA" // 356
   },
 
   { "Italiano", // Italian
@@ -5013,7 +5026,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Scarica palinsesto EiBi", // 352
     "Download", // 353
     "Download fallito", // 354
-    "Squelch PI" // 355
+    "Squelch PI", // 355
+    "Commutazione EON TA" // 356
   },
 
   { "Simplified Chinese", // Simplified Chinese
@@ -5371,7 +5385,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "下载 EiBi 时间表", // 352
     "下载中", // 353
     "下载失败", // 354
-    "PI 静噪" // 355
+    "PI 静噪", // 355
+    "EON TA 切换" // 356
   },
 
   { "Norsk", // Norwegian
@@ -5729,7 +5744,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Last ned EiBi-sendeplan", // 352
     "Laster ned", // 353
     "Nedlasting mislyktes", // 354
-    "PI squelch" // 355
+    "PI squelch", // 355
+    "EON TA-bytte" // 356
   },
 
   { "Español", // Spanish
@@ -6087,7 +6103,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Descargar horario EiBi", // 352
     "Descargando", // 353
     "Descarga fallida", // 354
-    "Squelch PI" // 355
+    "Squelch PI", // 355
+    "Conmutación EON TA" // 356
   },
 
   { "Português", // Portuguese
@@ -6445,7 +6462,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Baixar horário EiBi", // 352
     "Baixando", // 353
     "Falha no download", // 354
-    "Squelch PI" // 355
+    "Squelch PI", // 355
+    "Comutação EON TA" // 356
   },
 
   { "Srpski", // Serbian
@@ -6803,7 +6821,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Preuzmi EiBi raspored", // 352
     "Preuzimanje", // 353
     "Preuzimanje neuspelo", // 354
-    "PI squelch" // 355
+    "PI squelch", // 355
+    "EON TA prebacivanje" // 356
   },
 
   { "Suomi", // Finnish
@@ -7161,7 +7180,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Lataa EiBi-aikataulu", // 352
     "Ladataan", // 353
     "Lataus epäonnistui", // 354
-    "PI squelch" // 355
+    "PI squelch", // 355
+    "EON TA -vaihto" // 356
   },
 
   { "Dansk", // Danish
@@ -7519,7 +7539,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Download EiBi-sendeplan", // 352
     "Downloader", // 353
     "Download mislykkedes", // 354
-    "PI squelch" // 355
+    "PI squelch", // 355
+    "EON TA-skift" // 356
   },
 
   { "Svenska", // Swedish
@@ -7877,7 +7898,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Hämta EiBi-schema", // 352
     "Hämtar", // 353
     "Hämtning misslyckades", // 354
-    "PI brusspärr" // 355
+    "PI brusspärr", // 355
+    "EON TA-växling" // 356
   },
 
   { "Gaeilge", // Irish
@@ -8235,7 +8257,8 @@ static const char* const myLanguage[23][356] PROGMEM = {
     "Íoslódáil sceideal EiBi", // 352
     "Á íoslódáil", // 353
     "Theip ar an íoslódáil", // 354
-    "Scuailse PI" // 355
+    "Scuailse PI", // 355
+    "Athrú EON TA" // 356
   }
 };
 #endif

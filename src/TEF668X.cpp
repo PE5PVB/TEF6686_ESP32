@@ -1776,6 +1776,11 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               eon[eonIndex].ta = bitRead(rds.rdsC, 0);
               eon[eonIndex].pty = (rds.rdsC >> 11) & 0x1F;
               eon[eonIndex].ptyset = true;
+              if ((eon[eonIndex].ta || eon[eonIndex].pty == 31) && eon[eonIndex].mappedfreq) {     // Announcement or alarm on a network we can reach
+                rds.eonTA = true;
+                rds.eonTAfreq = eon[eonIndex].mappedfreq;
+                rds.eonTApi = eon[eonIndex].pi;
+              }
             }
 
             if (bitRead(rds.rdsB, 4) && eon[eonIndex].pi == rds.rdsD) eon[eonIndex].tp = true;
@@ -1817,6 +1822,27 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                   std::swap(eon_buffer[j], eon_buffer[j + 1]);
                   std::swap(EONPStext[j], EONPStext[j + 1]);
                 }
+              }
+            }
+          }
+        }
+        break;
+
+      case RDS_GROUP_14B: {
+          // EON fast switching: sent when another network starts (or ends) an announcement.
+          // Block B carries TP and TA of that network, block D its PI.
+          if (!rdsAerrorThreshold && !rdsBerrorThreshold && !rdsCerrorThreshold && !rdsDerrorThreshold) {
+            for (int i = 0; i < 20; i++) {
+              if (eon[i].pi != 0 && eon[i].pi == rds.rdsD) {
+                eon[i].tp = bitRead(rds.rdsB, 4);
+                eon[i].ta = bitRead(rds.rdsB, 3);
+                eon[i].taset = true;
+                if (eon[i].ta && eon[i].mappedfreq) {
+                  rds.eonTA = true;
+                  rds.eonTAfreq = eon[i].mappedfreq;
+                  rds.eonTApi = eon[i].pi;
+                }
+                break;
               }
             }
           }
@@ -1997,6 +2023,7 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   piold = 0;
   rds.correctPI = 0;
   rds.piLocked = false;
+  rds.eonTA = false;
   rds.ECC = 254;
   rds.LIC = 254;
   rds.pinHour = 0;
