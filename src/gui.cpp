@@ -6325,6 +6325,12 @@ void DrawSetupTitle(String text, int y, int color, int smoothColor) {
   }
 }
 void SetupPrompt(int label) {
+  // Clear the title band first: a one-line prompt sits on the row where a two-line
+  // prompt has its second line, so without this the texts overlap (issue #968).
+  // The value row and the touch buttons below are left alone.
+  tft.setViewport(13, 30, 292, 88);
+  tft.pushImage(0, 0, 292, 170, CurrentTheme == 7 ? popupbackground_wo : popupbackground);
+  tft.resetViewport();
   DrawSetupTitle(textUI(label), 48, ActiveColor, ActiveColorSmooth);
 }
 void DrawTouchCalibrationScreen() {
