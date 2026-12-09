@@ -58,6 +58,7 @@ static bool eibiPresent = false;
 static String eibiSeason = "--";
 static String eibiUpdated = "";
 static bool eibiDirty = true;
+static bool eibiDrawn = false;                     // station info is on the screen
 static byte eibiError = 0;
 static String eibiDetail = "";
 String EibiErrorDetail() { return eibiDetail; }
@@ -120,6 +121,16 @@ String EibiUpdated() {
 
 void EibiInvalidate() {
   eibiDirty = true;
+  eibiDrawn = false;
+}
+
+void EibiClear() {
+  eibiDirty = true;
+  if (!eibiDrawn) return;
+  eibiDrawn = false;
+  if (screenmute) return;
+  tft.fillRect(36, 181, 173, 36, BackgroundColor);
+  tft.fillRect(36, 219, 275, 20, BackgroundColor);
 }
 
 static bool readString(fs::File &f, uint32_t table, uint16_t count, uint16_t index, char *out, size_t size) {
@@ -194,13 +205,14 @@ static String timeWindow(uint16_t start, uint16_t end) {
 }
 
 static void drawEntry(const EibiEntry *e, byte index, byte count) {
-  tft.setViewport(4, 181, 204, 36);                                 // station row (PS area on FM)
-  tft.fillRect(0, 0, 204, 36, BackgroundColor);
+  eibiDrawn = count > 0;
+  tft.setViewport(36, 181, 173, 36);                                // station row (PS area on FM)
+  tft.fillRect(0, 0, 173, 36, BackgroundColor);
   if (count) {
-    tftPrint(ALEFT, String(e->name), 3, 0, RDSColor, RDSColorSmooth, 16);
+    tftPrint(ALEFT, String(e->name), 0, 0, RDSColor, RDSColorSmooth, 16);
     String line = timeWindow(e->start, e->end) + " UTC";
     if (count > 1) line += "  " + String(index + 1) + "/" + String(count);
-    tftPrint(ALEFT, line, 3, 18, PrimaryColor, PrimaryColorSmooth, 16);
+    tftPrint(ALEFT, line, 0, 18, PrimaryColor, PrimaryColorSmooth, 16);
   }
   tft.resetViewport();
 

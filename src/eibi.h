@@ -14,6 +14,7 @@ byte EibiLastError();                              // reason of the last failed 
 String EibiErrorDetail();                          // extra information for some failures
 unsigned long EibiFreeBytes();                     // free space in SPIFFS
 void EibiInvalidate();                             // the main screen was rebuilt, redraw the station info
+void EibiClear();                                  // band change: wipe the station info from the screen
 void EibiShow();                                   // call regularly from GetData() while on an AM band
 
 #endif
