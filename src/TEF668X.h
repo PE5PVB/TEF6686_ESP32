@@ -674,6 +674,9 @@ typedef struct _rds_ {
   bool hasTP;
   bool hasTA;
   bool hasEON;
+  bool eonTA;                                                                                   // Another network has started an announcement (latched for the main loop)
+  uint16_t eonTAfreq;
+  uint16_t eonTApi;
   bool hasAID;
   bool hasTMC;
   bool hasAF;

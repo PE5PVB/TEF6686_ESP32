@@ -32,6 +32,7 @@ extern bool memreset;
 extern bool NTPupdated;
 extern bool rdsreset;
 extern bool pisquelchblock;
+extern bool eontaactive;
 extern bool RDSSPYTCP;
 extern bool RDSSPYUSB;
 extern bool RDSstatus;

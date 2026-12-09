@@ -923,16 +923,11 @@ void ShowOneLine(byte position, byte item, bool selected) {
         case RDSSETTINGS:
           FullLineSprite.setTextDatum(TL_DATUM);
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-          FullLineSprite.drawString(removeNewline(textUI(46)), 6, 2);
+          FullLineSprite.drawString(removeNewline(textUI(356)), 6, 2);
 
           FullLineSprite.setTextDatum(TR_DATUM);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          switch (radio.rds.region) {
-            case 0: FullLineSprite.drawString(textUI(47), 298, 2); break;
-            case 1: FullLineSprite.drawString(String(textUI(48)) + " DB", 298, 2); break;
-            case 2: FullLineSprite.drawString(textUI(48), 298, 2); break;
-            case 3: FullLineSprite.drawString(textUI(300), 298, 2); break;
-          }
+          FullLineSprite.drawString((eontaswitch ? textUI(31) : textUI(30)), 298, 2);
           break;
 
         case FMSETTINGS:
@@ -1804,22 +1799,17 @@ void ShowOneLine(byte position, byte item, bool selected) {
           break;
 
         case MAINSETTINGS:
-          if (dynamicspi) {
-            FullLineSprite.setTextDatum(TL_DATUM);
-            FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-            FullLineSprite.drawString(removeNewline(textUI(81)), 6, 2);
+          FullLineSprite.setTextDatum(TL_DATUM);
+          FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
+          FullLineSprite.drawString(removeNewline(textUI(46)), 6, 2);
 
-            FullLineSprite.setTextDatum(TR_DATUM);
-
-            if (spispeed == 7) {
-              FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-              FullLineSprite.drawString(textUI(86), 298, 2);
-            } else {
-              FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-              FullLineSprite.drawString("MHz", 298, 2);
-              FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-              FullLineSprite.drawString((spispeed == SPI_SPEED_DEFAULT ? String(textUI(204)) + " " + String(SPI_FREQUENCY / 1000000, DEC) : String(spispeed * 10, DEC)), 258, 2);
-            }
+          FullLineSprite.setTextDatum(TR_DATUM);
+          FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+          switch (radio.rds.region) {
+            case 0: FullLineSprite.drawString(textUI(47), 298, 2); break;
+            case 1: FullLineSprite.drawString(String(textUI(48)) + " DB", 298, 2); break;
+            case 2: FullLineSprite.drawString(textUI(48), 298, 2); break;
+            case 3: FullLineSprite.drawString(textUI(300), 298, 2); break;
           }
           break;
 
@@ -2047,15 +2037,10 @@ void ShowOneButton(byte position, byte item, bool selected) {
         case RDSSETTINGS:
           PSSprite.setTextDatum(TC_DATUM);
           PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-          PSSprite.drawString(shortLine(removeNewline(textUI(46))), 75, 1);
+          PSSprite.drawString(shortLine(removeNewline(textUI(356))), 75, 1);
 
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          switch (radio.rds.region) {
-            case 0: PSSprite.drawString(textUI(47), 75, 15); break;
-            case 1: PSSprite.drawString(String(textUI(48)) + " DB", 75, 15); break;
-            case 2: PSSprite.drawString(textUI(48), 75, 15); break;
-            case 3: PSSprite.drawString(textUI(300), 75, 15); break;
-          }
+          PSSprite.drawString((eontaswitch ? textUI(31) : textUI(30)), 75, 15);
           break;
 
         case FMSETTINGS:
@@ -2946,22 +2931,16 @@ void ShowOneButton(byte position, byte item, bool selected) {
           break;
 
         case MAINSETTINGS:
-          if (dynamicspi) {
-            PSSprite.setTextDatum(TC_DATUM);
-            PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-            PSSprite.drawString(shortLine(removeNewline(textUI(81))), 75, 1);
+          PSSprite.setTextDatum(TC_DATUM);
+          PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
+          PSSprite.drawString(shortLine(removeNewline(textUI(46))), 75, 1);
 
-            if (spispeed == 7) {
-              PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-              PSSprite.drawString(textUI(86), 75, 15);
-            } else {
-              PSSprite.setTextDatum(TL_DATUM);
-              PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-              PSSprite.drawString("MHz", 77, 15);
-              PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-              PSSprite.setTextDatum(TR_DATUM);
-              PSSprite.drawString((spispeed == SPI_SPEED_DEFAULT ? String(textUI(204)) + " " + String(SPI_FREQUENCY / 1000000, DEC) : String(spispeed * 10, DEC)), 73, 15);
-            }
+          PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+          switch (radio.rds.region) {
+            case 0: PSSprite.drawString(textUI(47), 75, 15); break;
+            case 1: PSSprite.drawString(String(textUI(48)) + " DB", 75, 15); break;
+            case 2: PSSprite.drawString(textUI(48), 75, 15); break;
+            case 3: PSSprite.drawString(textUI(300), 75, 15); break;
           }
           break;
 
@@ -3346,7 +3325,7 @@ void BuildAdvancedRDS() {
   tftPrint(ALEFT, "-B", 68, 51, GreyoutColor, BackgroundColor, 16);
   tftPrint(ALEFT, "TMC", 88, 51, GreyoutColor, BackgroundColor, 16);
   tftPrint(ALEFT, "RT+", 123, 51, GreyoutColor, BackgroundColor, 16);
-  tftPrint(ALEFT, "EON", 153, 51, GreyoutColor, BackgroundColor, 16);
+  if (eontaactive) tftPrint(ALEFT, "EON", 153, 51, ActiveColor, ActiveColorSmooth, 16); else tftPrint(ALEFT, "EON", 153, 51, GreyoutColor, BackgroundColor, 16);
   tftPrint(ALEFT, "S", 185, 51, GreyoutColor, BackgroundColor, 16);
   tftPrint(ALEFT, "M", 196, 51, GreyoutColor, BackgroundColor, 16);
 
@@ -3601,7 +3580,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
         case ITEM7: return CueMenuChoice(bandFM, FM_BAND_CNT);
         case ITEM8: return CueMenuChoice(bandAM, AM_BAND_CNT);
         case ITEM9: return CueMenuChoice(longbandpress, 3);
-        case ITEM10: return CueMenuChoice(spispeed, SPI_SPEED_COUNT);
+        case ITEM10: return CueMenuChoice(radio.rds.region, 4);
       }
       break;
     case AUDIOSETTINGS:
@@ -3627,7 +3606,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
     case RDSSETTINGS:
       switch (menuoption) {
         case ITEM1: return CueMenuChoice(showrdserrors, 3);
-        case ITEM2: return CueMenuChoice(radio.rds.region, 4);
+        case ITEM2: return CueMenuToggle(eontaswitch);
         case ITEM3: return CueMenuChoice(radio.underscore, 3);
         case ITEM4: return CueMenuToggle(radio.rds.filter);
         case ITEM5: return CueMenuToggle(radio.rds.pierrors);
@@ -3940,38 +3919,20 @@ void MenuUpDown(bool dir) {
 
           case ITEM10:
             if (dir) {
-              spispeed++;
-              if (spispeed > SPI_SPEED_COUNT - 1) spispeed = 0;
+              radio.rds.region++;
+              if (radio.rds.region > 3) radio.rds.region = 0;
             } else {
-              spispeed--;
-              if (spispeed > SPI_SPEED_COUNT - 1) spispeed = SPI_SPEED_COUNT - 1;
+              radio.rds.region--;
+              if (radio.rds.region > 3) radio.rds.region = 3;
             }
 
-            OneBigLineSprite.setTextDatum(TL_DATUM);
-            OneBigLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-            if (spispeed != 7) {
-              OneBigLineSprite.drawString("MHz", 175, 0);
-              OneBigLineSprite.setTextDatum(TR_DATUM);
-            } else {
-              OneBigLineSprite.setTextDatum(TC_DATUM);
-            }
-
-            OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            if (spispeed == 7) {
-              OneBigLineSprite.drawString(textUI(86), 135, 0);
-            } else {
-              OneBigLineSprite.drawString((spispeed == SPI_SPEED_DEFAULT ? String(textUI(204)) + " " + String(SPI_FREQUENCY / 1000000, DEC) : String(spispeed * 10, DEC)), 160, 0);
+            switch (radio.rds.region) {
+              case 0: OneBigLineSprite.drawString(textUI(47), 135, 0); break;
+              case 1: OneBigLineSprite.drawString(String(textUI(48)) + " DB", 135, 0); break;
+              case 2: OneBigLineSprite.drawString(textUI(48), 135, 0); break;
+              case 3: OneBigLineSprite.drawString(textUI(300), 135, 0); break;
             }
             OneBigLineSprite.pushSprite(24, 118);
-#ifdef DYNAMIC_SPI_SPEED
-            if (spispeed == SPI_SPEED_DEFAULT) {
-              tft.setSPISpeed(SPI_FREQUENCY / 1000000);
-            } else if (spispeed == 7) {
-              setAutoSpeedSPI();
-            } else {
-              tft.setSPISpeed(spispeed * 10);
-            }
-#endif
             break;
         }
         break;
@@ -4287,20 +4248,9 @@ void MenuUpDown(bool dir) {
             break;
 
           case ITEM2:
-            if (dir) {
-              radio.rds.region++;
-              if (radio.rds.region > 3) radio.rds.region = 0;
-            } else {
-              radio.rds.region--;
-              if (radio.rds.region > 3) radio.rds.region = 3;
-            }
+            eontaswitch = !eontaswitch;
 
-            switch (radio.rds.region) {
-              case 0: OneBigLineSprite.drawString(textUI(47), 135, 0); break;
-              case 1: OneBigLineSprite.drawString(String(textUI(48)) + " DB", 135, 0); break;
-              case 2: OneBigLineSprite.drawString(textUI(48), 135, 0); break;
-              case 3: OneBigLineSprite.drawString(textUI(300), 135, 0); break;
-            }
+            OneBigLineSprite.drawString((eontaswitch ? textUI(31) : textUI(30)), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -5359,21 +5309,13 @@ void DoMenu() {
 
 
           case ITEM10:
-            Infoboxprint(textUI(81));
+            Infoboxprint(textUI(46));
 
-            OneBigLineSprite.setTextDatum(TL_DATUM);
-            OneBigLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-            if (spispeed != 7) {
-              OneBigLineSprite.drawString("MHz", 175, 0);
-              OneBigLineSprite.setTextDatum(TR_DATUM);
-            } else {
-              OneBigLineSprite.setTextDatum(TC_DATUM);
-            }
-            OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            if (spispeed == 7) {
-              OneBigLineSprite.drawString(textUI(86), 135, 0);
-            } else {
-              OneBigLineSprite.drawString((spispeed == SPI_SPEED_DEFAULT ? String(textUI(204)) + " " + String(SPI_FREQUENCY / 1000000, DEC) : String(spispeed * 10, DEC)), 160, 0);
+            switch (radio.rds.region) {
+              case 0: OneBigLineSprite.drawString(textUI(47), 135, 0); break;
+              case 1: OneBigLineSprite.drawString(String(textUI(48)) + " DB", 135, 0); break;
+              case 2: OneBigLineSprite.drawString(textUI(48), 135, 0); break;
+              case 3: OneBigLineSprite.drawString(textUI(300), 135, 0); break;
             }
             OneBigLineSprite.pushSprite(24, 118);
             break;
@@ -5575,14 +5517,9 @@ void DoMenu() {
             break;
 
           case ITEM2:
-            Infoboxprint(textUI(46));
+            Infoboxprint(textUI(356));
 
-            switch (radio.rds.region) {
-              case 0: OneBigLineSprite.drawString(textUI(47), 135, 0); break;
-              case 1: OneBigLineSprite.drawString(String(textUI(48)) + " DB", 135, 0); break;
-              case 2: OneBigLineSprite.drawString(textUI(48), 135, 0); break;
-              case 3: OneBigLineSprite.drawString(textUI(300), 135, 0); break;
-            }
+            OneBigLineSprite.drawString((eontaswitch ? textUI(31) : textUI(30)), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -6399,6 +6336,9 @@ int SetupMenuTitle(byte page) {
 static byte ScreenItemCount() {
   return hardwaremodel == PORTABLE_TOUCH_ILI9341 ? 4 : 3;
 }
+static byte DeviceItemCount() {
+  return dynamicspi ? 8 : 7;                                                                   // Dynamic SPI speed only on hardware that supports it
+}
 static bool SetupIsAction(byte page, byte item) {        // yes / no prompts
   return (page == SCREENSETTINGS && item == 3) || (page == DEVICESETTINGS && item == 6);
 }
@@ -6406,9 +6346,9 @@ int SetupMenuLabel(byte page, byte item) {
   if (page == MAINSETTINGS && item == 0) return 334;
   if (page == DISPLAYSETTINGS && item == 9) return 336;
   const int screen[] = {85, 340, 331, 283};
-  const int device[] = {108, 338, 339, 341, 350, 342, 343};
+  const int device[] = {108, 338, 339, 341, 350, 342, 343, 81};
   if (page == SCREENSETTINGS && item < ScreenItemCount()) return screen[item];
-  if (page == DEVICESETTINGS && item < 7) return device[item];
+  if (page == DEVICESETTINGS && item < DeviceItemCount()) return device[item];
   return 0;
 }
 static byte SetupCurrentValue(byte page, byte item) {
@@ -6426,6 +6366,7 @@ static byte SetupCurrentValue(byte page, byte item) {
       case 2: return optenc;
       case 3: return invertdisplay;
       case 4: return arsdisplay;
+      case 7: return spispeed;
     }
   }
   return 0;
@@ -6435,6 +6376,11 @@ static String SetupValueText(byte page, byte item, byte value) {
   if (page == DEVICESETTINGS && item == 0) return textUI(109 + value);
   if (SetupIsAction(page, item)) return textUI(value ? 345 : 344);
   if (page == DEVICESETTINGS && item == 5) return textUI(349);
+  if (page == DEVICESETTINGS && item == 7) {
+    if (value == 7) return textUI(86);
+    if (value == SPI_SPEED_DEFAULT) return String(textUI(204)) + " " + String(SPI_FREQUENCY / 1000000, DEC) + " MHz";
+    return String(value * 10, DEC) + " MHz";
+  }
   return textUI(value ? 31 : 30);
 }
 String SetupMenuValue(byte page, byte item) {
@@ -6500,6 +6446,7 @@ void DrawTouchCalibrationScreen() {
 static byte SetupValueCount() {
   if (menupage == SCREENSETTINGS && menuitem == 0) return sizeof(FreqFont) / sizeof(FreqFont[0]);
   if (menupage == DEVICESETTINGS && menuitem == 0) return RADIO_HARDWARE_CNT;
+  if (menupage == DEVICESETTINGS && menuitem == 7) return SPI_SPEED_COUNT;
   return 2;
 }
 static void CueSetupValue() {
@@ -6573,6 +6520,20 @@ void AcceptSetupMenu() {
         EEPROM.commit();
         break;
       case 4: ApplyArsDisplay(setupValue); break;
+      case 7:
+        spispeed = setupValue;
+#ifdef DYNAMIC_SPI_SPEED
+        if (spispeed == SPI_SPEED_DEFAULT) {
+          tft.setSPISpeed(SPI_FREQUENCY / 1000000);
+        } else if (spispeed == 7) {
+          setAutoSpeedSPI();
+        } else {
+          tft.setSPISpeed(spispeed * 10);
+        }
+#endif
+        EEPROM.writeByte(EE_BYTE_SPISPEED, spispeed);
+        EEPROM.commit();
+        break;
       case 6:
         if (setupValue) {
           SetupPrompt(348);

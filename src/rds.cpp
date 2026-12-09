@@ -11,6 +11,7 @@ String afstringold, eonstringold, rtplusstringold, stationNameLongOld, AIDString
 bool rtABold;
 bool psCharErrorOld[8];
 bool pisquelchblockold;
+bool eontaactiveold;
 
 void ShowAdvancedRDS() {
   if (!dropout) {
@@ -119,11 +120,13 @@ void ShowAdvancedRDS() {
 
   String eonstring;
   if (radio.eon_counter > 0) for (byte i = 0; i < radio.eon_counter; i++) eonstring += String(radio.eon[i].picode) + (radio.eon[i].ps.length() > 0 ? String(": " + String(radio.eon[i].ps)) : "") + (radio.eon[i].mappedfreq > 0 ? String(" " + String(radio.eon[i].mappedfreq / 100) + "." + String((radio.eon[i].mappedfreq % 100) / 10))  : "") + (radio.eon[i].mappedfreq2 > 0 ? String(" / " + String(radio.eon[i].mappedfreq2 / 100) + "." + String((radio.eon[i].mappedfreq2 % 100) / 10))  : "") + (radio.eon[i].mappedfreq3 > 0 ? String(" /  " + String(radio.eon[i].mappedfreq3 / 100) + "." + String((radio.eon[i].mappedfreq3 % 100) / 10))  : "") + (i == radio.eon_counter - 1 ? "        " : " | "); else eonstring = textUI(88);
-  if (haseonold != radio.rds.hasEON) {
+  if (haseonold != radio.rds.hasEON || eontaactiveold != eontaactive) {
     if (!screenmute)  {
-      if (radio.eon_counter > 0) tftPrint(ALEFT, "EON", 153, 51, RDSColor, RDSColorSmooth, 16); else tftPrint(ALEFT, "EON", 153, 51, GreyoutColor, BackgroundColor, 16);
+      if (eontaactive) tftPrint(ALEFT, "EON", 153, 51, ActiveColor, ActiveColorSmooth, 16);     // Tuned to another network for its announcement
+      else if (radio.eon_counter > 0) tftPrint(ALEFT, "EON", 153, 51, RDSColor, RDSColorSmooth, 16); else tftPrint(ALEFT, "EON", 153, 51, GreyoutColor, BackgroundColor, 16);
     }
     haseonold = radio.rds.hasEON;
+    eontaactiveold = eontaactive;
   }
 
   if (eonstring != eonstringold) {

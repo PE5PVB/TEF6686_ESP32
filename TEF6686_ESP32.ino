@@ -147,6 +147,14 @@ bool showlongps;
 bool usesquelch;
 bool pisquelch;
 bool pisquelchblock;
+bool eontaswitch;                                                                               // EON TA switching enabled (discussion #411)
+bool eontaactive;                                                                               // Tuned away for an announcement on another network
+int eontahome;                                                                                  // Frequency to return to
+int eontatarget;                                                                                // Frequency of the announcing network
+uint16_t eontapi;                                                                               // PI expected on the other network
+unsigned long eontastart;                                                                       // When we switched
+unsigned long eontardstimer;                                                                    // Last moment RDS was seen on the other network
+unsigned long eontacooldown;                                                                    // No new switch before this moment
 bool softmuteam;
 bool softmutefm;
 bool SQ;
@@ -214,7 +222,7 @@ byte amgain;
 byte freqoldcount;
 byte HighCutLevel;
 byte HighCutOffset;
-byte items[12] = {10, static_cast<byte>(dynamicspi ? 10 : 9), 8, 10, 10, 10, 10, 10, 10, 9, 4, 7};
+byte items[12] = {10, 10, 8, 10, 10, 10, 10, 10, 10, 9, 4, static_cast<byte>(dynamicspi ? 8 : 7)};
 byte iMSEQ;
 byte iMSset;
 byte language;
@@ -601,6 +609,7 @@ void setup() {
   RabbitearsPassword = EEPROM.readString(EE_STRING_RABBITEARSPASSWORD);
   usesquelch = EEPROM.readByte(EE_BYTE_USESQUELCH);
   pisquelch = EEPROM.readByte(EE_BYTE_PISQUELCH) == 1;
+  eontaswitch = EEPROM.readByte(EE_BYTE_EONTA) == 1;
   showmodulation = EEPROM.readByte(EE_BYTE_SHOWMODULATION);
   amnb = EEPROM.readByte(EE_BYTE_AM_NB);
   fmnb = EEPROM.readByte(EE_BYTE_FM_NB);
@@ -1552,8 +1561,9 @@ void GetData() {
       showPTY();
       showECC();
       showRadioText();
-      if (millis() >= tuningtimer + 200) doAF();
+      if (millis() >= tuningtimer + 200 && !eontaactive) doAF();
     }
+    doEONTA();
     showPI();
   }
 
@@ -3792,6 +3802,67 @@ void showAutoSquelch(bool mode) {
   }
 }
 
+// EON traffic announcement switching (discussion #411). When another network of the tuned
+// station starts a traffic announcement (group 14B, or 14A variant 13 with TA set, or PTY 31
+// Alarm) and the tuned station has told us where that network can be heard, tune there for
+// the duration of the announcement and come back afterwards.
+void EONTATune(int freq) {
+  radio.clearRDS(fullsearchrds);
+  frequency = freq;
+  radio.SetFreq(frequency);
+  ShowFreq(0);
+  if (XDRGTKUSB || XDRGTKTCP) DataPrint("T" + String((frequency + ConverterSet * 100) * 10) + "\n");
+}
+
+void EONTAReturn() {
+  eontaactive = false;
+  eontacooldown = millis() + 30000;                                                             // No ping-pong on a flapping TA flag
+  EONTATune(eontahome);
+}
+
+void doEONTA() {
+  if (band != BAND_FM) {
+    radio.rds.eonTA = false;
+    eontaactive = false;
+    return;
+  }
+
+  if (!eontaactive) {
+    if (!radio.rds.eonTA) return;
+    int target = radio.rds.eonTAfreq;
+    uint16_t pi = radio.rds.eonTApi;
+    radio.rds.eonTA = false;
+    if (!eontaswitch || seek || scandxmode || memorystore || afscreen || rdsstatscreen) return;
+    if ((tunemode == TUNE_MEM && pisquelch) || !radio.rds.piLocked || target == frequency) return;
+    if (millis() < eontacooldown) return;
+    eontahome = frequency;
+    eontatarget = target;
+    eontapi = pi;
+    eontaactive = true;
+    eontastart = millis();
+    eontardstimer = millis();
+    EONTATune(target);
+    return;
+  }
+
+  if (frequency != eontatarget) {                                                               // Tuned away by the user, a scan or a remote: stay there
+    eontaactive = false;
+    eontacooldown = millis() + 30000;
+    return;
+  }
+
+  unsigned long away = millis() - eontastart;
+  if (radio.rds.hasRDS) eontardstimer = millis();
+  bool announcement = radio.rds.hasTA || radio.rds.stationTypeCode == 31;
+  bool back = false;
+  if (radio.rds.piLocked && radio.rds.correctPI != eontapi) back = true;                         // Another station on that frequency
+  else if (!radio.rds.piLocked && away > 3000) back = true;                                     // Nothing confirmed there
+  else if (radio.rds.piLocked && away > 3000 && !announcement) back = true;                     // Announcement is over
+  else if (millis() - eontardstimer > 5000) back = true;                                        // RDS lost
+  else if (away > 180000) back = true;                                                          // Watchdog
+  if (back) EONTAReturn();
+}
+
 void doSquelch() {
   // PI squelch (discussion #421): on a memory channel with a stored PI the audio only opens
   // when that PI is confirmed. Another PI mutes at once, RDS loss mutes after a short hold.
@@ -4902,6 +4973,7 @@ void DefaultSettings() {
   EEPROM.writeString(EE_STRING_RABBITEARSPASSWORD, "");
   EEPROM.writeByte(EE_BYTE_USESQUELCH, 1);
   EEPROM.writeByte(EE_BYTE_PISQUELCH, 0);
+  EEPROM.writeByte(EE_BYTE_EONTA, 0);
   EEPROM.writeByte(EE_BYTE_SHOWMODULATION, 1);
   EEPROM.writeByte(EE_BYTE_AM_NB, 0);
   EEPROM.writeByte(EE_BYTE_FM_NB, 0);
@@ -5257,6 +5329,7 @@ void endMenu() {
   EEPROM.writeByte(EE_BYTE_RDS_PIERRORS, radio.rds.pierrors);
   EEPROM.writeByte(EE_BYTE_USESQUELCH, usesquelch);
   EEPROM.writeByte(EE_BYTE_PISQUELCH, pisquelch);
+  EEPROM.writeByte(EE_BYTE_EONTA, eontaswitch);
   EEPROM.writeByte(EE_BYTE_SHOWMODULATION, showmodulation);
   EEPROM.writeByte(EE_BYTE_AM_NB, amnb);
   EEPROM.writeByte(EE_BYTE_FM_NB, fmnb);
