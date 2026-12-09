@@ -29,6 +29,7 @@ using fs::FS;
 #include "src/rds.h"
 #include "src/touch.h"
 #include "src/logbook.h"
+#include "src/eibi.h"
 #include "src/rtc_rx8010.h"
 #include "src/splash.h"
 #include "src/audiocues.h"
@@ -211,7 +212,7 @@ byte amgain;
 byte freqoldcount;
 byte HighCutLevel;
 byte HighCutOffset;
-byte items[12] = {10, static_cast<byte>(dynamicspi ? 10 : 9), 7, 10, 10, 10, 9, 10, 10, 9, 4, 7};
+byte items[12] = {10, static_cast<byte>(dynamicspi ? 10 : 9), 7, 10, 10, 10, 10, 10, 10, 9, 4, 7};
 byte iMSEQ;
 byte iMSset;
 byte language;
@@ -1537,6 +1538,7 @@ void loop() {
 void GetData() {
   if (!afscreen && !rdsstatscreen) ShowSignalLevel();
   if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu && !rdsstatscreen) showPS();
+  if (band > BAND_GAP && !BWtune && !freqkeypadtune && !freqBandPicker && !menu && !screenmute) EibiShow();
 
   if (band < BAND_GAP && !BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
     if (advancedRDS && !afscreen && !rdsstatscreen && !screenmute) ShowAdvancedRDS();
@@ -5050,6 +5052,53 @@ void deepSleep() {
   radio.power(1);
   esp_sleep_enable_ext0_wakeup(GPIO_NUM_34, LOW);
   esp_deep_sleep_start();
+}
+
+// The EiBi download needs heap that the main screen sprites occupy; the popup only uses OneBigLineSprite.
+void ReleaseMainSprites() {
+  FrequencySprite.unloadFont();
+  FrequencySprite.deleteSprite();
+  RDSSprite.unloadFont();
+  RDSSprite.deleteSprite();
+  PSSprite.unloadFont();
+  PSSprite.deleteSprite();
+  SquelchSprite.deleteSprite();
+  FullLineSprite.unloadFont();
+  FullLineSprite.deleteSprite();
+  SignalSprite.deleteSprite();
+}
+
+void RestoreMainSprites() {
+  FrequencySprite.createSprite(200, 50);
+  FrequencySprite.setTextDatum(TR_DATUM);
+  FrequencySprite.setSwapBytes(true);
+  FrequencySprite.setTextWrap(false);
+
+  RDSSprite.createSprite(165, 19);
+  RDSSprite.setTextDatum(TL_DATUM);
+  RDSSprite.setTextWrap(false);
+
+  PSSprite.createSprite(150, 32);
+  PSSprite.setTextDatum(TL_DATUM);
+  PSSprite.setSwapBytes(true);
+  PSSprite.setTextWrap(false);
+
+  SquelchSprite.createSprite(27, 19);
+  SquelchSprite.setTextDatum(TL_DATUM);
+  SquelchSprite.setSwapBytes(true);
+  SquelchSprite.setTextWrap(false);
+
+  FullLineSprite.createSprite(308, 19);
+  FullLineSprite.setSwapBytes(true);
+  FullLineSprite.setTextWrap(false);
+
+  SignalSprite.createSprite(80, 48);
+  SignalSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+  SignalSprite.setTextDatum(TR_DATUM);
+  SignalSprite.setSwapBytes(true);
+  SignalSprite.setTextWrap(false);
+
+  UpdateFonts(0);
 }
 
 void UpdateFonts(byte mode) {

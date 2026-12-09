@@ -3,7 +3,7 @@
 
 // [number of languages][number of texts]
 
-static const char* const myLanguage[23][352] PROGMEM = {
+static const char* const myLanguage[23][355] PROGMEM = {
   { "English", // English
     "Rotary direction changed", // 1
     "Please release button", // 2
@@ -355,7 +355,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Release all\ncontrols", // 348
     "Full scale", // 349
     "ARS display", // 350
-    "On + morse" // 351
+    "On + morse", // 351
+    "Download EiBi schedule", // 352
+    "Downloading", // 353
+    "Download failed" // 354
   },
 
   { "Nederlands", // Dutch
@@ -709,7 +712,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Laat alle\nbedieningen los", // 348
     "Volle uitslag", // 349
     "ARS display", // 350
-    "Aan + morse" // 351
+    "Aan + morse", // 351
+    "EiBi-schema downloaden", // 352
+    "Downloaden", // 353
+    "Download mislukt" // 354
   },
 
   { "Polski", // Polish
@@ -1063,7 +1069,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Zwolnij wszystkie\nprzyciski", // 348
     "Pełna skala", // 349
     "ARS display", // 350
-    "Włącz. + morse" // 351
+    "Włącz. + morse", // 351
+    "Pobierz harmonogram EiBi", // 352
+    "Pobieranie", // 353
+    "Błąd pobierania" // 354
   },
 
   { "Hrvatski", // Croatian
@@ -1417,7 +1426,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Otpustite sve\nkontrole", // 348
     "Puni otklon", // 349
     "ARS display", // 350
-    "Uključeno + morse" // 351
+    "Uključeno + morse", // 351
+    "Preuzmi EiBi raspored", // 352
+    "Preuzimanje", // 353
+    "Preuzimanje neuspjelo" // 354
   },
 
   { "Ελληνικά", // Greek
@@ -1771,7 +1783,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Αφήστε όλα\nτα χειριστήρια", // 348
     "Πλήρης κλίμακα", // 349
     "ARS display", // 350
-    "Ενεργό + μορς" // 351
+    "Ενεργό + μορς", // 351
+    "Λήψη προγράμματος EiBi", // 352
+    "Λήψη", // 353
+    "Η λήψη απέτυχε" // 354
   },
 
   { "Română", // Romanian
@@ -2125,7 +2140,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Eliberați toate\ncomenzile", // 348
     "Scală completă", // 349
     "ARS display", // 350
-    "Pornit + morse" // 351
+    "Pornit + morse", // 351
+    "Descarcă programul EiBi", // 352
+    "Descărcare", // 353
+    "Descărcare eșuată" // 354
   },
 
   { "Deutsch", // German
@@ -2479,7 +2497,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Alle Bedienelemente\nloslassen", // 348
     "Vollausschlag", // 349
     "ARS display", // 350
-    "Ein + Morse" // 351
+    "Ein + Morse", // 351
+    "EiBi-Sendeplan laden", // 352
+    "Herunterladen", // 353
+    "Download fehlgeschlagen" // 354
   },
 
   { "Čeština", // Czech
@@ -2833,7 +2854,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Uvolněte všechny\novládací prvky", // 348
     "Plná výchylka", // 349
     "ARS display", // 350
-    "Zap. + morse" // 351
+    "Zap. + morse", // 351
+    "Stáhnout rozvrh EiBi", // 352
+    "Stahování", // 353
+    "Stahování selhalo" // 354
   },
 
   { "Magyar", // Hungarian
@@ -3187,7 +3211,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Engedjen el minden\nkezelőszervet", // 348
     "Végkitérés", // 349
     "ARS display", // 350
-    "Be + morze" // 351
+    "Be + morze", // 351
+    "EiBi menetrend letöltése", // 352
+    "Letöltés", // 353
+    "Letöltés sikertelen" // 354
   },
 
   { "Français", // French
@@ -3541,7 +3568,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Relâchez toutes\nles commandes", // 348
     "Pleine échelle", // 349
     "ARS display", // 350
-    "Allumé + morse" // 351
+    "Allumé + morse", // 351
+    "Télécharger la grille EiBi", // 352
+    "Téléchargement", // 353
+    "Échec du téléchargement" // 354
   },
 
   { "Български", // Bulgarian
@@ -3895,7 +3925,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Отпуснете всички\nбутони", // 348
     "Пълно отклонение", // 349
     "ARS display", // 350
-    "Включв. + морз" // 351
+    "Включв. + морз", // 351
+    "Изтегли график EiBi", // 352
+    "Изтегляне", // 353
+    "Неуспешно изтегляне" // 354
   },
 
   { "Русский", // Russian
@@ -4249,7 +4282,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Отпустите все\nорганы управления", // 348
     "Полная шкала", // 349
     "ARS display", // 350
-    "Вкл. + морзе" // 351
+    "Вкл. + морзе", // 351
+    "Загрузить расписание EiBi", // 352
+    "Загрузка", // 353
+    "Ошибка загрузки" // 354
   },
 
   { "Українська", // Ukranian
@@ -4603,7 +4639,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Відпустіть усі\nоргани керування", // 348
     "Повна шкала", // 349
     "ARS display", // 350
-    "Увімк. + морзе" // 351
+    "Увімк. + морзе", // 351
+    "Завантажити розклад EiBi", // 352
+    "Завантаження", // 353
+    "Помилка завантаження" // 354
   },
 
   { "Italiano", // Italian
@@ -4957,7 +4996,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Rilasciare tutti\ni comandi", // 348
     "Fondo scala", // 349
     "ARS display", // 350
-    "On + morse" // 351
+    "On + morse", // 351
+    "Scarica palinsesto EiBi", // 352
+    "Download", // 353
+    "Download fallito" // 354
   },
 
   { "Simplified Chinese", // Simplified Chinese
@@ -5311,7 +5353,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "松开所有\n按键及触摸屏", // 348
     "满刻度", // 349
     "ARS display", // 350
-    "打开 + 莫尔斯" // 351
+    "打开 + 莫尔斯", // 351
+    "下载 EiBi 时间表", // 352
+    "下载中", // 353
+    "下载失败" // 354
   },
 
   { "Norsk", // Norwegian
@@ -5665,7 +5710,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Slipp alle\nkontroller", // 348
     "Fullt utslag", // 349
     "ARS display", // 350
-    "På + morse" // 351
+    "På + morse", // 351
+    "Last ned EiBi-sendeplan", // 352
+    "Laster ned", // 353
+    "Nedlasting mislyktes" // 354
   },
 
   { "Español", // Spanish
@@ -6019,7 +6067,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Suelte todos\nlos controles", // 348
     "Escala completa", // 349
     "ARS display", // 350
-    "Encendido + morse" // 351
+    "Encendido + morse", // 351
+    "Descargar horario EiBi", // 352
+    "Descargando", // 353
+    "Descarga fallida" // 354
   },
 
   { "Português", // Portuguese
@@ -6373,7 +6424,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Solte todos\nos controlos", // 348
     "Escala completa", // 349
     "ARS display", // 350
-    "Ligado + morse" // 351
+    "Ligado + morse", // 351
+    "Baixar horário EiBi", // 352
+    "Baixando", // 353
+    "Falha no download" // 354
   },
 
   { "Srpski", // Serbian
@@ -6727,7 +6781,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Otpustite sve\nkontrole", // 348
     "Pun otklon", // 349
     "ARS display", // 350
-    "Uključeno + morse" // 351
+    "Uključeno + morse", // 351
+    "Preuzmi EiBi raspored", // 352
+    "Preuzimanje", // 353
+    "Preuzimanje neuspelo" // 354
   },
 
   { "Suomi", // Finnish
@@ -7081,7 +7138,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Vapauta kaikki\nohjaimet", // 348
     "Täysi asteikko", // 349
     "ARS display", // 350
-    "Päällä + morse" // 351
+    "Päällä + morse", // 351
+    "Lataa EiBi-aikataulu", // 352
+    "Ladataan", // 353
+    "Lataus epäonnistui" // 354
   },
 
   { "Dansk", // Danish
@@ -7435,7 +7495,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Slip alle\nbetjeningselementer", // 348
     "Fuldt udslag", // 349
     "ARS display", // 350
-    "Tændt + morse" // 351
+    "Tændt + morse", // 351
+    "Download EiBi-sendeplan", // 352
+    "Downloader", // 353
+    "Download mislykkedes" // 354
   },
 
   { "Svenska", // Swedish
@@ -7789,7 +7852,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Släpp alla\nreglage", // 348
     "Fullt utslag", // 349
     "ARS display", // 350
-    "På + morse" // 351
+    "På + morse", // 351
+    "Hämta EiBi-schema", // 352
+    "Hämtar", // 353
+    "Hämtning misslyckades" // 354
   },
 
   { "Gaeilge", // Irish
@@ -8143,7 +8209,10 @@ static const char* const myLanguage[23][352] PROGMEM = {
     "Scaoil na rialtáin\ngo léir", // 348
     "Lánscála", // 349
     "ARS display", // 350
-    "Air + morse" // 351
+    "Air + morse", // 351
+    "Íoslódáil sceideal EiBi", // 352
+    "Á íoslódáil", // 353
+    "Theip ar an íoslódáil" // 354
   }
 };
 #endif
