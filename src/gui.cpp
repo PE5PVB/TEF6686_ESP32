@@ -1655,7 +1655,7 @@ void ShowOneLine(byte position, byte item, bool selected) {
 
           FullLineSprite.setTextDatum(TR_DATUM);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          FullLineSprite.drawString((mwstepsize ? "10" : "9"), 258, 2);
+          FullLineSprite.drawString((lwmwstepsize ? "10" : "9"), 258, 2);
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
           FullLineSprite.drawString("kHz", 300, 2);
           break;
@@ -2784,7 +2784,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
 
           PSSprite.setTextDatum(TR_DATUM);
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          PSSprite.drawString((mwstepsize ? "10" : "9"), 73, 15);
+          PSSprite.drawString((lwmwstepsize ? "10" : "9"), 73, 15);
           PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
           PSSprite.setTextDatum(TL_DATUM);
           PSSprite.drawString("kHz", 77, 15);
@@ -3559,7 +3559,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
       switch (menuoption) {
         case ITEM1: return CueMenuToggle(softmuteam);
         case ITEM4: return CueMenuToggle(showSWMIBand);
-        case ITEM8: return CueMenuChoice(mwstepsize, 2);  // 9, 10 kHz
+        case ITEM8: return CueMenuChoice(lwmwstepsize, 2);  // 9, 10 kHz
       }
       break;
     case CONNECTIVITY:
@@ -4595,14 +4595,14 @@ void MenuUpDown(bool dir) {
             break;
 
           case ITEM8:
-            mwstepsize = !mwstepsize;
+            lwmwstepsize = !lwmwstepsize;
 
             OneBigLineSprite.setTextDatum(TL_DATUM);
             OneBigLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
             OneBigLineSprite.drawString("kHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString((mwstepsize ? "10" : "9"), 135, 0);
+            OneBigLineSprite.drawString((lwmwstepsize ? "10" : "9"), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -5734,7 +5734,7 @@ void DoMenu() {
             OneBigLineSprite.drawString("kHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString((mwstepsize ? "10" : "9"), 135, 0);
+            OneBigLineSprite.drawString((lwmwstepsize ? "10" : "9"), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
