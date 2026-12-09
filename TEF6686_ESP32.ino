@@ -1024,7 +1024,8 @@ void loop() {
       udplogtimer = millis();
     }
 
-    if (millis() >= NTPtimer + 1800000) {
+    // Every 30 minutes, or sooner after a failed sync (see ntpInterval).
+    if (millis() - NTPtimer >= ntpInterval()) {
       NTPupdate();
       NTPtimer = millis();
     }

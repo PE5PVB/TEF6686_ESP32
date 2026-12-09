@@ -25,4 +25,5 @@ extern bool rtcset;
 void sendNTPpacket(IPAddress &address);
 void NTPupdate();
 void ntpPoll();
+unsigned long ntpInterval();  // time to wait before the next NTPupdate()
 #endif

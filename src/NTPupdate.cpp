@@ -26,10 +26,26 @@ void sendNTPpacket(IPAddress &address) {
 
 static uint8_t       _ntpState   = 0;  // 0=idle, 1=waiting for reply
 static unsigned long _ntpSendMs  = 0;
-static const unsigned long NTP_TIMEOUT_MS = 1500;
+static uint8_t       _ntpFailures = 0; // consecutive failed syncs, for the retry back-off
+static const unsigned long NTP_TIMEOUT_MS = 3000;
+
+// Time to wait before the next request: 30 minutes after a good sync. After a failed
+// one 30 s, doubling up to 32 minutes, so a sync that fails right after connecting
+// (DNS not ready yet, no reply in time) is retried soon without hammering the server.
+unsigned long ntpInterval() {
+  if (NTPupdated) return 1800000UL;
+  return 30000UL << (_ntpFailures < 6 ? _ntpFailures : 6);
+}
+
+static void ntpFailed() {
+  NTPupdated = false;
+  radio.rds.ctupdate = true;
+  if (_ntpFailures < 255) _ntpFailures++;
+}
 
 // Starts an NTP request (non-blocking). Call ntpPoll() in loop to process the reply.
 void NTPupdate() {
+  if (_ntpState == 1) return;  // a request is still in flight
   if (!wifi || WiFi.status() != WL_CONNECTED) {
     NTPupdated = false;
     return;
@@ -42,8 +58,7 @@ void NTPupdate() {
 
   // Resolve the NTP server's hostname to its IP address
   if (!WiFi.hostByName(ntpServerName, ntpServerIP)) {
-    NTPupdated = false;
-    radio.rds.ctupdate = true;
+    ntpFailed();
     return;
   }
 
@@ -78,14 +93,14 @@ void ntpPoll() {
     rtcset = true;
     NTPupdated = true;
     radio.rds.ctupdate = false;
+    _ntpFailures = 0;
     _ntpState = 0;
     return;
   }
 
   // Timeout
   if (millis() - _ntpSendMs >= NTP_TIMEOUT_MS) {
-    NTPupdated = false;
-    radio.rds.ctupdate = true;
+    ntpFailed();
     _ntpState = 0;
   }
 }
