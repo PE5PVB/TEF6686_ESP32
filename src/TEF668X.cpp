@@ -607,6 +607,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
         RdsPiBuffer::State piState = rds.piBuffer.add(rds.rdsA, piErrorLevel != 0);
         if (piState == RdsPiBuffer::STATE_CORRECT || piState == RdsPiBuffer::STATE_VERY_LIKELY) {
           rds.correctPI = rds.rdsA;
+          rds.piLocked = true;
           afreset = false;
         }
       }
@@ -1991,6 +1992,7 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   previous_rdsD = 0;
   piold = 0;
   rds.correctPI = 0;
+  rds.piLocked = false;
   rds.ECC = 254;
   rds.LIC = 254;
   rds.pinHour = 0;

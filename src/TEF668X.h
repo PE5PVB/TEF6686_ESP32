@@ -639,6 +639,7 @@ typedef struct _rds_ {
   char dabafchannel[4];
   unsigned long blockcounter[33];
   uint16_t rdsA, rdsB, rdsC, rdsD, rdsErr, rdsStat, correctPI, rdsplusTag1, rdsplusTag2, PICTlock = 0;
+  bool piLocked = false;    // correctPI has been confirmed; needed because a PI of 0000 is a valid code
   bool psCharError[8];
   bool hasCompleteGroup;
   time_t time;

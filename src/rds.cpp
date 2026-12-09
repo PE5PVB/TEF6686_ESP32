@@ -317,7 +317,7 @@ void readRds() {
   if (!screenmute && !afscreen) {
     if (!RDSstatus) {
       // --- RDS dropout (lost signal) ---
-      if (radio.rds.correctPI != 0 && !dropout) {
+      if (radio.rds.piLocked && !dropout) {
         if (!rdsstatscreen) {
           if (radio.rds.region == 0) {
             tftPrint(ACENTER, PIold, 275, advancedRDS ? 77 : 189,
@@ -458,7 +458,7 @@ void readRds() {
 
       if (XDRGTKRDS != XDRGTKRDSold) {
         uint8_t piError = radio.rds.rdsErr >> 14;
-        if (piError < 3 && radio.rds.correctPI != 0) {                       // Skip while TEF6686::processRDSGroup() is still feeding piBuffer itself (pre-lock), to avoid double-counting the same sample
+        if (piError < 3 && radio.rds.piLocked) {                              // Skip while TEF6686::processRDSGroup() is still feeding piBuffer itself (pre-lock), to avoid double-counting the same sample
           uint8_t piState = radio.rds.piBuffer.add(radio.rds.rdsA, piError);
           if (piState != RdsPiBuffer::STATE_INVALID) {
             DataPrint(F("P"));
@@ -551,7 +551,7 @@ void ShowErrors() {
 
 void showPI() {
   if ((radio.rds.region != 0 && (String(radio.rds.picode) != PIold || radio.rds.stationIDtext != stationIDold || radio.rds.stationStatetext != stationStateold)) || (radio.rds.region == 0 && String(radio.rds.picode) != PIold)) {
-    if (!rdsstatscreen && !afscreen && !radio.rds.rdsAerror && !radio.rds.rdsBerror && !radio.rds.rdsCerror && !radio.rds.rdsDerror && radio.rds.correctPI != 0 && radio.rds.rdsA != radio.rds.correctPI && PIold.length() > 1) {
+    if (!rdsstatscreen && !afscreen && !radio.rds.rdsAerror && !radio.rds.rdsBerror && !radio.rds.rdsCerror && !radio.rds.rdsDerror && radio.rds.piLocked && radio.rds.rdsA != radio.rds.correctPI && PIold.length() > 1) {
       radio.clearRDS(fullsearchrds);
       if (RDSSPYUSB) Serial.print("G:\r\nRESET-------\r\n\r\n");
       if (RDSSPYTCP) TcpPrint("G:\r\nRESET-------\r\n\r\n");
