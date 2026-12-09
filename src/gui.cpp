@@ -3483,6 +3483,45 @@ void BuildDisplay() {
 
 // Named choices report their current value; numeric editors retain direction cues.
 // Called after rendering, both on entry and after an edit. It never changes settings.
+static bool clearconfirm;                                // yes / no selection of a clear prompt
+static bool cleardone;                                   // clear result is on screen, next press closes the popup
+
+static void ClearPopupRedraw(int title) {                // fresh popup for the result of a clear action
+  switch (CurrentTheme) {
+    case 7: tft.pushImage(13, 30, 292, 170, popupbackground_wo); break;
+    default: tft.pushImage(13, 30, 292, 170, popupbackground); break;
+  }
+  Infoboxprint(textUI(title));
+  switch (CurrentTheme) {
+    case 7: OneBigLineSprite.pushImage(-11, -88, 292, 170, popupbackground_wo); break;
+    default: OneBigLineSprite.pushImage(-11, -88, 292, 170, popupbackground); break;
+  }
+  OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+  OneBigLineSprite.setTextDatum(TC_DATUM);
+}
+
+static void ClearPopupOK(int x, int y) {                 // OK button on the touch model
+  if (hardwaremodel != PORTABLE_TOUCH_ILI9341) return;
+  tft.fillRoundRect(x, y, 60, 40, 6, FrameColor);
+  tft.drawRoundRect(x, y, 60, 40, 6, ActiveColor);
+  tftPrint(ACENTER, "OK", x + 30, y + 8, (CurrentTheme == 7 ? White : ActiveColor), ActiveColorSmooth, 28);
+}
+
+static void ClearPromptOpen(int title) {                 // No / Yes prompt before a clear action
+  Infoboxprint(textUI(title));
+  clearconfirm = false;
+  cleardone = false;
+  OneBigLineSprite.drawString(textUI(344), 135, 0);
+  OneBigLineSprite.pushSprite(24, 118);
+}
+
+static void ClearPromptToggle() {
+  if (cleardone) return;
+  clearconfirm = !clearconfirm;
+  OneBigLineSprite.drawString(textUI(clearconfirm ? 345 : 344), 135, 0);
+  OneBigLineSprite.pushSprite(24, 118);
+}
+
 static bool CueMenuChoice(byte value, byte count) {
   if (value >= count) return false;
   cuePosition(value, count);
@@ -3579,6 +3618,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
         case ITEM7: return CueMenuToggle(scanmute);
         case ITEM8: return CueMenuToggle(autolog);
         case ITEM9: return CueMenuToggle(scanholdonsignal);
+        case ITEM10: return CueMenuChoice(clearconfirm, 2);
       }
       break;
     case AUTOMEM:
@@ -4826,6 +4866,10 @@ void MenuUpDown(bool dir) {
             OneBigLineSprite.drawString((scanholdonsignal ? textUI(31) : textUI(30)), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
+
+          case ITEM10:
+            ClearPromptToggle();
+            break;
         }
         break;
 
@@ -4937,7 +4981,7 @@ void MenuUpDown(bool dir) {
 }
 
 void showMenuOpenTouchButtons() {
-  if (hardwaremodel == PORTABLE_TOUCH_ILI9341 && !((menupage == CONNECTIVITY && menuoption == ITEM3) || (menupage == AUTOMEM && (menuoption == ITEM1 || menuoption == ITEM9)) || (menupage == MAINSETTINGS && menuoption == ITEM1) || (menupage == DXMODE && menuoption == ITEM10))) {
+  if (hardwaremodel == PORTABLE_TOUCH_ILI9341 && !((menupage == CONNECTIVITY && menuoption == ITEM3) || (menupage == AUTOMEM && (menuoption == ITEM1 || menuoption == ITEM9)) || (menupage == MAINSETTINGS && menuoption == ITEM1))) {
     tft.fillRoundRect(18, 154, 60, 40, 6, FrameColor);
     tft.drawRoundRect(18, 154, 60, 40, 6, ActiveColor);
     tft.fillRoundRect(240, 154, 60, 40, 6, FrameColor);
@@ -5969,15 +6013,7 @@ void DoMenu() {
             break;
 
           case ITEM10:
-            Infoboxprint(textUI(292));
-            if (handleCreateNewLogbook()) OneBigLineSprite.drawString(textUI(293), 135, 0); else OneBigLineSprite.drawString(textUI(294), 135, 0);
-            OneBigLineSprite.pushSprite(24, 118);
-
-            if (hardwaremodel == PORTABLE_TOUCH_ILI9341) {
-              tft.fillRoundRect(130, 154, 60, 40, 6, FrameColor);
-              tft.drawRoundRect(130, 154, 60, 40, 6, ActiveColor);
-              tftPrint(ACENTER, "OK", 160, 162, (CurrentTheme == 7 ? White : ActiveColor), ActiveColorSmooth, 28);
-            }
+            ClearPromptOpen(292);
             break;
         }
         break;
@@ -6093,6 +6129,15 @@ void DoMenu() {
     }
     if (menuopen) CueMenuValue(audiofeedback);
   } else {
+    if (menupage == DXMODE && menuoption == ITEM10 && clearconfirm && !cleardone) {
+      cleardone = true;
+      cueConfirm();
+      ClearPopupRedraw(292);
+      OneBigLineSprite.drawString(handleCreateNewLogbook() ? textUI(293) : textUI(294), 135, 0);
+      OneBigLineSprite.pushSprite(24, 118);
+      ClearPopupOK(130, 154);
+      return;
+    }
     if (menupage == CONNECTIVITY && menuoption == ITEM2) {
       tryWiFi();
     }
