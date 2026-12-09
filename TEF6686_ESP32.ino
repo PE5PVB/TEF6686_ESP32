@@ -5787,12 +5787,15 @@ int TuneFreq(int temp) {
 
   // Valid in more than one band: popup with the concrete choices, e.g. FM 96.80 MHz
   // or SW 9680 kHz. The touch entry screen has its own band buttons instead.
+  // The current band is preselected when it is one of the choices, so a second
+  // Enter stays in the band you are listening to.
   freqPickerCount = count;
+  freqPickerSel = 0;
   for (byte i = 0; i < count; i++) {
     freqPickerBands[i] = matchBands[i];
     freqPickerFreqs[i] = matchFreqs[i];
+    if (matchBands[i] == band) freqPickerSel = i;
   }
-  freqPickerSel = 0;
   freqBandPicker = true;
   BuildFreqBandPicker();
   return 2;
