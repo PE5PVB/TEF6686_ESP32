@@ -3625,6 +3625,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
       switch (menuoption) {
         case ITEM6: return CueMenuToggle(mempionly);
         case ITEM7: return CueMenuChoice(memdoublepi, 3);
+        case ITEM9: return CueMenuChoice(clearconfirm, 2);
       }
       break;
   }
@@ -4973,6 +4974,10 @@ void MenuUpDown(bool dir) {
             OneBigLineSprite.drawString(String(fmscansens), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
+
+          case ITEM9:
+            ClearPromptToggle();
+            break;
         }
         break;
     }
@@ -4981,7 +4986,7 @@ void MenuUpDown(bool dir) {
 }
 
 void showMenuOpenTouchButtons() {
-  if (hardwaremodel == PORTABLE_TOUCH_ILI9341 && !((menupage == CONNECTIVITY && menuoption == ITEM3) || (menupage == AUTOMEM && (menuoption == ITEM1 || menuoption == ITEM9)) || (menupage == MAINSETTINGS && menuoption == ITEM1))) {
+  if (hardwaremodel == PORTABLE_TOUCH_ILI9341 && !((menupage == CONNECTIVITY && menuoption == ITEM3) || (menupage == AUTOMEM && menuoption == ITEM1) || (menupage == MAINSETTINGS && menuoption == ITEM1))) {
     tft.fillRoundRect(18, 154, 60, 40, 6, FrameColor);
     tft.drawRoundRect(18, 154, 60, 40, 6, ActiveColor);
     tft.fillRoundRect(240, 154, 60, 40, 6, FrameColor);
@@ -6106,23 +6111,7 @@ void DoMenu() {
             break;
 
           case ITEM9:
-            Infoboxprint(textUI(276));
-
-            ClearMemoryRange(memstartpos, memstoppos);
-            OneBigLineSprite.drawString(textUI(216), 135, 0);
-            OneBigLineSprite.pushSprite(24, 118);
-
-            switch (CurrentTheme) {
-              case 7: OneBigLineSprite.pushImage(-11, -118, 292, 170, popupbackground_wo); break;
-              default: OneBigLineSprite.pushImage(-11, -118, 292, 170, popupbackground); break;
-            }
-            OneBigLineSprite.drawString(String(memstartpos + 1) + " - " + String(memstoppos + 1) + " " + String(textUI(277)), 135, 0);
-            OneBigLineSprite.pushSprite(24, 148);
-            if (hardwaremodel == PORTABLE_TOUCH_ILI9341) {
-              tft.fillRoundRect(240, 36, 60, 40, 6, FrameColor);
-              tft.drawRoundRect(240, 36, 60, 40, 6, ActiveColor);
-              tftPrint(ACENTER, "OK", 270, 44, (CurrentTheme == 7 ? White : ActiveColor), ActiveColorSmooth, 28);
-            }
+            ClearPromptOpen(276);
             break;
         }
         break;
@@ -6136,6 +6125,22 @@ void DoMenu() {
       OneBigLineSprite.drawString(handleCreateNewLogbook() ? textUI(293) : textUI(294), 135, 0);
       OneBigLineSprite.pushSprite(24, 118);
       ClearPopupOK(130, 154);
+      return;
+    }
+    if (menupage == AUTOMEM && menuoption == ITEM9 && clearconfirm && !cleardone) {
+      cleardone = true;
+      cueConfirm();
+      ClearPopupRedraw(276);
+      ClearMemoryRange(memstartpos, memstoppos);
+      OneBigLineSprite.drawString(textUI(216), 135, 0);
+      OneBigLineSprite.pushSprite(24, 118);
+      switch (CurrentTheme) {
+        case 7: OneBigLineSprite.pushImage(-11, -118, 292, 170, popupbackground_wo); break;
+        default: OneBigLineSprite.pushImage(-11, -118, 292, 170, popupbackground); break;
+      }
+      OneBigLineSprite.drawString(String(memstartpos + 1) + " - " + String(memstoppos + 1) + " " + String(textUI(277)), 135, 0);
+      OneBigLineSprite.pushSprite(24, 148);
+      ClearPopupOK(240, 36);
       return;
     }
     if (menupage == CONNECTIVITY && menuoption == ITEM2) {
