@@ -621,6 +621,8 @@ typedef struct _rds_ {
   String stationName;
   String stationText;
   String stationText32;
+  String stationTextCodes;                                                                      // RT with the control codes visible, shown when RT buffering is off
+  String stationText32Codes;
   String RTContent1;
   String RTContent2;
   String PTYN;
@@ -795,6 +797,7 @@ class TEF6686 {
     void RDScharConverter(const char* input, wchar_t* output, size_t size, bool under);
     String convertToUTF8(const wchar_t* input);
     String extractUTF8Substring(const String& utf8String, size_t start, size_t length, bool under);
+    String rtWithCodes(const char* buf, byte len, bool under);
     String ucs2ToUtf8(const char* ucs2Input);
     bool psUpdateChar(uint8_t position, uint8_t input, uint8_t error, bool commit);
     void processRDSGroup(byte showrdserrors);
