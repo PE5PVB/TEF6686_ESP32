@@ -140,6 +140,7 @@ extern ESP32Time rtc;
 extern TFTPanel tft;
 extern TEF6686 radio;
 extern WiFiClient RemoteClient;
+void TcpPrint(const String &text);
 extern WiFiUDP Udp;
 extern TFT_eSprite FullLineSprite;
 extern TFT_eSprite RDSSprite;

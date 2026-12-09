@@ -436,7 +436,7 @@ void readRds() {
       RDSSPYRDS += F("\r\n\r\n");
 
       if (RDSSPYUSB) Serial.print(RDSSPYRDS);
-      if (RDSSPYTCP) RemoteClient.print(RDSSPYRDS);
+      if (RDSSPYTCP) TcpPrint(RDSSPYRDS);
     }
 
     // XDRGTK output
@@ -554,7 +554,7 @@ void showPI() {
     if (!rdsstatscreen && !afscreen && !radio.rds.rdsAerror && !radio.rds.rdsBerror && !radio.rds.rdsCerror && !radio.rds.rdsDerror && radio.rds.correctPI != 0 && radio.rds.rdsA != radio.rds.correctPI && PIold.length() > 1) {
       radio.clearRDS(fullsearchrds);
       if (RDSSPYUSB) Serial.print("G:\r\nRESET-------\r\n\r\n");
-      if (RDSSPYTCP) RemoteClient.print("G:\r\nRESET-------\r\n\r\n");
+      if (RDSSPYTCP) TcpPrint("G:\r\nRESET-------\r\n\r\n");
     }
 
     if (!screenmute) {

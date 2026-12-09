@@ -3219,7 +3219,7 @@ void DoMemoryPosTune() {
   }
 
   if (RDSSPYUSB) Serial.print("G:\r\nRESET-------\r\n\r\n");
-  if (RDSSPYTCP) RemoteClient.print("G:\r\nRESET-------\r\n\r\n");
+  if (RDSSPYTCP) TcpPrint("G:\r\nRESET-------\r\n\r\n");
   if (XDRGTKUSB || XDRGTKTCP) DataPrint("T" + String((frequency + ConverterSet * 100) * 10) + "\n");
 
   String stationText = "";
@@ -4413,7 +4413,7 @@ void CheckBatteryWarning() {
 
 void DataPrint(String string) {
   if (XDRGTKUSB) Serial.print(string);
-  if (XDRGTKTCP) RemoteClient.print(string);
+  if (XDRGTKTCP) TcpPrint(string);
 }
 
 void TuneUp() {
@@ -4529,7 +4529,7 @@ void TuneUp() {
 #endif
   radio.clearRDS(fullsearchrds);
   if (RDSSPYUSB) Serial.print("G:\r\nRESET-------\r\n\r\n");
-  if (RDSSPYTCP) RemoteClient.print("G:\r\nRESET-------\r\n\r\n");
+  if (RDSSPYTCP) TcpPrint("G:\r\nRESET-------\r\n\r\n");
 }
 
 void TuneDown() {
@@ -4617,7 +4617,7 @@ void TuneDown() {
   }
   radio.clearRDS(fullsearchrds);
   if (RDSSPYUSB) Serial.print("G:\r\nRESET-------\r\n\r\n");
-  if (RDSSPYTCP) RemoteClient.print("G:\r\nRESET-------\r\n\r\n");
+  if (RDSSPYTCP) TcpPrint("G:\r\nRESET-------\r\n\r\n");
 }
 
 void EdgeBeeper() {
@@ -4669,7 +4669,7 @@ void Seek(bool mode) {
     } else {
       seek = true;
       if (RDSSPYUSB) Serial.print("G:\r\nRESET-------\r\n\r\n");
-      if (RDSSPYTCP) RemoteClient.print("G:\r\nRESET-------\r\n\r\n");
+      if (RDSSPYTCP) TcpPrint("G:\r\nRESET-------\r\n\r\n");
     }
   } else {
     radio.getStatusAM(SStatus, USN, WAM, OStatus, BW, MStatus, CN);
@@ -5798,7 +5798,7 @@ void ApplyBandMatch(byte b, int freq) {
   }
   radio.clearRDS(fullsearchrds);
   if (RDSSPYUSB) Serial.print("G:\r\nRESET-------\r\n\r\n");
-  if (RDSSPYTCP) RemoteClient.print("G:\r\nRESET-------\r\n\r\n");
+  if (RDSSPYTCP) TcpPrint("G:\r\nRESET-------\r\n\r\n");
 }
 
 // Returns 0 = rejected, 1 = applied, 2 = band picker popup opened for an ambiguous entry.
@@ -5814,7 +5814,7 @@ int TuneFreq(int temp) {
     if (audiofeedback) EdgeBeeper();
     radio.clearRDS(fullsearchrds);
     if (RDSSPYUSB) Serial.print("G:\r\nRESET-------\r\n\r\n");
-    if (RDSSPYTCP) RemoteClient.print("G:\r\nRESET-------\r\n\r\n");
+    if (RDSSPYTCP) TcpPrint("G:\r\nRESET-------\r\n\r\n");
     return 0;
   }
 
