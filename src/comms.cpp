@@ -814,7 +814,7 @@ void XDRGTKRoutine() {
 
         switch (buff[1]) {
           case 'a': scanner_is_am = atol(buff + 2) < 30000; scanner_start = scanner_is_am ? atol(buff + 2) : (atol(buff + 2) + 5) / 10; break;
-          case 'b': scanner_end   = scanner_is_am ? atol(buff + 2) : (atol(buff + 2) + 5) / 10; return;
+          case 'b': scanner_end   = scanner_is_am ? atol(buff + 2) : (atol(buff + 2) + 5) / 10; break;
           case 'c': scanner_step  = scanner_is_am ? max(1L, atol(buff + 2)) : max(1L, (atol(buff + 2) + 5) / 10); break;
           case 'f':
             scanner_filter = atol(buff + 2);
