@@ -314,7 +314,7 @@ String getCurrentDateTime(bool inUTC) {
 
   // Use the ESP32's time functions to retrieve the current time
   struct tm timeInfo;
-  if (!getLocalTime(&timeInfo)) {
+  if (!getLocalTime(&timeInfo, 0)) {                  // Timeout 0: the default waits up to 5 s when the year is before 2017
     return "-,-";  // Return placeholder if local time is unavailable
   }
 
