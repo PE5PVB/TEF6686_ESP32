@@ -746,7 +746,7 @@ void setup() {
       }
       break;
     case BAND_OIRT:
-      if (frequency % FREQ_OIRT_STEP_30K != 2) {
+      if (frequency_OIRT % FREQ_OIRT_STEP_30K != 2) {
         Round30K(frequency_OIRT);
       }
       break;
