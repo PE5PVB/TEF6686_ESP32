@@ -6312,7 +6312,7 @@ static String SetupValueText(byte page, byte item, byte value) {
   if (SetupIsAction(page, item)) return textUI(value ? 345 : 344);
   if (page == DEVICESETTINGS && item == 5) return textUI(349);
   if (page == DEVICESETTINGS && item == 7) {
-    if (value == 7) return textUI(86);
+    if (value == SPI_SPEED_AUTO) return textUI(86);
     if (value == SPI_SPEED_DEFAULT) return String(textUI(204)) + " " + String(SPI_FREQUENCY / 1000000, DEC) + " MHz";
     return String(value * 10, DEC) + " MHz";
   }
@@ -6460,7 +6460,7 @@ void AcceptSetupMenu() {
 #ifdef DYNAMIC_SPI_SPEED
         if (spispeed == SPI_SPEED_DEFAULT) {
           tft.setSPISpeed(SPI_FREQUENCY / 1000000);
-        } else if (spispeed == 7) {
+        } else if (spispeed == SPI_SPEED_AUTO) {
           setAutoSpeedSPI();
         } else {
           tft.setSPISpeed(spispeed * 10);
