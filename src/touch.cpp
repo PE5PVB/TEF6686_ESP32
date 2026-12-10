@@ -158,7 +158,7 @@ void doTouchEvent(uint16_t x, uint16_t y) {
       return;
     }
 
-    if (!BWtune && !menu && !advancedRDS && !seek && !afscreen) {         // Normal radio mode
+    if (!BWtune && !menu && !advancedRDS && !seek && !afscreen && !rdsstatscreen) {   // Normal radio mode
       if (x > 0 && x < 320 && y > 180 && y < 240 && band < BAND_GAP) {    // -----------------
         leave = true;
         BuildAdvancedRDS();                                               // Switch to Advanced RDS View
