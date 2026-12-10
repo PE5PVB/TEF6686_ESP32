@@ -2644,10 +2644,10 @@ void ShowOneButton(byte position, byte item, bool selected) {
           if (fmnb == 0) {
             PSSprite.drawString(textUI(30), 75, 15);
           } else {
-            PSSprite.setTextDatum(TL_DATUM);
+            PSSprite.setTextDatum(TR_DATUM);
             PSSprite.drawString(String(fmnb, DEC), 73, 15);
             PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-            PSSprite.setTextDatum(TR_DATUM);
+            PSSprite.setTextDatum(TL_DATUM);
             PSSprite.drawString("%", 77, 15);
           }
           break;
