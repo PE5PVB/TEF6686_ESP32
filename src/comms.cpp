@@ -214,6 +214,7 @@ void Communication() {
       } else {
         wificonnected = true;
         RemoteClient = Server.accept();
+        RemoteClient.setTimeout(100);                                       // readStringUntil() waits at most 100 ms for a line end
         RemoteClient.setNoDelay(true);  // small lines go out at once, no Nagle wait
         _tcpPending = "";
         passwordcrypt();
