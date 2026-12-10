@@ -4749,7 +4749,7 @@ void TuneUp() {
   if (band == BAND_FM) {
     frequency += temp;
     if (scandxmode) {
-      while (IsFrequencyUsed(frequency) || presets[memorypos].band != BAND_FM) {
+      while (IsFrequencyUsed(frequency)) {
         frequency += temp;
       }
     }
@@ -4765,7 +4765,7 @@ void TuneUp() {
   } else if (band == BAND_OIRT) {
     frequency_OIRT += temp;
     if (scandxmode) {
-      while (IsFrequencyUsed(frequency_OIRT) || presets[memorypos].band != BAND_OIRT) {
+      while (IsFrequencyUsed(frequency_OIRT)) {
         frequency_OIRT += temp;
       }
     }
