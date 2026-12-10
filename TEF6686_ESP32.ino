@@ -330,9 +330,9 @@ int StereoColorSmooth;
 int WifiColorHigh;
 int WifiColorLow;
 int SquelchShow;
-int rotary;
-int rotarycounter;
-int rotarycounteraccelerator;
+volatile int rotary;                        // Written by the encoder interrupt handler
+volatile int rotarycounter;
+volatile int rotarycounteraccelerator;
 int rssi;
 int rssiold = 200;
 int scanner_filter;
@@ -486,7 +486,7 @@ unsigned long rtplusticker;
 unsigned long rtplustickerhold;
 unsigned long rtticker;
 unsigned long rttickerhold;
-unsigned long rotarytimer;
+volatile unsigned long rotarytimer;
 unsigned long scantimer;
 unsigned long screensavertimer;
 unsigned long signalstatustimer;
@@ -4992,7 +4992,7 @@ void SetTunerPatch() {
   }
 }
 
-void read_encoder() {
+void IRAM_ATTR read_encoder() {
   if (!digitalRead(ROTARY_PIN_A) || !digitalRead(ROTARY_PIN_B)) {
     unsigned long rotaryElapsed = millis() - rotarytimer;
     if (rotaryElapsed >= 45) {
