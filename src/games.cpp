@@ -402,6 +402,7 @@ static void addWalls() {
   for (byte n = 0; n < WALLS_PER_LEVEL; n++) {
     byte x, y;
     freeCell(x, y, true);
+    if (x == 255) break;                       // No free cell left
     grid[x][y] = WALL;
     drawWall(x, y);
   }
