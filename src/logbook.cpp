@@ -93,7 +93,7 @@ void handleRoot() {
       startIndex = endIndex + 1;
       columnIndex++;
     }
-    html += "<th></th></tr><thead><tbody>";
+    html += "<th></th></tr></thead><tbody>";
   }
 
   bool hasData = false;
