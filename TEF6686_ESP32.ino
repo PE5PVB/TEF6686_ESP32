@@ -3000,7 +3000,7 @@ void KeyUp() {
             break;
         }
         if (XDRGTKUSB || XDRGTKTCP) {
-          if (band == BAND_FM) DataPrint("M0\nT" + String(frequency * 10) + "\n"); else if (band == BAND_OIRT) DataPrint("M0\nT" + String(frequency_OIRT * 10) + "\n"); else DataPrint("M1\nT" + String(frequency_AM) + "\n");
+          AnnounceFreq();
         }
         if (!memorystore) {
           if (!memtune) radio.clearRDS(fullsearchrds);
@@ -3078,7 +3078,7 @@ void KeyDown() {
             break;
         }
         if (XDRGTKUSB || XDRGTKTCP) {
-          if (band == BAND_FM) DataPrint("M0\nT" + String(frequency * 10) + "\n"); else if (band == BAND_OIRT) DataPrint("M0\nT" + String(frequency_OIRT * 10) + "\n"); else DataPrint("M1\nT" + String(frequency_AM) + "\n");
+          AnnounceFreq();
         }
         if (!memorystore) {
           if (!memtune) radio.clearRDS(fullsearchrds);
@@ -4869,7 +4869,7 @@ void Seek(bool mode) {
 
   ShowFreq(0);
   if (XDRGTKUSB || XDRGTKTCP) {
-    if (band == BAND_FM) DataPrint("M0\nT" + String(frequency * 10) + "\n"); else if (band == BAND_OIRT) DataPrint("M0\nT" + String(frequency_OIRT * 10) + "\n"); else DataPrint("M1\nT" + String(frequency_AM) + "\n");
+    AnnounceFreq();
   }
 
   if (band < BAND_GAP) {
@@ -5802,9 +5802,7 @@ void doBandToggle() {
     if (audiofeedback != AUDIO_MORSE) cuePosition(band < BAND_GAP ? band : band - 1, 6);  // OIRT, FM, LW, MW, SW, AIR
     MorseFrequency(true);
     if (XDRGTKUSB || XDRGTKTCP) {
-      if (band == BAND_FM) DataPrint("M0\nT" + String(frequency * 10) + "\n");
-      else if (band == BAND_OIRT) DataPrint("M0\nT" + String(frequency_OIRT * 10) + "\n");
-      else DataPrint("M1\nT" + String(frequency_AM) + "\n");
+      AnnounceFreq();
     }
   } else {
     scanmodeold = tunemode;
@@ -6203,9 +6201,7 @@ void FreqKeypadConfirm() {
     CancelFreqEntry();
     store = true;
     if (XDRGTKUSB || XDRGTKTCP) {
-      if (band == BAND_FM) DataPrint("M0\nT" + String(frequency * 10) + "\n");
-      else if (band == BAND_OIRT) DataPrint("M0\nT" + String(frequency_OIRT * 10) + "\n");
-      else DataPrint("M1\nT" + String(frequency_AM) + "\n");
+      AnnounceFreq();
     }
     return;
   }
@@ -6391,7 +6387,7 @@ void NumpadProcess(int num) {
         int result = TuneFreq(freq_in);
         if (result == 1) {
           if (XDRGTKUSB || XDRGTKTCP) {
-            if (band == BAND_FM) DataPrint("M0\nT" + String(frequency * 10) + "\n"); else if (band == BAND_OIRT) DataPrint("M0\nT" + String(frequency_OIRT * 10) + "\n"); else DataPrint("M1\nT" + String(frequency_AM) + "\n");
+            AnnounceFreq();
           }
           if (!memorystore) {
             if (!memtune) radio.clearRDS(fullsearchrds);

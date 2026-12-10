@@ -57,7 +57,7 @@ void TcpPrint(const String &text) {
 
 // Tell the XDR-GTK client (FM-DX webserver) where we are after a tune that it did not
 // request itself, e.g. one that came in over UDP from TEF Logger or StationList (issue #982).
-static void AnnounceFreq() {
+void AnnounceFreq() {
   if (!(XDRGTKUSB || XDRGTKTCP)) return;
   if (band == BAND_FM) DataPrint("M0\nT" + String((frequency + ConverterSet * 100) * 10) + "\n");
   else if (band == BAND_OIRT) DataPrint("M0\nT" + String(frequency_OIRT * 10) + "\n");

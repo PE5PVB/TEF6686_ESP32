@@ -133,6 +133,7 @@ extern void DataPrint(String string);
 extern void ShowFreq(int mode);
 extern void SelectBand();
 extern void doBW();
+void AnnounceFreq();
 extern void BuildDisplay();
 extern void BuildAdvancedRDS();
 extern void ModeButtonPress();
