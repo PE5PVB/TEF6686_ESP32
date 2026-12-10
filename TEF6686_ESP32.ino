@@ -4340,7 +4340,7 @@ void doBW() {
       case 16: radio.setFMBandw(311); break;
     }
     BWsetFM = BWset;
-    if (!BWtune) EEPROM.writeByte(EE_BYTE_BWSET_FM, BWsetFM);
+    if (!BWtune && !XDRGTKUSB && !XDRGTKTCP) EEPROM.writeByte(EE_BYTE_BWSET_FM, BWsetFM);   // Remote clients do not overwrite the stored setting
 
     if ((XDRGTKUSB || XDRGTKTCP) && !XDRScan) {
       switch (BWset) {
@@ -4373,7 +4373,7 @@ void doBW() {
       case 4: radio.setAMBandw(8); break;
     }
     BWsetAM = BWset;
-    if (!BWtune) EEPROM.writeByte(EE_BYTE_BWSET_AM, BWsetAM);
+    if (!BWtune && !XDRGTKUSB && !XDRGTKTCP) EEPROM.writeByte(EE_BYTE_BWSET_AM, BWsetAM);
   }
   updateBW();
   BWreset = true;

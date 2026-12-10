@@ -1003,6 +1003,25 @@ void XDRGTKRoutine() {
         radio.setVolume(VolSet);
         radio.setSoftmuteFM(softmutefm);
         radio.setSoftmuteAM(softmuteam);
+        {                                                                 // Restore what the client may have changed without persisting it
+          if (MPXsetbyXDR) {
+            radio.setAudio(false);
+            MPXsetbyXDR = false;
+          }
+          bool storedstereo = EEPROM.readByte(EE_BYTE_STEREO);
+          if (StereoToggle != storedstereo) {
+            StereoToggle = !storedstereo;                                 // doStereoToggle() flips it to the stored value
+            doStereoToggle();
+          }
+          if (tunemode == TUNE_MAN) stepsize = EEPROM.readByte(EE_BYTE_STEPSIZE); else stepsize = 0;
+          if (!screenmute) ShowStepSize();
+          radio.setDeemphasis(fmdeemphasis);
+          if (band < BAND_GAP) radio.setAGC(fmagc); else radio.setAMAGC(amagc);
+          BWsetFM = EEPROM.readByte(EE_BYTE_BWSET_FM);
+          BWsetAM = EEPROM.readByte(EE_BYTE_BWSET_AM);
+          BWset = band < BAND_GAP ? BWsetFM : BWsetAM;
+          doBW();
+        }
         if (!usesquelch) radio.setUnMute();
         if (XDRGTKMuteScreen) MuteScreen(0);
         break;
