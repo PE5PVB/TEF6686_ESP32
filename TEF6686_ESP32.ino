@@ -5271,6 +5271,22 @@ void LoadFrequencyFont() {
   }
 }
 
+void OpenDXModeMenu() {                                                                         // Keypad shortcut to the DX mode menu
+  freq_in = 0;
+  menuoption = ITEM1;
+  menupage = DXMODE;
+  menuitem = 0;
+#ifdef DYNAMIC_SPI_SPEED
+  if (spispeed == SPI_SPEED_AUTO) tft.setSPISpeed(40);
+#endif
+  submenu = true;
+  menu = true;
+  PSSprite.unloadFont();
+  if (language == LANGUAGE_CHS) PSSprite.loadFont(FONT16_CHS); else PSSprite.loadFont(FONT16);
+  BuildMenu();
+  cueOpen();
+}
+
 void RestoreMainSprites() {
   FrequencySprite.createSprite(200, 50);
   FrequencySprite.setTextDatum(TR_DATUM);
@@ -6256,19 +6272,7 @@ void NumpadProcess(int num) {
     }
   } else if (tunemode == TUNE_MEM) {
     if (num == 127) {
-      freq_in = 0;
-      menuoption = ITEM1;
-      menupage = DXMODE;
-      menuitem = 0;
-#ifdef DYNAMIC_SPI_SPEED
-      if (spispeed == SPI_SPEED_AUTO) tft.setSPISpeed(40);
-#endif
-      submenu = true;
-      menu = true;
-      PSSprite.unloadFont();
-      if (language == LANGUAGE_CHS) PSSprite.loadFont(FONT16_CHS); else PSSprite.loadFont(FONT16);
-      BuildMenu();
-      cueOpen();
+      OpenDXModeMenu();
     } else if (num == 13) {
       if (freq_in > 0 && freq_in <= EE_PRESETS_CNT) {
         byte oldmemorypos = memorypos;
@@ -6328,19 +6332,7 @@ void NumpadProcess(int num) {
     }
   } else {
     if (num == 127) {
-      freq_in = 0;
-      menuoption = ITEM1;
-      menupage = DXMODE;
-      menuitem = 0;
-#ifdef DYNAMIC_SPI_SPEED
-      if (spispeed == SPI_SPEED_AUTO) tft.setSPISpeed(40);
-#endif
-      submenu = true;
-      menu = true;
-      PSSprite.unloadFont();
-      if (language == LANGUAGE_CHS) PSSprite.loadFont(FONT16_CHS); else PSSprite.loadFont(FONT16);
-      BuildMenu();
-      cueOpen();
+      OpenDXModeMenu();
     } else if (num == 13) {
       if (freq_in != 0) {
         int result = TuneFreq(freq_in);
