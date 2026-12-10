@@ -4912,15 +4912,9 @@ void showMenuOpenTouchButtons() {
     tft.drawRoundRect(240, 154, 60, 40, 6, ActiveColor);
     tft.fillTriangle(52, 160, 52, 188, 38, 174, (CurrentTheme == 7 ? White : ActiveColor));
     tft.fillTriangle(266, 160, 266, 188, 280, 174, (CurrentTheme == 7 ? White : ActiveColor));
-    if (!submenu && menuoption == ITEM9) {
-      tft.fillRoundRect(240, 36, 60, 40, 6, FrameColor);
-      tft.drawRoundRect(240, 36, 60, 40, 6, ActiveColor);
-      tftPrint(ACENTER, "OK", 270, 44, (CurrentTheme == 7 ? White : ActiveColor), ActiveColorSmooth, 28);
-    } else {
-      tft.fillRoundRect(130, 154, 60, 40, 6, FrameColor);
-      tft.drawRoundRect(130, 154, 60, 40, 6, ActiveColor);
-      tftPrint(ACENTER, "OK", 160, 162, (CurrentTheme == 7 ? White : ActiveColor), ActiveColorSmooth, 28);
-    }
+    tft.fillRoundRect(130, 154, 60, 40, 6, FrameColor);
+    tft.drawRoundRect(130, 154, 60, 40, 6, ActiveColor);
+    tftPrint(ACENTER, "OK", 160, 162, (CurrentTheme == 7 ? White : ActiveColor), ActiveColorSmooth, 28);
   }
 }
 
