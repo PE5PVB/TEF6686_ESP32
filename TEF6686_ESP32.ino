@@ -63,6 +63,9 @@ bool dynamicspi = false;
 bool advancedRDS;
 bool afmethodBold;
 bool afpage;
+byte afcursor;                                                                                  // Selected entry on the AF/EON screen (discussion #425)
+int afhome;                                                                                     // Frequency before the first jump on the AF/EON screen, 0 = none
+bool afhomeclear;                                                                               // An EON jump was made, so RDS must be cleared on the way back
 bool afscreen;
 bool aftest;
 bool artheadold;
@@ -1477,6 +1480,11 @@ void loop() {
         while (digitalRead(ROTARY_BUTTON) == LOW) delay(50);
       } else if (freqkeypadtune) {
         FreqInputAction(freqKeyFocus);
+        while (digitalRead(ROTARY_BUTTON) == LOW) delay(50);
+      } else if (afscreen && !menu && !BWtune && !scandxmode) {
+        unsigned long counterold = millis();                                                    // Short press tunes to the selection (discussion #425)
+        while (digitalRead(ROTARY_BUTTON) == LOW && millis() - counterold <= 1000);
+        if (millis() - counterold < 1000) AFCursorTune(); else AFCursorHome();                   // Long press returns to where we started
         while (digitalRead(ROTARY_BUTTON) == LOW) delay(50);
       } else if (!afscreen && !rdsstatscreen) {
         ButtonPress();
@@ -2973,6 +2981,11 @@ void ButtonPress() {
 void KeyUp() {
   morseStop();
   rotary = 0;
+  if (afscreen && !scandxmode && !menu && !BWtune) {
+    AFCursorMove(true);
+    cuePosition(afcursor, AFCursorCount());
+    return;
+  }
   if (scandxmode) {
     ShowFreq(5);
     ShowFreq(0);
@@ -3047,6 +3060,11 @@ void KeyUp() {
 void KeyDown() {
   morseStop();
   rotary = 0;
+  if (afscreen && !scandxmode && !menu && !BWtune) {
+    AFCursorMove(false);
+    cuePosition(afcursor, AFCursorCount());
+    return;
+  }
   if (scandxmode) {
     ShowFreq(5);
     ShowFreq(0);
@@ -3796,6 +3814,61 @@ void ShowModLevel() {
 
     prevDisplayedSegments = DisplayedSegments;
     prevPeakhold = peakholdold;
+  }
+}
+
+// Tune to the AF or EON frequency under the cursor on the AF/EON screen (discussion #425). An
+// AF belongs to the same station, so the RDS data is kept; if the PI turns out to be different
+// showPI() clears it anyway. A mapped EON frequency is another station, so start clean there.
+void AFCursorTune() {
+  uint16_t freq;
+  if (band != BAND_FM || !AFCursorTarget(freq)) return;
+  if (freq == frequency) {
+    cueConfirm();
+    return;
+  }
+  bool isAF = afpagenr == 1;
+  if (afhome == 0) afhome = frequency;
+  if (!isAF) afhomeclear = true;
+  frequency = freq;
+  if (!isAF) radio.clearRDS(fullsearchrds);
+  radio.SetFreq(frequency);
+  ShowFreq(0);
+  store = true;
+  if (XDRGTKUSB || XDRGTKTCP) DataPrint("T" + String((frequency + ConverterSet * 100) * 10) + "\n");
+  cueConfirm();
+  if (!isAF) {
+    afpagenr = 1;
+    BuildAFScreen();
+  } else {
+    ShowAFHome();
+  }
+}
+
+// The start frequency sits greyed bottom left while we are away from it.
+void ShowAFHome() {
+  if (screenmute || !afscreen) return;
+  tft.fillRect(2, 200, 100, 18, BackgroundColor);
+  if (afhome) tftPrint(ALEFT, "< " + String(afhome / 100) + "." + String((afhome % 100) / 10), 6, 201, GreyoutColor, BackgroundColor, 16);
+}
+
+void AFCursorHome() {
+  if (afhome == 0 || band != BAND_FM) return;
+  bool clear = afhomeclear;
+  frequency = afhome;
+  afhome = 0;
+  afhomeclear = false;
+  if (clear) radio.clearRDS(fullsearchrds);
+  radio.SetFreq(frequency);
+  ShowFreq(0);
+  store = true;
+  if (XDRGTKUSB || XDRGTKTCP) DataPrint("T" + String((frequency + ConverterSet * 100) * 10) + "\n");
+  cueBack();
+  if (clear) {
+    afpagenr = 1;
+    BuildAFScreen();
+  } else {
+    ShowAFHome();
   }
 }
 

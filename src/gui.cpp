@@ -685,6 +685,10 @@ void BuildRDSStatScreen() {
 
 
 void BuildAFScreen() {
+  if (!afscreen) {
+    afhome = 0;                                                                                 // A fresh visit starts from the tuned frequency
+    afhomeclear = false;
+  }
   if (!afscreen && RDSstatus && ConverterSet == 0) {  // AF quality check is meaningless behind a converter
     tft.drawRoundRect(20, 30, 274, 170, 5, ActiveColor);
     tft.fillRoundRect(22, 32, 270, 166, 5, BackgroundColor);
@@ -743,6 +747,9 @@ void BuildAFScreen() {
     eonpsold[i] = "";
     eonptyold[i] = 254;
   }
+  afcursor = 0;
+  AFCursorReset();                                                                              // Screen was cleared, so nothing is drawn
+  ShowAFHome();
   for (byte i = 0; i < 20; i++) std::memset(eonpicodeold[i], '\0', sizeof(eonpicodeold[i]));
 
   if (afpagenr == 1 && radio.rds.hasDABAF && radio.rds.dabaffreq != 0) tftPrint(ARIGHT, "DAB: " + String(radio.rds.dabafchannel) + " (" + String(radio.rds.dabafeid) + ")", 166, 32, SecondaryColor, SecondaryColorSmooth, 16);

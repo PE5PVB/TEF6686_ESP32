@@ -15,6 +15,11 @@
 extern bool advancedRDS;
 extern bool afmethodBold;
 extern bool afpage;
+extern byte afcursor;
+extern int afhome;
+extern bool afhomeclear;
+void AFCursorReset();
+void ShowAFHome();
 extern bool afscreen;
 extern bool artheadold;
 extern bool autoDST;
