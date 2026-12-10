@@ -6134,23 +6134,12 @@ void DrawSquelchMode(TFT_eSprite &spr, int x, int y, uint8_t datum) {
 }
 
 void Infoboxprint(const char* input) {
-  int length = strlen(input);
-  int newlineIndex = -1;
-
-  for (int i = 0; i < length; i++) {
-    if (input[i] == '\n') {
-      newlineIndex = i;
-      break;
-    }
-  }
+  String text = input;
+  int newlineIndex = text.indexOf('\n');
 
   if (newlineIndex != -1) {
-    char* line1 = (char*)malloc((newlineIndex + 1) * sizeof(char));
-    strncpy(line1, input, newlineIndex);
-    line1[newlineIndex] = '\0';
-
-    char* line2 = (char*)malloc((length - newlineIndex) * sizeof(char));
-    strcpy(line2, input + newlineIndex + 1);
+    String line1 = text.substring(0, newlineIndex);
+    String line2 = text.substring(newlineIndex + 1);
     if (menu) {
       tftPrint(ACENTER, line1, 155, 48, ActiveColor, ActiveColorSmooth, 28);
       tftPrint(ACENTER, line2, 155, 78, ActiveColor, ActiveColorSmooth, 28);
@@ -6161,15 +6150,13 @@ void Infoboxprint(const char* input) {
       FrequencySprite.drawString(line1, 100, 5);
       FrequencySprite.drawString(line2, 100, 25);
     }
-    free(line1);
-    free(line2);
   } else {
     if (menu) {
-      tftPrint(ACENTER, input, 155, 78, ActiveColor, ActiveColorSmooth, 28);
+      tftPrint(ACENTER, text, 155, 78, ActiveColor, ActiveColorSmooth, 28);
     } else if (setupmode) {
-      tftPrint(ACENTER, input, 155, 70, ActiveColor, ActiveColorSmooth, 28);
+      tftPrint(ACENTER, text, 155, 70, ActiveColor, ActiveColorSmooth, 28);
     } else {
-      FrequencySprite.drawString(input, 100, 15);
+      FrequencySprite.drawString(text, 100, 15);
     }
   }
 }
