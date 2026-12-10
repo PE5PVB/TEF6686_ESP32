@@ -1,6 +1,9 @@
 #include "NTPupdate.h"
 #include "rtc_rx8010.h"
 
+static WiFiUDP ntpUdp;                 // Own socket, so NTP replies and control-protocol packets on port 9031 never get mixed up
+static bool    ntpUdpStarted = false;
+
 // Sends an NTP request packet to the specified server address
 void sendNTPpacket(IPAddress &address) {
   byte packetBuffer[NTP_PACKET_SIZE] = {0}; // Initialize buffer with zeros
@@ -17,9 +20,9 @@ void sendNTPpacket(IPAddress &address) {
   packetBuffer[15] = 52;
 
   // Send the NTP request to port 123 (NTP standard port)
-  Udp.beginPacket(address, 123);
-  Udp.write(packetBuffer, NTP_PACKET_SIZE);
-  Udp.endPacket();
+  ntpUdp.beginPacket(address, 123);
+  ntpUdp.write(packetBuffer, NTP_PACKET_SIZE);
+  ntpUdp.endPacket();
 }
 
 // ---- Non-blocking NTP state machine ----
@@ -53,8 +56,14 @@ void NTPupdate() {
 
   IPAddress ntpServerIP;
 
+  if (!ntpUdpStarted) ntpUdpStarted = ntpUdp.begin(localPort);
+  if (!ntpUdpStarted) {
+    ntpFailed();
+    return;
+  }
+
   // Clear any previously received UDP packets
-  while (Udp.parsePacket() > 0);
+  while (ntpUdp.parsePacket() > 0);
 
   // Resolve the NTP server's hostname to its IP address
   if (!WiFi.hostByName(ntpServerName, ntpServerIP)) {
@@ -74,8 +83,9 @@ void ntpPoll() {
 
   byte packetBuffer[NTP_PACKET_SIZE];
 
-  if (Udp.parsePacket() >= NTP_PACKET_SIZE) {
-    Udp.read(packetBuffer, NTP_PACKET_SIZE);
+  int packetSize = ntpUdp.parsePacket();
+  if (packetSize >= NTP_PACKET_SIZE && ntpUdp.remotePort() == 123) {
+    ntpUdp.read(packetBuffer, NTP_PACKET_SIZE);
 
     // Extract "seconds since 1900" from the packet (bytes 40-43)
     unsigned long secsSince1900 =
