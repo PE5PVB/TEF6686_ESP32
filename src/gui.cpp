@@ -749,6 +749,7 @@ void BuildAFScreen() {
   }
   afcursor = 0;
   AFCursorReset();                                                                              // Screen was cleared, so nothing is drawn
+  EONRowsReset();
   ShowAFHome();
   for (byte i = 0; i < 20; i++) std::memset(eonpicodeold[i], '\0', sizeof(eonpicodeold[i]));
 

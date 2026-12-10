@@ -664,8 +664,14 @@ void showPS() {
 
     // Handle AF screen update
     if (afscreen) {
-      if (!screenmute) {
+      if (!screenmute && radio.rds.stationName != PSold) {                                      // Long PS and error flags would redraw it every pass otherwise
         tftReplace(ACENTER, PSold, radio.rds.stationName, 160, 201, BWAutoColor, BWAutoColorSmooth, BackgroundColor, 16);
+      }
+      for (uint8_t i = 0; i < 8; i++) {
+        if (psCharErrorOld[i]) psCharErrorOld[i] = radio.rds.psCharError[i];
+      }
+      if (PSold != radio.rds.stationName) {
+        for (uint8_t i = 0; i < 8; i++) psCharErrorOld[i] = true;
       }
     } else if (!rdsstatscreen) {
       // Handle long PS display
@@ -1014,6 +1020,15 @@ void showRadioText() {
 // through the mapped frequencies of the EON networks on pages 2 and 3; a short press on the
 // encoder tunes to the selection. The cursor is a frame around the frequency.
 static byte afcursordrawn = 255;                                                                // Index of the frame on screen, 255 = none
+static int8_t eontaold[20];                                                                     // TA and TP as drawn on the EON pages, -1 = not drawn
+static int8_t eontpold[20];
+
+void EONRowsReset() {
+  for (byte i = 0; i < 20; i++) {
+    eontaold[i] = -1;
+    eontpold[i] = -1;
+  }
+}
 
 static bool AFCursorCell(byte index, int &x, int &y, int &w, uint16_t &freq) {
   if (afpagenr == 1) {
@@ -1158,88 +1173,57 @@ void ShowAFEON() {
 
         for (byte i = 0; i < eon_numbers; i++) {
 
+          // Every cell is redrawn only when its value changed; a redraw every two seconds flickers.
           if (strcmp(eonpicodeold[i + y], radio.eon[i + y].picode) != 0) {
             tftPrint(ALEFT, eonpicodeold[i + y], 4, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
+            tftPrint(ALEFT, radio.eon[i + y].picode, 4, 48 + (15 * i), RDSColor, RDSColorSmooth, 16);
+            strcpy(eonpicodeold[i + y], radio.eon[i + y].picode);
           }
-          tftPrint(ALEFT, radio.eon[i + y].picode, 4, 48 + (15 * i), RDSColor, RDSColorSmooth, 16);
-          strcpy(eonpicodeold[i + y], radio.eon[i + y].picode);
 
-          if (radio.eon[i + y].ps.length() > 0) {
-            tftPrint(ALEFT, "PS", 46, 32, ActiveColor, ActiveColorSmooth, 16);
-
-            if (strcmp(radio.eon[i + y].ps.c_str(), eonpsold[i + y].c_str()) != 0) {
-              tftPrint(ALEFT, eonpsold[i + y].c_str(), 46, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
-            }
-            tftPrint(ALEFT, radio.eon[i + y].ps.c_str(), 46, 48 + (15 * i), RDSDropoutColor, RDSDropoutColorSmooth, 16);
-            eonpsold[i + y] = radio.eon[i + y].ps;
-          } else {
+          if (radio.eon[i + y].ps != eonpsold[i + y]) {
             tftPrint(ALEFT, eonpsold[i + y].c_str(), 46, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
-          }
-
-          if (radio.eon[i + y].mappedfreq > 0) {
-            tftPrint(ALEFT, "MF", 125, 32, ActiveColor, ActiveColorSmooth, 16);
-
-            if (radio.eon[i + y].mappedfreq != mappedfreqold[i + y]) {
-              char oldFreq[10];
-              dtostrf(mappedfreqold[i + y] / 100.0, 5, 1, oldFreq);
-              tftPrint(ALEFT, oldFreq, 121, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
+            if (radio.eon[i + y].ps.length() > 0) {
+              tftPrint(ALEFT, "PS", 46, 32, ActiveColor, ActiveColorSmooth, 16);
+              tftPrint(ALEFT, radio.eon[i + y].ps.c_str(), 46, 48 + (15 * i), RDSDropoutColor, RDSDropoutColorSmooth, 16);
             }
-            char newFreq[10];
-            dtostrf(radio.eon[i + y].mappedfreq / 100.0, 5, 1, newFreq);
-            tftPrint(ALEFT, newFreq, 121, 48 + (15 * i), RDSDropoutColor, RDSDropoutColorSmooth, 16);
-            mappedfreqold[i + y] = radio.eon[i + y].mappedfreq;
-          } else {
-            char oldFreq[10];
-            dtostrf(mappedfreqold[i + y] / 100.0, 5, 1, oldFreq);
-            tftPrint(ALEFT, oldFreq, 121, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
+            eonpsold[i + y] = radio.eon[i + y].ps;
           }
 
-          if (radio.eon[i + y].mappedfreq2 > 0) {
-            tftPrint(ALEFT, "MF2", 168, 32, ActiveColor, ActiveColorSmooth, 16);
-
-            if (radio.eon[i + y].mappedfreq2 != mappedfreqold2[i + y]) {
-              char oldFreq2[10];
-              dtostrf(mappedfreqold2[i + y] / 100.0, 5, 1, oldFreq2);
-              tftPrint(ALEFT, oldFreq2, 166, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
+          const uint16_t mapped[3] = {radio.eon[i + y].mappedfreq, radio.eon[i + y].mappedfreq2, radio.eon[i + y].mappedfreq3};
+          unsigned int *mappedold[3] = {&mappedfreqold[i + y], &mappedfreqold2[i + y], &mappedfreqold3[i + y]};
+          const char *mappedlabel[3] = {"MF", "MF2", "MF3"};
+          const int mappedlabelx[3] = {125, 168, 213};
+          const int mappedx[3] = {121, 166, 211};
+          for (byte k = 0; k < 3; k++) {
+            if (mapped[k] == *mappedold[k]) continue;
+            char freqtext[10];
+            if (*mappedold[k] > 0) {
+              dtostrf(*mappedold[k] / 100.0, 5, 1, freqtext);
+              tftPrint(ALEFT, freqtext, mappedx[k], 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
             }
-            char newFreq2[10];
-            dtostrf(radio.eon[i + y].mappedfreq2 / 100.0, 5, 1, newFreq2);
-            tftPrint(ALEFT, newFreq2, 166, 48 + (15 * i), RDSDropoutColor, RDSDropoutColorSmooth, 16);
-            mappedfreqold2[i + y] = radio.eon[i + y].mappedfreq2;
-          } else {
-            char oldFreq2[10];
-            dtostrf(mappedfreqold2[i + y] / 100.0, 5, 1, oldFreq2);
-            tftPrint(ALEFT, oldFreq2, 166, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
-          }
-
-          if (radio.eon[i + y].mappedfreq3 > 0) {
-            tftPrint(ALEFT, "MF3", 213, 32, ActiveColor, ActiveColorSmooth, 16);
-
-            if (radio.eon[i + y].mappedfreq3 != mappedfreqold3[i + y]) {
-              char oldFreq3[10];
-              dtostrf(mappedfreqold3[i + y] / 100.0, 5, 1, oldFreq3);
-              tftPrint(ALEFT, oldFreq3, 211, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
+            if (mapped[k] > 0) {
+              tftPrint(ALEFT, mappedlabel[k], mappedlabelx[k], 32, ActiveColor, ActiveColorSmooth, 16);
+              dtostrf(mapped[k] / 100.0, 5, 1, freqtext);
+              tftPrint(ALEFT, freqtext, mappedx[k], 48 + (15 * i), RDSDropoutColor, RDSDropoutColorSmooth, 16);
             }
-            char newFreq3[10];
-            dtostrf(radio.eon[i + y].mappedfreq3 / 100.0, 5, 1, newFreq3);
-            tftPrint(ALEFT, newFreq3, 211, 48 + (15 * i), RDSDropoutColor, RDSDropoutColorSmooth, 16);
-            mappedfreqold3[i + y] = radio.eon[i + y].mappedfreq3;
-          } else {
-            char oldFreq3[10];
-            dtostrf(mappedfreqold3[i + y] / 100.0, 5, 1, oldFreq3);
-            tftPrint(ALEFT, oldFreq3, 211, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
+            *mappedold[k] = mapped[k];
           }
 
-          if (radio.eon[i + y].ptyset) {
-            if (eonptyold[i + y] != radio.eon[i + y].pty) tft.fillRect(291, 48 + (15 * i), 24, 16, BackgroundColor);
-            if (radio.eon[i + y].pty != 254) tftPrint(ARIGHT, String(radio.eon[i + y].pty), 311, 48 + (15 * i), RDSColor, RDSColorSmooth, 16);
-            eonptyold[i + y] = radio.eon[i + y].pty;
-          } else {
+          uint8_t pty = radio.eon[i + y].ptyset ? radio.eon[i + y].pty : 254;
+          if (eonptyold[i + y] != pty) {
             tft.fillRect(291, 48 + (15 * i), 24, 16, BackgroundColor);
+            if (pty != 254) tftPrint(ARIGHT, String(pty), 311, 48 + (15 * i), RDSColor, RDSColorSmooth, 16);
+            eonptyold[i + y] = pty;
           }
 
-          if (radio.eon[i + y].ta) tftPrint(ACENTER, "O", 253, 48 + (15 * i), RDSColor, RDSColorSmooth, 16); else tftPrint(ACENTER, "O", 253, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
-          if (radio.eon[i + y].tp) tftPrint(ACENTER, "O", 278, 48 + (15 * i), RDSColor, RDSColorSmooth, 16); else tftPrint(ACENTER, "O", 278, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
+          if (eontaold[i + y] != (int8_t)radio.eon[i + y].ta) {
+            tftPrint(ACENTER, "O", 253, 48 + (15 * i), radio.eon[i + y].ta ? RDSColor : BackgroundColor, radio.eon[i + y].ta ? RDSColorSmooth : BackgroundColor, 16);
+            eontaold[i + y] = radio.eon[i + y].ta;
+          }
+          if (eontpold[i + y] != (int8_t)radio.eon[i + y].tp) {
+            tftPrint(ACENTER, "O", 278, 48 + (15 * i), radio.eon[i + y].tp ? RDSColor : BackgroundColor, radio.eon[i + y].tp ? RDSColorSmooth : BackgroundColor, 16);
+            eontpold[i + y] = radio.eon[i + y].tp;
+          }
         }
         AFCursorDraw();                                                                          // The text sprites above may have clipped the frame
       }
