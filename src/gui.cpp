@@ -4566,10 +4566,10 @@ void MenuUpDown(bool dir) {
           case ITEM3:
             if (dir) {
               AMLevelOffset++;
-              if (AMLevelOffset > 15) AMLevelOffset = -50;
+              if (AMLevelOffset > 15) AMLevelOffset = -41;                // -41 dB + the -7 dB calibration = -480, the UM minimum
             } else {
               AMLevelOffset--;
-              if (AMLevelOffset < -50) AMLevelOffset = 15;
+              if (AMLevelOffset < -41) AMLevelOffset = 15;
             }
 
             OneBigLineSprite.setTextDatum(TL_DATUM);
