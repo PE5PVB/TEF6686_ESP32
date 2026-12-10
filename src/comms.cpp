@@ -5,8 +5,23 @@
 #include <lwip/sockets.h>
 
 
-bool MPXsetbyXDR = false;
-bool scanner_is_am = false;
+static bool MPXsetbyXDR = false;
+static bool scanner_is_am = false;
+// XDR-GTK scan, bandwidth and login state; only used in this file
+static bool XDRGTKdata;
+static byte BWsetRecall;
+static int scanner_filter;
+static int XDRBWset;
+static int XDRBWsetold;
+static String cryptedpassword;
+static String salt;
+static String saltkey = "                ";
+static unsigned int freq_scan;
+static unsigned int scanner_end;
+static unsigned int scanner_start;
+static unsigned int scanner_step;
+static unsigned long signalstatustimer;
+static uint8_t buff_pos;
 extern mem presets[];
 
 static bool _wifiServicesUp = false;
