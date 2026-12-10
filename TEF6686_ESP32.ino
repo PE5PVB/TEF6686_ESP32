@@ -2904,6 +2904,8 @@ void ButtonPress() {
       BuildDisplay();
       freq_in = 0;
       SelectBand();
+      while (digitalRead(ROTARY_BUTTON) == LOW) delay(50);
+      return;                      // Closing the screen is the whole action; do not also change the step size or arm a memory store
     }
     if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
       if (tunemode == TUNE_MEM) {
