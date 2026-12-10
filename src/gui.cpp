@@ -2953,7 +2953,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
           break;
 
         case AMSETTINGS:
-          PSSprite.setTextDatum(TL_DATUM);
+          PSSprite.setTextDatum(TC_DATUM);
           PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
           PSSprite.drawString(shortLine(removeNewline(textUI(352))), 75, 1);
 
