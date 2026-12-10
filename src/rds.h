@@ -52,7 +52,6 @@ extern byte af_counterold;
 extern byte aid_counterold;
 extern byte afpagenr;
 extern byte band;
-extern byte CurrentSkin;
 extern byte ECCold;
 extern byte language;
 extern byte licold;
