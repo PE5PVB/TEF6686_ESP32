@@ -754,38 +754,11 @@ void setup() {
 
   SPIFFS.begin(true);
 
-  FrequencySprite.createSprite(200, 50);
-  FrequencySprite.setTextDatum(TR_DATUM);
-  FrequencySprite.setSwapBytes(true);
-  FrequencySprite.setTextWrap(false);
-
-  RDSSprite.createSprite(165, 19);
-  RDSSprite.setTextDatum(TL_DATUM);
-  RDSSprite.setTextWrap(false);
-
-  PSSprite.createSprite(150, 32);
-  PSSprite.setTextDatum(TL_DATUM);
-  PSSprite.setSwapBytes(true);
-  PSSprite.setTextWrap(false);
-
-  SquelchSprite.createSprite(27, 19);
-  SquelchSprite.setTextDatum(TL_DATUM);
-  SquelchSprite.setSwapBytes(true);
-  SquelchSprite.setTextWrap(false);
-
-  FullLineSprite.createSprite(308, 19);
-  FullLineSprite.setSwapBytes(true);
-  FullLineSprite.setTextWrap(false);
+  RestoreMainSprites();
 
   OneBigLineSprite.createSprite(270, 30);
   OneBigLineSprite.setSwapBytes(true);
   OneBigLineSprite.setTextWrap(false);
-
-  SignalSprite.createSprite(80, 48);
-  SignalSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-  SignalSprite.setTextDatum(TR_DATUM);
-  SignalSprite.setSwapBytes(true);
-  SignalSprite.setTextWrap(false);
 
   UpdateFonts(0);
 
