@@ -3003,9 +3003,9 @@ void ShowOneButton(byte position, byte item, bool selected) {
             sprintf(PICT, "%04X", radio.rds.PICTlock);
 
             PSSprite.setTextDatum(TL_DATUM);
-            PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-            PSSprite.drawString(textUI(31), 77, 15);
             PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+            PSSprite.drawString(textUI(31), 77, 15);
+            PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
             PSSprite.setTextDatum(TR_DATUM);
             PSSprite.drawString(String(PICT), 73, 15);
           }
