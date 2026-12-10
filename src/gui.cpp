@@ -6072,7 +6072,8 @@ void DoMenu() {
       tryWiFi();
     }
 
-    cueConfirm();
+    bool prompt = (menupage == DXMODE && menuoption == ITEM10) || (menupage == AUTOMEM && menuoption == ITEM9) || (menupage == AMSETTINGS && menuoption == ITEM10);
+    if (prompt && !clearconfirm) cueBack(); else cueConfirm();                 // Answering No closes without doing anything
     menuopen = false;
     if (scanstart >= scanstop) scanstart = scanstop - 1;
     if (scanstop <= scanstart) scanstop = scanstart + 1;
