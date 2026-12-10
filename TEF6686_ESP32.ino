@@ -3243,13 +3243,7 @@ void ShowFreq(int mode) {
     if (!screenmute) {
       FrequencySprite.fillSprite(BackgroundColor);
 
-      switch (freqfont) {
-        case 1: FrequencySprite.loadFont(FREQFONT1); break;
-        case 2: FrequencySprite.loadFont(FREQFONT2); break;
-        case 3: FrequencySprite.loadFont(FREQFONT3); break;
-        case 4: FrequencySprite.loadFont(FREQFONT4); break;
-        default: FrequencySprite.loadFont(FREQFONT0); break;
-      }
+      LoadFrequencyFont();
 
       FrequencySprite.setTextDatum(TR_DATUM);
       FrequencySprite.setTextColor(FreqColor, FreqColorSmooth, false);
@@ -3287,13 +3281,7 @@ void ShowFreq(int mode) {
         tftReplace(ARIGHT, String(freqold / 100) + "." + (freqold % 100 < 10 ? "0" : "") + String(freqold % 100) + " MHz", String(freq / 100) + "." + (freq % 100 < 10 ? "0" : "") + String(freq % 100), 290, 201, BWAutoColor, BWAutoColorSmooth, BackgroundColor, 16);
         freqold = freq;
       } else {
-        switch (freqfont) {
-          case 1: FrequencySprite.loadFont(FREQFONT1); break;
-          case 2: FrequencySprite.loadFont(FREQFONT2); break;
-          case 3: FrequencySprite.loadFont(FREQFONT3); break;
-          case 4: FrequencySprite.loadFont(FREQFONT4); break;
-          default: FrequencySprite.loadFont(FREQFONT0); break;
-        }
+        LoadFrequencyFont();
 
         FrequencySprite.fillSprite(BackgroundColor);
 
@@ -5273,6 +5261,16 @@ void ReleaseMainSprites() {
   SignalSprite.deleteSprite();
 }
 
+void LoadFrequencyFont() {
+  switch (freqfont) {
+    case 1: FrequencySprite.loadFont(FREQFONT1); break;
+    case 2: FrequencySprite.loadFont(FREQFONT2); break;
+    case 3: FrequencySprite.loadFont(FREQFONT3); break;
+    case 4: FrequencySprite.loadFont(FREQFONT4); break;
+    default: FrequencySprite.loadFont(FREQFONT0); break;
+  }
+}
+
 void RestoreMainSprites() {
   FrequencySprite.createSprite(200, 50);
   FrequencySprite.setTextDatum(TR_DATUM);
@@ -5977,13 +5975,7 @@ int GetNum(void) {
 
 
 void ShowNum(int val, int color, int colorSmooth) {
-  switch (freqfont) {
-    case 1: FrequencySprite.loadFont(FREQFONT1); break;
-    case 2: FrequencySprite.loadFont(FREQFONT2); break;
-    case 3: FrequencySprite.loadFont(FREQFONT3); break;
-    case 4: FrequencySprite.loadFont(FREQFONT4); break;
-    default: FrequencySprite.loadFont(FREQFONT0); break;
-  }
+  LoadFrequencyFont();
 
   FrequencySprite.setTextDatum(TR_DATUM);
 
@@ -6291,13 +6283,7 @@ void NumpadProcess(int num) {
           ShowMemoryPos();
         } else if (IsStationEmpty()) {
           // Flash red and revert
-          switch (freqfont) {
-            case 1: FrequencySprite.loadFont(FREQFONT1); break;
-            case 2: FrequencySprite.loadFont(FREQFONT2); break;
-            case 3: FrequencySprite.loadFont(FREQFONT3); break;
-            case 4: FrequencySprite.loadFont(FREQFONT4); break;
-            default: FrequencySprite.loadFont(FREQFONT0); break;
-          }
+          LoadFrequencyFont();
           FrequencySprite.setTextDatum(TR_DATUM);
           FrequencySprite.fillSprite(BackgroundColor);
           FrequencySprite.setTextColor(SignificantColor, SignificantColorSmooth, false);
