@@ -1430,7 +1430,7 @@ void ShowRDSStatistics() {
     int errA = (radio.rds.rdsErr >> 14) & 0x03;
     int errB = ((radio.rds.rdsErr >> 8) & 0b00110000) >> 4;
     int errC = ((radio.rds.rdsErr >> 8) & 0b00001100) >> 2;
-    int errD = (radio.rds.rdsErr & 0b00000011);
+    int errD = ((radio.rds.rdsErr >> 8) & 0b00000011);
 
     // Aggressive weights per error level
     const int weights[4] = {0, 2, 6, 12};
