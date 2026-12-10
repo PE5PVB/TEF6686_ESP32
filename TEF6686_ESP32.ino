@@ -5097,8 +5097,6 @@ void DefaultSettings() {
   EEPROM.writeByte(EE_BYTE_FM_NB, 0);
   EEPROM.writeByte(EE_BYTE_AUDIOMODE, 0);
   EEPROM.writeByte(EE_BYTE_TOUCH_ROTATING, 0);
-  EEPROM.writeUInt(EE_UINT16_LOWEDGEOIRTSET, 0);
-  EEPROM.writeUInt(EE_UINT16_HIGHEDGEOIRTSET, 0);
   EEPROM.writeByte(EE_BYTE_POWEROPTIONS, 1);
   EEPROM.writeByte(EE_BYTE_CURRENTTHEME, 0);
   EEPROM.writeByte(EE_BYTE_FMDEFAULTSTEPSIZE, 1);
@@ -5455,8 +5453,6 @@ void endMenu() {
   EEPROM.writeByte(EE_BYTE_FM_NB, fmnb);
   EEPROM.writeByte(EE_BYTE_AUDIOMODE, audiomode);
   EEPROM.writeByte(EE_BYTE_TOUCH_ROTATING, touchrotating);
-  EEPROM.writeUInt(EE_UINT16_LOWEDGEOIRTSET, LowEdgeOIRTSet);
-  EEPROM.writeUInt(EE_UINT16_HIGHEDGEOIRTSET, HighEdgeOIRTSet);
   EEPROM.writeByte(EE_BYTE_HARDWARE_MODEL, hardwaremodel);
   EEPROM.writeByte(EE_BYTE_POWEROPTIONS, poweroptions);
   EEPROM.writeByte(EE_BYTE_CURRENTTHEME, CurrentTheme);
