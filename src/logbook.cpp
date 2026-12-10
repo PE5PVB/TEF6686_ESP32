@@ -4,6 +4,24 @@
 
 String UDPlogold = "";
 
+// HTML-escape a CSV cell so RDS text cannot inject markup into the logbook page
+static String htmlEscape(const String &text) {
+  String out;
+  out.reserve(text.length() + 8);
+  for (unsigned int i = 0; i < text.length(); i++) {
+    char c = text.charAt(i);
+    switch (c) {
+      case '&': out += "&amp;"; break;
+      case '<': out += "&lt;"; break;
+      case '>': out += "&gt;"; break;
+      case '"': out += "&quot;"; break;
+      case '\'': out += "&#39;"; break;
+      default: out += c; break;
+    }
+  }
+  return out;
+}
+
 void handleRoot() {
   fs::File file = SPIFFS.open("/logbook.csv", "r");
   if (!file) {
@@ -134,7 +152,7 @@ void handleRoot() {
           if (columnIndex == piCodeIndex) piCode = cell;
           if (columnIndex == frequencyIndex) frequency = cell;
 
-          html += "<td>" + cell + "</td>";
+          html += "<td>" + htmlEscape(cell) + "</td>";
           startIndex = endIndex + 1;
           columnIndex++;
         }
@@ -143,7 +161,7 @@ void handleRoot() {
         frequency.replace(" MHz", "");
 
         // Make row clickable
-        html += "<td><a href =\"https://maps.fmdx.org/#qth=&freq=" + frequency + "&findPi=" + piCode + "\"target=\"_blank\">🌐</a></td>";
+        html += "<td><a href =\"https://maps.fmdx.org/#qth=&freq=" + htmlEscape(frequency) + "&findPi=" + htmlEscape(piCode) + "\"target=\"_blank\">🌐</a></td>";
         html += "</tr>";
       }
     }
