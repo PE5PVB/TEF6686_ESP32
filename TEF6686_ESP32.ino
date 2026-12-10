@@ -2460,7 +2460,7 @@ void ToggleSWMIBand(bool frequencyup) {
         SWMIBandPos = SW_MI_BAND_11M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
-        frequency_AM = frequency_MIBand_11M == 0 ? FREQ_SW_49M_END : frequency_MIBand_11M;
+        frequency_AM = frequency_MIBand_11M == 0 ? FREQ_SW_11M_END : frequency_MIBand_11M;
       }
       radio.SetFreqAM(frequency_AM);
       frequency_SW = frequency_AM;
