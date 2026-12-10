@@ -182,10 +182,10 @@ struct HallOfFame {
   }
 };
 
-static HallOfFame snakeFame = {EE_SNAKE_SCORES};
-static HallOfFame tetrisFame = {EE_TETRIS_SCORES};
-static HallOfFame tefmanFame = {EE_TEFMAN_SCORES};
-static HallOfFame invadersFame = {EE_INVADERS_SCORES};
+static HallOfFame snakeFame = {EE_SNAKE_SCORES, {}};
+static HallOfFame tetrisFame = {EE_TETRIS_SCORES, {}};
+static HallOfFame tefmanFame = {EE_TEFMAN_SCORES, {}};
+static HallOfFame invadersFame = {EE_INVADERS_SCORES, {}};
 
 // ============================================================================ snake
 namespace snake {
