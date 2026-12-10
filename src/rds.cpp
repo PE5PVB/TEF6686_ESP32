@@ -476,6 +476,7 @@ void readRds() {
         DataPrint(XDRGTKRDS);
       }
     }
+    radio.rds.hasCompleteGroup = false;                                       // Consumed; readRDS() only sets it again when a new group arrives
   }
 }
 
