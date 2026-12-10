@@ -110,6 +110,8 @@ extern unsigned int frequency_SW;
 extern unsigned int frequencyold;
 extern unsigned int HighEdgeOIRTSet;
 extern unsigned int LowEdgeOIRTSet;
+extern unsigned int HighEdgeSet;
+extern unsigned int LowEdgeSet;
 extern unsigned int LWHighEdgeSet;
 extern unsigned int LWLowEdgeSet;
 extern unsigned int MWHighEdgeSet;
