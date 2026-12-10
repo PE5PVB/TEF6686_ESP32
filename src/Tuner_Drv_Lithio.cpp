@@ -133,7 +133,7 @@ void devTEF_Radio_Set_ChannelEqualizer(bool eq) {
 }
 
 void devTEF_Radio_Extend_BW(bool yesno) {
-  devTEF_Set_Cmd(TEF_FM, Cmd_Set_Bandwidth_Options, 5, (yesno ? 400 : 950));
+  devTEF_Set_Cmd(TEF_FM, Cmd_Set_Bandwidth_Options, 5, (yesno ? 660 : 950));   // Modulation threshold, UM range 660..1330 (0.1 %), default 950
 }
 
 void devTEF_Radio_Set_Stereo_Min(bool mode) {
