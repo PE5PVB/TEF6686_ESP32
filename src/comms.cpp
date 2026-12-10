@@ -54,7 +54,8 @@ void Communication() {
     if (wifi && _wifiServicesUp) {
       int packetSize = Udp.parsePacket();
       if (packetSize > 0) {
-        char packetBuffer[packetSize + 1];  // +1 for null terminator
+        char packetBuffer[256];             // Fixed buffer; longer datagrams are truncated
+        if (packetSize > (int)sizeof(packetBuffer) - 1) packetSize = sizeof(packetBuffer) - 1;
         Udp.read(packetBuffer, packetSize);
         packetBuffer[packetSize] = '\0';  // Ensure valid string
         Udp.endPacket();
