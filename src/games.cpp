@@ -4,7 +4,7 @@
 #include "audiocues.h"
 #include <EEPROM.h>
 
-extern int rotary;
+extern volatile int rotary;
 extern void tftReplace(int8_t offset, const String & textold, const String & text, int16_t x, int16_t y, int color, int smoothcolor, int background, uint8_t fontsize);
 
 // ============================================================================ shared
