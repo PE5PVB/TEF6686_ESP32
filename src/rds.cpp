@@ -267,16 +267,16 @@ void doAF() {
       Udp.beginPacket(remoteip, 9030);
       Udp.print("from=TEF_tuner_" + String(stationlistid, DEC) + ";AF=");
 
-      for (byte af_scan = 0; af_scan < radio.af_counter; af_scan++) {
-        if (wifi) {
-          if ((radio.af[af_scan].frequency - 8750) / 10 < 0x10) {
-            Udp.print("0");
-          }
-          Udp.print(String((radio.af[af_scan].frequency - 8750) / 10, HEX));
-        }
+      byte afsent = 0;
+      for (byte af_scan = 0; af_scan < radio.af_counter && afsent < 25; af_scan++) {
+        int afcode = ((int)radio.af[af_scan].frequency - 8750) / 10;        // AF code 1..204 = 87.6..107.9 MHz
+        if (afcode < 1 || afcode > 204) continue;
+        if (afcode < 0x10) Udp.print("0");
+        Udp.print(String(afcode, HEX));
+        afsent++;
       }
 
-      for (int i = 0; i < 25 - radio.af_counter; i++) Udp.print("00");
+      for (int i = afsent; i < 25; i++) Udp.print("00");
       Udp.endPacket();
     }
     af_counterold = radio.af_counter;
