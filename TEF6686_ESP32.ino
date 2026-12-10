@@ -1250,7 +1250,7 @@ void loop() {
         }
       }
 
-      if (band == BAND_FM && millis() >= aftimer + 10000) {
+      if (millis() - aftimer >= 10000) {                                                       // band == BAND_FM is already tested above
         aftimer = millis();
         if (USN > 150 || WAM > 150) {
           frequency = radio.TestAF();
@@ -1344,7 +1344,7 @@ void loop() {
     if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu && (screenmute || radio.rds.correctPI != 0)) readRds();
     if (millis() >= lowsignaltimer + 300) {
       lowsignaltimer = millis();
-      if (af || (!screenmute || (screenmute && (XDRGTKTCP || XDRGTKUSB)))) {
+      if (af || !screenmute || XDRGTKTCP || XDRGTKUSB) {
         if (band < BAND_GAP) {
           radio.getStatus(SStatus, USN, WAM, OStatus, BW, MStatus, CN);
         } else {
@@ -1358,7 +1358,7 @@ void loop() {
     }
 
   } else {
-    if (af || (!screenmute || (screenmute && (XDRGTKTCP || XDRGTKUSB)))) {
+    if (af || !screenmute || XDRGTKTCP || XDRGTKUSB) {
       if (band < BAND_GAP) {
         radio.getStatus(SStatus, USN, WAM, OStatus, BW, MStatus, CN);
       } else {
@@ -3998,11 +3998,10 @@ void doSquelch() {
   if (unit == 0) SquelchShow = Squelch / 10;
   if (unit == 1) SquelchShow = ((Squelch * 100) + 10875) / 1000;
   if (unit == 2) SquelchShow = round((float(Squelch) / 10.0 - 10.0 * log10(75) - 90.0) * 10.0) / 10;
-  if (Squelch > 920) Squelch = 920;
 
   if (autosquelch) {
     if (band < BAND_GAP) {
-      if ((USN < fmscansens * 30) && (WAM < 230) && (OStatus < 100 && OStatus > -100) && (!scandxmode || (scandxmode && !scanmute)) && !piblock) {
+      if ((USN < fmscansens * 30) && (WAM < 230) && (OStatus < 100 && OStatus > -100) && (!scandxmode || !scanmute) && !piblock) {
         if (SQ || BWreset) {
           if (!seek) radio.setUnMute();
           if (!screenmute && !seek) {
@@ -4022,7 +4021,7 @@ void doSquelch() {
         }
       }
     } else {
-      if ((USN < amscansens * 30) && (OStatus < 20 && OStatus > -20) && (!scandxmode || (scandxmode && !scanmute))) {
+      if ((USN < amscansens * 30) && (OStatus < 20 && OStatus > -20) && (!scandxmode || !scanmute)) {
         if (!seek) radio.setUnMute();
         if (!screenmute && !seek) {
           drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
@@ -4039,8 +4038,8 @@ void doSquelch() {
   } else {
     if (language == LANGUAGE_CHS) SquelchSprite.loadFont(FONT16_CHS); else SquelchSprite.loadFont(FONT16);
 
-    if (!XDRGTKUSB && !XDRGTKTCP && usesquelch && (!scandxmode || (scandxmode && !scanmute))) {
-      if (!screenmute && usesquelch && !advancedRDS && !afscreen && !rdsstatscreen && !piblock) {
+    if (!XDRGTKUSB && !XDRGTKTCP && usesquelch && (!scandxmode || !scanmute)) {
+      if (!screenmute && !advancedRDS && !afscreen && !rdsstatscreen && !piblock) {
         if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu && (Squelch > Squelchold + 2 || Squelch < Squelchold - 2)) {
           SquelchSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
           SquelchSprite.fillSprite(BackgroundColor);
@@ -4057,7 +4056,7 @@ void doSquelch() {
       }
     }
 
-    if ((XDRGTKUSB || XDRGTKTCP) && (!scandxmode || (scandxmode && !scanmute))) {
+    if ((XDRGTKUSB || XDRGTKTCP) && (!scandxmode || !scanmute)) {
       if (!XDRMute) {
         if (Squelch != -1) {
           if ((Squelch < SStatus || Squelch == -100 || Squelch == 0) && !piblock) {
@@ -4100,14 +4099,12 @@ void doSquelch() {
             } else {
               SquelchSprite.drawString(String(SquelchShow), 0, 0);
             }
-            if (Squelch != Squelchold) {
-              SquelchSprite.pushSprite(223, 147);
-            }
+            SquelchSprite.pushSprite(223, 147);
             Squelchold = Squelch;
           }
         }
       }
-    } else if (usesquelch && (!scandxmode || (scandxmode && !scanmute))) {
+    } else if (usesquelch && (!scandxmode || !scanmute)) {
       if (Squelch != 920) {
         if ((Squelch < SStatus || Squelch == -100 || Squelch == 0) && !piblock) {
           if (!seek) radio.setUnMute();
@@ -4137,7 +4134,7 @@ void doSquelch() {
           SQ = true;
         }
       }
-    } else if (!scandxmode || (scandxmode && !scanmute)) {
+    } else if (!scandxmode || !scanmute) {
       // No signal squelch in use, so the PI squelch drives the mute on its own
       static bool piblockold;
       if (piblock != piblockold) {
