@@ -819,7 +819,7 @@ void showCT() {
     }
 
     String ampm = (localtime(&t)->tm_hour >= 12) ? "PM" : "AM";
-    snprintf(timeStr, sizeof(timeStr), "%d:%02d %s", hour, localtime(&t)->tm_min, ampm.c_str());
+    snprintf(timeStr, sizeof(timeStr), "%d:%02d %.2s", hour, localtime(&t)->tm_min, ampm.c_str());
   } else { // Other regions: 24-hour format
     int hour = localtime(&t)->tm_hour;
 
@@ -851,8 +851,8 @@ void showCT() {
       if (!NTPupdated) {
         rtc.setTime(radio.rds.time);
         time_t ct = radio.rds.time;
-        struct tm *t = localtime(&ct);
-        rx8010_setTime(t);
+        struct tm *tmnow = localtime(&ct);
+        rx8010_setTime(tmnow);
       }
 
       // Display the updated time and date

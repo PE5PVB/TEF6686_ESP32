@@ -501,6 +501,8 @@ static void TunerBootTask(void *) {
   vTaskDelete(NULL);
 }
 
+void IRAM_ATTR read_encoder();                                                                // The attribute goes on the prototype only; a second IRAM_ATTR on the definition would be ignored
+
 void setup() {
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
   gpio_set_drive_capability((gpio_num_t) 5, GPIO_DRIVE_CAP_0);
@@ -3504,16 +3506,16 @@ void ShowSignalLevel() {
   }
 }
 
-void ShowRDSLogo(bool RDSstatus) {
+void ShowRDSLogo(bool status) {
   if (!screenmute) {
-    if (RDSstatus != RDSstatusold) {
-      if (RDSstatus) {
+    if (status != RDSstatusold) {
+      if (status) {
         drawIcon(68, 5, RDSLogo, 35, 22, RDSColor);
       } else {
         drawIcon(68, 5, RDSLogo, 35, 22, GreyoutColor);
       }
     }
-    RDSstatusold = RDSstatus;
+    RDSstatusold = status;
   }
 }
 
@@ -4883,7 +4885,7 @@ void SetTunerPatch() {
   }
 }
 
-void IRAM_ATTR read_encoder() {
+void read_encoder() {
   if (!digitalRead(ROTARY_PIN_A) || !digitalRead(ROTARY_PIN_B)) {
     unsigned long rotaryElapsed = millis() - rotarytimer;
     if (rotaryElapsed >= 45) {
@@ -4920,12 +4922,12 @@ void IRAM_ATTR read_encoder() {
   } else {
     if (encval > 3) {
       if (rotarymode) rotary = -1; else rotary = 1;
-      rotarycounter++;
+      rotarycounter = rotarycounter + 1;                                                        // ++ on a volatile is deprecated in C++20
       rotarytimer = millis();
       encval = 0;
     } else if (encval < -3) {
       if (rotarymode) rotary = 1; else rotary = -1;
-      rotarycounter++;
+      rotarycounter = rotarycounter + 1;                                                        // ++ on a volatile is deprecated in C++20
       rotarytimer = millis();
       encval = 0;
     }

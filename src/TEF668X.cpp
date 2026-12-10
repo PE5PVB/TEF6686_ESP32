@@ -1763,8 +1763,8 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               }
             }
 
-            for (int i = 0; i < 20; i++) {
-              for (int j = 0; j < 20 - i - 1; j++) {
+            for (int n = 0; n < 20; n++) {
+              for (int j = 0; j < 20 - n - 1; j++) {
                 if (eon[j].pi == 0) continue;
 
                 if (eon[j].pi > eon[j + 1].pi && eon[j + 1].pi != 0) {
@@ -2011,7 +2011,7 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   psAdaptiveCounter = 0;
   psAdaptiveErrors = 0;
   psComplete = false;
-  for (uint8_t i = 0; i < 8; i++) psPushSeen[i] = false;
+  for (uint8_t k = 0; k < 8; k++) psPushSeen[k] = false;
   pslong_process = false;
   rds.hasArtificialhead = false;
   rds.hasCompressed = false;
