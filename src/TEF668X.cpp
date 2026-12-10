@@ -304,7 +304,7 @@ uint16_t TEF6686::TestAF() {
 
 
 void TEF6686::init(byte TEF) {
-  uint8_t bootstatus;
+  uint8_t bootstatus = 0;                 // Stays 0 (boot state, load the patch) when the tuner does not answer
   int xtalADC = 0;
   Tuner_I2C_Init();
   Tuner_Find();
@@ -331,7 +331,7 @@ void TEF6686::init(byte TEF) {
       Tuner_Init_Clock(0);
       log_d("TEF668X XTAL : 4M");
     }
-    power(1);
+    power(1);                             // Operation mode 1 = standby; the sketch switches to normal mode before the first tune
     Tuner_Init(tuner_init_tab);
   }
 }
