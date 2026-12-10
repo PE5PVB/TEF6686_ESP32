@@ -2728,9 +2728,6 @@ void ModeButtonPress() {
               if (menupage == CONNECTIVITY && menuoption == ITEM2 && wifi) {
                 tryWiFi();
               }
-              if (menupage == DISPLAYSETTINGS && menuoption == ITEM5) {
-                doTheme();
-              }
               menuopen = false;
             }
             submenu = false;
