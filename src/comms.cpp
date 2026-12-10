@@ -128,6 +128,7 @@ void Communication() {
 
             case 'R': radio.clearRDS(fullsearchrds); break;
           }
+          externaltune = false;
           return;
         }
 
