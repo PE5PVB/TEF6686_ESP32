@@ -2082,11 +2082,11 @@ static void drawMenu(byte sel) {
   tftPrint(ACENTER, "Turn: choose   Push: play   MODE: back", 160, 220, ActiveColor, ActiveColorSmooth, 16);
 }
 
-void GamesMenu(byte knob, byte mode, byte bw, byte band) {
+void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
   knobPin = knob;
   modePin = mode;
   bwPin = bw;
-  bandPin = band;
+  bandPin = bandbtn;
   morseStop();
   randomSeed(micros());
   frameInner = tft.alphaBlend(90, FrameColor, BackgroundColor);

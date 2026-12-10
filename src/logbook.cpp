@@ -140,7 +140,7 @@ void handleRoot() {
       if (line.length() > 0) {
         html += "<tr>";
 
-        String piCode = "", frequency = "";
+        String piCode = "", freqCell = "";
         startIndex = 0, columnIndex = 0;
 
         while (startIndex < line.length()) {
@@ -150,7 +150,7 @@ void handleRoot() {
 
           // Extract PI code and Frequency
           if (columnIndex == piCodeIndex) piCode = cell;
-          if (columnIndex == frequencyIndex) frequency = cell;
+          if (columnIndex == frequencyIndex) freqCell = cell;
 
           html += "<td>" + htmlEscape(cell) + "</td>";
           startIndex = endIndex + 1;
@@ -158,10 +158,10 @@ void handleRoot() {
         }
 
         // Remove " MHz" from Frequency
-        frequency.replace(" MHz", "");
+        freqCell.replace(" MHz", "");
 
         // Make row clickable
-        html += "<td><a href =\"https://maps.fmdx.org/#qth=&freq=" + htmlEscape(frequency) + "&findPi=" + htmlEscape(piCode) + "\"target=\"_blank\">🌐</a></td>";
+        html += "<td><a href =\"https://maps.fmdx.org/#qth=&freq=" + htmlEscape(freqCell) + "&findPi=" + htmlEscape(piCode) + "\"target=\"_blank\">🌐</a></td>";
         html += "</tr>";
       }
     }
@@ -289,7 +289,7 @@ byte addRowToCSV() {
   // Handle ECC, PTY, TA, TP, and Stereo flag
   String TA = radio.rds.hasTA ? "•" : " ";
   String TP = radio.rds.hasTP ? "•" : " ";
-  String Stereo = radio.getStereoStatus() ? "•" : " ";
+  String StereoMark = radio.getStereoStatus() ? "•" : " ";
   String pty = String(radio.rds.stationTypeCode);
   String ECC = "--";
   if (radio.rds.hasECC) {
@@ -303,7 +303,7 @@ byte addRowToCSV() {
                frequencyFormatted + "," +
                String(radio.rds.picode).substring(0, 4) + "," +
                signal + "," +
-               Stereo + "," +
+               StereoMark + "," +
                TA + "," +
                TP + "," +
                pty + "," +
