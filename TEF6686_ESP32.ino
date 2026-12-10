@@ -3783,7 +3783,9 @@ void AFCursorHome() {
   frequency = afhome;
   afhome = 0;
   afhomeclear = false;
-  if (clear) radio.clearRDS(fullsearchrds); else radio.rebuildAFEON();
+  if (clear) radio.clearRDS(fullsearchrds);
+  else if (radio.afeonrebuild) radio.afeonrebuild = false;                                      // Nothing came in on the AF, so the tables still belong to the home frequency
+  else radio.rebuildAFEON();                                                                    // The tables were rebuilt for the AF, so they must follow us back
   radio.SetFreq(frequency);
   ShowFreq(0);
   store = true;
