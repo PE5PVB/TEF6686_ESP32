@@ -2654,8 +2654,10 @@ void doStereoToggle() {
     Stereostatusold = false;
     StereoToggle = true;
   }
-  EEPROM.writeByte(EE_BYTE_STEREO, StereoToggle);
-  EEPROM.commit();
+  if (!XDRGTKUSB && !XDRGTKTCP) {                                                               // Remote clients toggle freely; the user's own setting stays in EEPROM
+    EEPROM.writeByte(EE_BYTE_STEREO, StereoToggle);
+    EEPROM.commit();
+  }
   cueOnOff(StereoToggle);
 }
 
