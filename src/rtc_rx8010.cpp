@@ -22,6 +22,8 @@ bool rx8010_getTime(struct tm *t) {
   RX8010SJ::DateTime dt = rtcChip.readDateTime();
 
   if (dt.year == 0 && dt.month == 0 && dt.dayOfMonth == 0) return false;
+  if (dt.month < 1 || dt.month > 12 || dt.dayOfMonth < 1 || dt.dayOfMonth > 31) return false;   // Unset or corrupted registers
+  if (dt.hour > 23 || dt.minute > 59 || dt.second > 59 || dt.year > 99) return false;
 
   t->tm_sec  = dt.second;
   t->tm_min  = dt.minute;
