@@ -2514,7 +2514,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Einstellungen und\nSenderspeicher löschen?", // 347
     "Alle Bedienelemente\nloslassen", // 348
     "Vollausschlag", // 349
-    "ARS display", // 350
+    "ARS Display", // 350
     "Ein + Morse", // 351
     "EiBi-Sendeplan laden", // 352
     "Herunterladen", // 353
