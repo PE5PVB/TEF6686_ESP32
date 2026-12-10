@@ -19,7 +19,6 @@ extern bool autoDST;
 extern bool artheadold;
 extern bool BWreset;
 extern bool compressedold;
-extern bool clearrds;
 extern bool clockampm;
 extern bool dropout;
 extern bool dynamicPTYold;
