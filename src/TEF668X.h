@@ -635,7 +635,6 @@ typedef struct _rds_ {
   char stationType[18];
   char picode[7];
   char stationID[9];
-  char stationLongID[33];
   char stationState[3];
   char dabafeid[5];
   char dabafchannel[4];
@@ -686,7 +685,6 @@ typedef struct _rds_ {
   bool rtAB32;
   bool hasRDSplus;
   bool filter;
-  bool rdsreset;
   bool pierrors;
   bool ctupdate = true;
   bool sortaf;
@@ -714,36 +712,24 @@ typedef struct _eon_ {
   String ps;
   bool ta;
   bool tp;
-  bool taset;
   uint8_t pty;
   bool ptyset;
 } eon_;
-
-typedef struct _logbook_ {
-  char picode[6];
-  uint16_t frequency;
-  int16_t SignalLevel;
-  String stationName;
-  String DateTime;
-} logbook_;
 
 class TEF6686 {
   public:
     af_  af[51];
     eon_ eon[21];
     rds_ rds;
-    logbook_ logbook[22];
     uint16_t TestAF();
     void TestAFEON();
     void readRDS(byte showrdserrors);
     void SetFreq(uint16_t frequency);
     void SetFreqAM(uint16_t frequency);
     void SetFreqAIR(uint16_t frequency);
-    bool getProcessing(uint16_t &highcut, uint16_t &stereo, uint16_t &sthiblend, uint8_t &stband_1, uint8_t &stband_2, uint8_t &stband_3, uint8_t &stband_4);
     bool getStatus(int16_t &level, uint16_t &USN, uint16_t &WAM, int16_t &offset, uint16_t &bandwidth, uint16_t &modulation, int8_t &snr);
     bool getStatusAM(int16_t &level, uint16_t &noise, uint16_t &cochannel, int16_t &offset, uint16_t &bandwidth, uint16_t &modulation, int8_t &snr);
     bool getIdentification(uint16_t &device, uint16_t &hw_version, uint16_t &sw_version);
-    void I2Sin(bool mode);
     void setSoftmuteFM(uint8_t mode);
     void setSoftmuteAM(uint8_t mode);
     void setMono(bool mono);
@@ -763,8 +749,6 @@ class TEF6686 {
     void setAMBandw(uint16_t bandwidth);
     void setHighCutLevel(uint16_t limit);
     void setHighCutOffset(uint8_t start);
-    void setStHiBlendLevel(uint16_t limit);
-    void setStHiBlendOffset(uint8_t start);
     void setFMNoiseBlanker(uint16_t start);
     void setAMCoChannel(uint16_t start, uint8_t level = 3);
     void setAMNoiseBlanker(uint16_t start);
@@ -773,9 +757,6 @@ class TEF6686 {
     void setOffset(int8_t offset);
     void setAMOffset(int8_t offset);
     void setFMSI(uint8_t mode);
-    void setFMSI_Time(uint16_t attack, uint16_t decay);
-    void setFMSI_Gain(uint16_t band1, uint16_t band2, uint16_t band3, uint16_t band4);
-    void setFMSI_Bias(int16_t band1, int16_t band2, int16_t band3, int16_t band4);
     void setStereoLevel(uint8_t start);
     void setUnMute();
     void setVolume(int8_t volume);
@@ -787,7 +768,6 @@ class TEF6686 {
     String trimTrailingSpaces(String str);
     uint8_t af_counter;
     uint8_t eon_counter;
-    uint8_t logbook_counter;
     uint8_t rdsblock;
     unsigned long processed_rdsblocks;
     bool mute;
@@ -804,7 +784,6 @@ class TEF6686 {
     String ucs2ToUtf8(const char* ucs2Input, size_t maxLength);
     bool psUpdateChar(uint8_t position, uint8_t input, uint8_t error, bool commit);
     void processRDSGroup(byte showrdserrors);
-    String PSLongtext;
     char psChars[9];
     uint8_t psCharErrorLevel[8];
     bool psProgressive;
@@ -817,18 +796,14 @@ class TEF6686 {
     char eon_buffer[20][9];
     bool pslong_process;
     char eRT_buffer[129];
-    bool rt_process;
     char rt_buffer[65];
     char rt_buffer2[65];
     char rt_buffer32[33];
     char pslong_buffer[33];
     char pslong_buffer2[33];
-    bool useRTPlus = true;
-    bool ABold;
     bool afreset;
     bool mpxmode;
     bool _hasEnhancedRT;
-    char stationTextBuffer[65];
     uint16_t piold;
     bool rtABold;
     bool rtAB32old;
@@ -840,7 +815,6 @@ class TEF6686 {
     uint16_t  currentfreq;
     uint16_t  currentfreq2;
     bool togglebit;
-    bool runningbit;
     bool initrt;
     bool initab;
     uint16_t rtSegments;                  // RT segments received since the last clear

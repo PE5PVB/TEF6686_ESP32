@@ -3,7 +3,6 @@
 
 #define VERSION "v2.20.12"
 
-#define ON                          1
 #define OFF                         0
 #define REVERSE                     false
 
@@ -11,11 +10,6 @@
 #define ACENTER                     0
 #define ARIGHT                      1
 
-#define MAX(x, y) ((x) < (y) ? (y) : (x))
-#define MIN(X, Y) ({\
-    typeof (X) x_ = (X);\
-    typeof (Y) y_ = (Y);\
-    (x_ < y_) ? x_ : y_; })
 
 #define TIMER_OFFSET_TIMER          (TIMER_500_TICK)
 #define TIMER_BW_TIMER              (TIMER_500_TICK)
@@ -33,7 +27,6 @@
 #define BAT_LEVEL_WARN              3
 #define BAT_LEVEL_FULL              4
 #define BAT_LEVEL_STAGE             4
-#define BATTERY_WARN_VALUE          3.68
 #define BATTERY_LOW_VALUE           3.0
 #define BATTERY_FULL_VALUE          4.2
 
@@ -63,8 +56,6 @@
 #define FREQ_MW_HIGH_EDGE_MAX_9K    1791
 #define FREQ_MW_HIGH_EDGE_MAX_10K   1720
 #define FREQ_SW_LOW_EDGE_MIN        1700
-#define FREQ_SW_LOW_EDGE_MAX        (FREQ_SW_160M_START)
-#define FREQ_SW_HIGH_EDGE_MIN       (FREQ_SW_11M_END)
 #define FREQ_SW_HIGH_EDGE_MAX       (FREQ_SW_END)
 
 #ifdef HAS_AIR_BAND
@@ -77,11 +68,8 @@
 
 #define FM_DEEMPHASIS_50            50
 #define FM_DEEMPHASIS_75            75
-#define REGION_EU                   0
-#define REGION_US                   1
 
 // according to https://www.short-wave.info/index.php?feature=frequencies
-#define FREQ_SW_START               1800
 #define FREQ_SW_END                 27000
 #define FREQ_SW_160M_START          1800
 #define FREQ_SW_160M_END            2000
@@ -143,7 +131,6 @@
 #define Darkgrey            0x1082    /*  2,  4,  2 */
 #define Deepsky             0x051F    /*  0, 40, 31 */
 #define Green               0x07E0    /*  0, 63,  0 */
-#define Grey                0x7BEF    /* 15, 31, 15 */
 #define Indigo              0x881F    /* 17,  0, 31 */
 #define Maroon              0x5140    /* 10, 10,  0 */
 #define Ocean               0x01FF    /*  0, 15, 31 */
@@ -490,7 +477,7 @@ enum RADIO_FM_DEEMPHASIS {
 };
 
 enum SPI_SPEED_ENUM {
-  SPI_SPEED_DEFAULT = 0, SPI_SPEED_10M, SPI_SPEED_20M, SPI_SPEED_30M, SPI_SPEED_40M, SPI_SPEED_50M, SPI_SPEED_60M, SPI_SPEED_70M,
+  SPI_SPEED_DEFAULT = 0, SPI_SPEED_10M, SPI_SPEED_20M, SPI_SPEED_30M, SPI_SPEED_40M, SPI_SPEED_50M, SPI_SPEED_60M, SPI_SPEED_AUTO,   // 7 = automatic (dynamic) speed
   SPI_SPEED_COUNT
 };
 

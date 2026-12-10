@@ -6,7 +6,6 @@
 // in EE_BYTE_EDGEBEEP: off, cues, cues with morse. The band edge beep and the scan
 // beeps are part of it as before.
 #define AUDIO_OFF   0
-#define AUDIO_ON    1
 #define AUDIO_MORSE 2
 extern byte audiofeedback;
 
