@@ -258,9 +258,12 @@ void Communication() {
       if (symPos >= 5) {
         String freq = data_str.substring(0, symPos);
         freq = freq.substring(0, freq.length() - 1);
-        frequency = freq.toInt();
+        long newfreq = freq.toInt();
+        if (newfreq < (long)LowEdgeSet * 10 || newfreq > (long)HighEdgeSet * 10) return;   // Outside the FM band edges
+        frequency = newfreq;
         if (scandxmode) cancelDXScan();
         radio.SetFreq(frequency);
+        if (afscreen) BuildAdvancedRDS();
         radio.clearRDS(fullsearchrds);
         if (band != BAND_FM) {
           band = BAND_FM;
@@ -440,7 +443,9 @@ void Communication() {
       if (symPos >= 5) {
         String freq = data_str.substring(0, symPos);
         freq = freq.substring(0, freq.length() - 1);
-        frequency = freq.toInt();
+        long newfreq = freq.toInt();
+        if (newfreq < (long)LowEdgeSet * 10 || newfreq > (long)HighEdgeSet * 10) return;   // Outside the FM band edges
+        frequency = newfreq;
         if (scandxmode) cancelDXScan();
         radio.SetFreq(frequency);
         if (afscreen) BuildAdvancedRDS();
