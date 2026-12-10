@@ -706,6 +706,10 @@ void setup() {
   MWHighEdgeSet = lwmwstepsize == false ? FREQ_MW_HIGH_EDGE_MAX_9K : FREQ_MW_HIGH_EDGE_MAX_10K;
   SWLowEdgeSet = FREQ_SW_LOW_EDGE_MIN;
   SWHighEdgeSet = FREQ_SW_HIGH_EDGE_MAX;
+#ifdef HAS_AIR_BAND
+  AIRLowEdgeSet = FREQ_AIR_LOW_EDGE_MIN;
+  AIRHighEdgeSet = FREQ_AIR_HIGH_EDGE_MIN;
+#endif
   LowEdgeOIRTSet = FREQ_FM_OIRT_START;
   HighEdgeOIRTSet = FREQ_FM_OIRT_END;
 
@@ -1910,7 +1914,7 @@ void ToggleBand(byte nowBand) {
         band = BAND_MW;
       } else if (bandAM == AM_BAND_LW_SW_AIR || bandAM == AM_BAND_LW_SW) {
         band = BAND_SW;
-      } else if (bandAM == AM_BAND_LW_MW_AIR || bandAM == AM_BAND_LW_SW_AIR || bandAM == AM_BAND_LW_AIR) {
+      } else if (bandAM == AM_BAND_LW_AIR) {
         band = BAND_AIR;
       } else if (bandAM == AM_BAND_LW || bandAM == AM_BAND_NONE) {
         AMjumptoFM();
@@ -4799,7 +4803,7 @@ void TuneUp() {
 #ifdef HAS_AIR_BAND
   else if (band == BAND_AIR) {
     frequency_AM += temp;
-    if (frequency_AIR > AIRHighEdgeSet) {
+    if (frequency_AM > AIRHighEdgeSet) {
       frequency_AM = AIRLowEdgeSet;
       if (audiofeedback) EdgeBeeper();
     }
