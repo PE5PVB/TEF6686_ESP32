@@ -14,8 +14,6 @@ static const int localPort = 8944;
 const int NTP_PACKET_SIZE = 48; // NTP time is in the first 48 bytes of message
 
 extern ESP32Time rtc;
-extern WiFiClient RemoteClient;
-extern WiFiUDP Udp;
 extern TEF6686 radio;
 
 extern bool wifi;
