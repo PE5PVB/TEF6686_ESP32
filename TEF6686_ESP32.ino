@@ -4816,7 +4816,7 @@ void TuneDown() {
   unsigned int temp = 0;
   if (stepsize == 0) {
     if (band > BAND_GAP) {
-      if (frequency_AM < MWHighEdgeSet && frequency_AM > MWLowEdgeSet) {
+      if (frequency_AM <= MWHighEdgeSet && frequency_AM >= MWLowEdgeSet) {                 // Inclusive edges, same as TuneUp
         if (!lwmwstepsize) {
           temp = FREQ_MW_STEP_9K;
           frequency_AM = (frequency_AM / FREQ_MW_STEP_9K) * FREQ_MW_STEP_9K;
