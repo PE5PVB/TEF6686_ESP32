@@ -315,8 +315,8 @@
 #define EE_UINT16_FREQUENCY_LW        2157
 #define EE_UINT16_FREQUENCY_MW        2161
 #define EE_UINT16_FREQUENCY_SW        2165
-#define EE_UINT16_LOWEDGEOIRTSET      2169
-#define EE_UINT16_HIGHEDGEOIRTSET     2173
+#define EE_UINT16_LOWEDGEOIRTSET      2169   // Not used; the OIRT edges are fixed. Kept so the EEPROM layout stays the same
+#define EE_UINT16_HIGHEDGEOIRTSET     2173   // Not used
 #define EE_INT16_AMLEVELOFFSET        2177
 #define EE_UINT16_FREQUENCY_OIRT      2181
 #define EE_STRING_XDRGTK_KEY          2185  // 11 byte
