@@ -738,6 +738,7 @@ class TEF6686 {
     void init(byte TEF);
     void clearRDS(bool fullsearchrds);
     void clearAFEON();
+    void rebuildAFEON();
     void power(bool mode);
     void setAGC(uint8_t agc);
     void setAMAGC(uint8_t agc);
@@ -769,6 +770,8 @@ class TEF6686 {
     String trimTrailingSpaces(String str);
     uint8_t af_counter;
     uint8_t eon_counter;
+    bool afeonrebuild;                                                                          // Clear the AF and EON tables when the next group is decoded
+    bool afeonrebuilt;                                                                          // That clear has happened, the AF screen must be drawn fresh
     uint8_t rdsblock;
     unsigned long processed_rdsblocks;
     bool mute;

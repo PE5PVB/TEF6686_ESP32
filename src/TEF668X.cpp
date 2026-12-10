@@ -554,6 +554,11 @@ void TEF6686::readRDS(byte showrdserrors) {
 
 void TEF6686::processRDSGroup(byte showrdserrors) {
   uint8_t offset;
+  if (afeonrebuild) {                                                                           // First group from the new frequency: rebuild the tables from here
+    afeonrebuild = false;
+    clearAFEON();
+    afeonrebuilt = true;
+  }
   rds.hasCompleteGroup = false;
 
   rdsAerrorThreshold = (((rds.rdsErr >> 14) & 0x03) > showrdserrors);
@@ -1918,6 +1923,14 @@ void TEF6686::clearAFEON() {
   af_number = 0;
 }
 
+// After a jump to another frequency of the same station the tables must start over, but only
+// once the new frequency actually delivers RDS: without reception the old lists stay on screen
+// so another frequency can still be picked from them.
+void TEF6686::rebuildAFEON() {
+  rds.groupBuffer.clear();                                                                      // Groups still queued from the previous frequency
+  afeonrebuild = true;
+}
+
 void TEF6686::clearRDS (bool fullsearchrds) {
   devTEF_Radio_Set_RDS(fullsearchrds);
   rds.piBuffer.clear();
@@ -1985,6 +1998,7 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.stationState[2] = 0;
 
   clearAFEON();
+  afeonrebuild = false;
 
   for (i = 0; i < 45; i++) {
     RDSplus1[i] = 0;
