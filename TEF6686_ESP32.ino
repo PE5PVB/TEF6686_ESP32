@@ -291,12 +291,12 @@ int BarSignificantColor;
 int BarInsignificantColor;
 int BatteryValueColor;
 int BatteryValueColorSmooth;
-int batupdatetimer;
+unsigned long batupdatetimer;
 int berPercentold;
 int BWAutoColor;
 int BWAutoColorSmooth;
 int BWOld;
-int bwupdatetimer;
+unsigned long bwupdatetimer;
 int DeEmphasis;
 int DisplayedSegments;
 int ForceMono;
@@ -313,7 +313,7 @@ int ModBarInsignificantColor;
 int ModBarSignificantColor;
 int MStatusold;
 bool modLevelForceRedraw = true;
-int offsetupdatetimer;
+unsigned long offsetupdatetimer;
 int OStatusold;
 int peakholdold;
 int peakholdtimer;
@@ -338,7 +338,7 @@ int rssiold = 200;
 int scanner_filter;
 int SecondaryColor;
 int SecondaryColorSmooth;
-int SNRupdatetimer;
+unsigned long SNRupdatetimer;
 int Sqstatusold;
 int Squelch;
 int Squelchold;
@@ -3478,7 +3478,7 @@ void ShowSignalLevel() {
   US = SAvg5 / 10;
 
   if (!screenmute) {
-    if (millis() >= SNRupdatetimer + TIMER_SNR_TIMER) {
+    if (millis() - SNRupdatetimer >= TIMER_SNR_TIMER) {
       SNRupdatetimer = millis();
       if (!advancedRDS) {
         if (CN > (CNold + 1) || CN < (CNold - 1)) {
@@ -3636,7 +3636,7 @@ void ShowStereoStatus() {
 
 void ShowOffset() {
   if (OStatus != OStatusold) {
-    if (millis() >= offsetupdatetimer + TIMER_OFFSET_TIMER) {
+    if (millis() - offsetupdatetimer >= TIMER_OFFSET_TIMER) {
       offsetupdatetimer = millis();
     } else {
       return;
@@ -3722,7 +3722,7 @@ void ShowOffset() {
 }
 
 void ShowBW() {
-  if (!BWtune && !freqkeypadtune && !freqBandPicker && millis() >= bwupdatetimer + TIMER_BW_TIMER) {
+  if (!BWtune && !freqkeypadtune && !freqBandPicker && millis() - bwupdatetimer >= TIMER_BW_TIMER) {
     bwupdatetimer = millis();
   } else {
     if (!BWtune && !freqkeypadtune && !freqBandPicker) return;
