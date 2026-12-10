@@ -1871,6 +1871,53 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
   }                                                                                                  // closes if (bitRead(rds.rdsStat, 9) && new-block check)
 }
 
+// The AF list and the EON mapped frequencies are relative to the tuned frequency, and the
+// same/regional classification of AF method B depends on which pair contains it. After a jump
+// to another frequency of the same station they must be rebuilt, while PI, PS and RT can stay.
+void TEF6686::clearAFEON() {
+  for (uint8_t i = 0; i < 50; i++) {
+    af[i].frequency = 0;
+    af[i].score = -32767;
+    af[i].afvalid = true;
+    af[i].checked = false;
+    af[i].regional = false;
+    af[i].same = false;
+  }
+
+  for (uint8_t i = 0; i < 20; i++) {
+    eon[i].pty = 254;
+    eon[i].pi = 0;
+    eon[i].ps = "";
+    eon[i].mappedfreq = 0;
+    eon[i].mappedfreq2 = 0;
+    eon[i].mappedfreq3 = 0;
+    eon[i].ta = false;
+    eon[i].tp = false;
+    eon[i].ptyset = false;
+    for (int y = 0; y < 5; y++) {
+      eon[i].picode[y] = '\0';
+    }
+    for (int j = 0; j < 9; j++) {
+      EONPStext[i][j] = L'\0';
+      eon_buffer[i][j] = '\0';
+    }
+  }
+
+  rds.hasAF = false;
+  rds.hasEON = false;
+  rds.eonTA = false;
+  af_counter = 0;
+  af_updatecounter = 0;
+  eon_counter = 0;
+  afreset = true;
+  afmethodB = false;
+  afmethodBprobe = false;
+  afmethodBtrigger = false;
+  af_counterb = 0;
+  af_counterbcheck = 0;
+  af_number = 0;
+}
+
 void TEF6686::clearRDS (bool fullsearchrds) {
   devTEF_Radio_Set_RDS(fullsearchrds);
   rds.piBuffer.clear();
@@ -1937,33 +1984,7 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   for (i = 0; i < 2; i++) rds.stationState[i] = 0x20;
   rds.stationState[2] = 0;
 
-  for (i = 0; i < 50; i++) {
-    af[i].frequency = 0;
-    af[i].score = -32767;
-    af[i].afvalid = true;
-    af[i].checked = false;
-    af[i].regional = false;
-    af[i].same = false;
-  }
-
-  for (i = 0; i < 20; i++) {
-    eon[i].pty = 254;
-    eon[i].pi = 0;
-    eon[i].ps = "";
-    eon[i].mappedfreq = 0;
-    eon[i].mappedfreq2 = 0;
-    eon[i].mappedfreq3 = 0;
-    eon[i].ta = false;
-    eon[i].tp = false;
-    eon[i].ptyset = false;
-    for (int y = 0; y < 5; y++) {
-      eon[i].picode[y] = '\0';
-    }
-    for (int j = 0; j < 9; j++) {
-      EONPStext[i][j] = L'\0';
-      eon_buffer[i][j] = '\0';
-    }
-  }
+  clearAFEON();
 
   for (i = 0; i < 45; i++) {
     RDSplus1[i] = 0;
@@ -1983,7 +2004,6 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   piold = 0;
   rds.correctPI = 0;
   rds.piLocked = false;
-  rds.eonTA = false;
   rds.ECC = 254;
   rds.LIC = 254;
   rds.pinHour = 0;
@@ -1997,9 +2017,7 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.hasRT = false;
   rds.hasRDS = false;
   rds.hasTP = false;
-  rds.hasAF = false;
   rds.hasTA = false;
-  rds.hasEON = false;
   rds.hasCT = false;
   rds.hasTMC = false;
   rds.hasAID = false;
@@ -2019,10 +2037,6 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.hasCompressed = false;
   rds.hasDynamicPTY = false;
   rds.hasStereo = false;
-  af_counter = 0;
-  af_updatecounter = 0;
-  eon_counter = 0;
-  afreset = true;
   rds.MS = 0;
   rds.rdsAerror = true;
   rds.rdsBerror = true;
@@ -2035,16 +2049,12 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.rdsplusTag2 = 169;
   afinit = false;
   errorfreepi = false;
-  afmethodB = false;
   packet0long = false;
   packet1long = false;
   packet2long = false;
   packet3long = false;
   rds.aid_counter = 0;
-  afmethodBprobe = false;
-  afmethodBtrigger = false;
   correctPIold = 0;
-  af_number = 0;
   _hasEnhancedRT = false;
 }
 
