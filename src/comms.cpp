@@ -283,7 +283,11 @@ void Communication() {
           band = BAND_FM;
           SelectBand();
         }
-        Serial.print("OK\nT" + String(frequency * 10) + "\nG" + String(!EQset) + String(!iMSset) + "\n");
+        Serial.print("OK\n");
+        if (band == BAND_FM) Serial.print("T" + String((frequency + ConverterSet * 100) * 10) + "\n");
+        else if (band == BAND_OIRT) Serial.print("T" + String(frequency_OIRT * 10) + "\n");
+        else Serial.print("T" + String(frequency_AM) + "\n");
+        Serial.print("G" + String(!EQset) + String(!iMSset) + "\n");
         XDRGTKUSB = true;
         if (XDRGTKMuteScreen) MuteScreen(1);
       } else if (data_str.charAt(0) == 's') {
