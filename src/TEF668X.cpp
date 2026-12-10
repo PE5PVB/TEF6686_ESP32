@@ -1693,6 +1693,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
           // EON
           if (!rdsAerrorThreshold && !rdsBerrorThreshold && !rdsCerrorThreshold && !rdsDerrorThreshold) {
             rds.hasEON = true;                                                                  // Group is there, so we have EON
+            bool eonclean = (rds.rdsErr & 0xFF00) == 0;                                         // No corrected bits in any block: a miscorrected block can forge a TA flag, a PI or a mapped frequency
 
             bool isValuePresent = false;
             int eonIndex = -1;
@@ -1742,7 +1743,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               eon[eonIndex].ta = bitRead(rds.rdsC, 0);
               eon[eonIndex].pty = (rds.rdsC >> 11) & 0x1F;
               eon[eonIndex].ptyset = true;
-              if ((eon[eonIndex].ta || eon[eonIndex].pty == 31) && eon[eonIndex].mappedfreq) {     // Announcement or alarm on a network we can reach
+              if (eonclean && eon[eonIndex].tp && (eon[eonIndex].ta || eon[eonIndex].pty == 31) && eon[eonIndex].mappedfreq) {   // Announcement or alarm on a TP network we can reach, from an error-free group
                 rds.eonTA = true;
                 rds.eonTAfreq = eon[eonIndex].mappedfreq;
                 rds.eonTApi = eon[eonIndex].pi;
@@ -1751,7 +1752,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
 
             if (bitRead(rds.rdsB, 4) && eon[eonIndex].pi == rds.rdsD) eon[eonIndex].tp = true;
 
-            if (offset > 4 && offset < 9 && eon[eonIndex].pi == rds.rdsD) {                                                       // Check if mapped frequency belongs to current frequency
+            if (offset > 4 && offset < 9 && eonclean && eon[eonIndex].pi == rds.rdsD) {                                           // Check if mapped frequency belongs to current frequency
               if (((rds.rdsC >> 8) * 10 + 8750) == currentfreq && (rds.rdsC >> 8) > 0 && (rds.rdsC >> 8) < 205) {
                 if (eon[eonIndex].mappedfreq == 0) {
                   eon[eonIndex].mappedfreq = ((rds.rdsC & 0xFF) * 10 + 8750);                                                     // Add mapped frequency to array
@@ -1797,11 +1798,12 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
           // EON fast switching: sent when another network starts (or ends) an announcement.
           // Block B carries TP and TA of that network, block D its PI.
           if (!rdsAerrorThreshold && !rdsBerrorThreshold && !rdsCerrorThreshold && !rdsDerrorThreshold) {
+            bool eonclean = (rds.rdsErr & 0xFF00) == 0;                                         // Only switch on a group without any corrected bits
             for (int i = 0; i < 20; i++) {
               if (eon[i].pi != 0 && eon[i].pi == rds.rdsD) {
                 eon[i].tp = bitRead(rds.rdsB, 4);
                 eon[i].ta = bitRead(rds.rdsB, 3);
-                if (eon[i].ta && eon[i].mappedfreq) {
+                if (eonclean && eon[i].tp && eon[i].ta && eon[i].mappedfreq) {
                   rds.eonTA = true;
                   rds.eonTAfreq = eon[i].mappedfreq;
                   rds.eonTApi = eon[i].pi;
