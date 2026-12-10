@@ -1010,6 +1010,88 @@ void showRadioText() {
   }
 }
 
+// AF/EON screen cursor (discussion #425): the encoder walks through the AF list on page 1 or
+// through the mapped frequencies of the EON networks on pages 2 and 3; a short press on the
+// encoder tunes to the selection. The cursor is a frame around the frequency.
+static byte afcursordrawn = 255;                                                                // Index of the frame on screen, 255 = none
+
+static bool AFCursorCell(byte index, int &x, int &y, int &w, uint16_t &freq) {
+  if (afpagenr == 1) {
+    if (!radio.rds.hasAF || index >= radio.af_counter) return false;
+    x = 6 + 54 * (index / 10);
+    y = 47 + 15 * (index % 10);
+    w = 52;
+    freq = radio.af[index].frequency;
+    return true;
+  }
+  byte first = (afpagenr == 3) ? 10 : 0;
+  byte n = 0;
+  for (byte i = 0; i < 10 && first + i < radio.eon_counter; i++) {
+    uint16_t mf[3] = {radio.eon[first + i].mappedfreq, radio.eon[first + i].mappedfreq2, radio.eon[first + i].mappedfreq3};
+    for (byte k = 0; k < 3; k++) {
+      if (mf[k] == 0) continue;
+      if (n == index) {
+        x = 119 + 45 * k;
+        y = 47 + 15 * i;
+        w = 44;
+        freq = mf[k];
+        return true;
+      }
+      n++;
+    }
+  }
+  return false;
+}
+
+byte AFCursorCount() {
+  int x, y, w;
+  uint16_t freq;
+  byte n = 0;
+  while (n < 60 && AFCursorCell(n, x, y, w, freq)) n++;
+  return n;
+}
+
+bool AFCursorTarget(uint16_t &freq) {
+  int x, y, w;
+  return AFCursorCell(afcursor, x, y, w, freq);
+}
+
+void AFCursorReset() {
+  afcursordrawn = 255;
+}
+
+void AFCursorErase() {
+  int x, y, w;
+  uint16_t freq;
+  if (afcursordrawn != 255 && AFCursorCell(afcursordrawn, x, y, w, freq)) tft.drawRect(x, y, w, 16, BackgroundColor);
+  afcursordrawn = 255;
+}
+
+void AFCursorDraw() {
+  if (screenmute) return;
+  byte count = AFCursorCount();
+  if (count == 0) {
+    AFCursorErase();
+    return;
+  }
+  if (afcursor >= count) afcursor = count - 1;
+  if (afcursordrawn != afcursor) AFCursorErase();
+  int x, y, w;
+  uint16_t freq;
+  if (AFCursorCell(afcursor, x, y, w, freq)) {
+    tft.drawRect(x, y, w, 16, ActiveColor);
+    afcursordrawn = afcursor;
+  }
+}
+
+void AFCursorMove(bool up) {
+  byte count = AFCursorCount();
+  if (count == 0) return;
+  if (afcursor >= count) afcursor = count - 1;
+  afcursor = (afcursor + (up ? 1 : count - 1)) % count;
+  AFCursorDraw();
+}
+
 void ShowAFEON() {
   if (!screenmute) {
     if (radio.eon_counter > 9) {
@@ -1029,6 +1111,7 @@ void ShowAFEON() {
       }
 
       if (af_counterold != radio.af_updatecounter) {
+        AFCursorErase();
         tft.fillRect(2, 48, 316, 150, BackgroundColor);
         for (byte i = 0; i < radio.af_counter; i++) {
           tftPrint(ALEFT, (radio.afmethodB && !radio.af[i].regional && radio.af[i].same) ? "S " : (radio.afmethodB && radio.af[i].regional && radio.af[i].same) ? "M " : (radio.afmethodB && radio.af[i].regional && !radio.af[i].same) ? "R " : "", 10 + (i > 9 ? 54 : 0) + (i > 19 ? 54 : 0) + (i > 29 ? 54 : 0) + (i > 39 ? 54 : 0), 48 + (15 * i) - (i > 9 ? 150 : 0) - (i > 19 ? 150 : 0) - (i > 29 ? 150 : 0) - (i > 39 ? 150 : 0), ActiveColor, ActiveColorSmooth, 16);
@@ -1045,6 +1128,7 @@ void ShowAFEON() {
         if (radio.af_counter > 30) tft.drawLine(167, 54, 167, 191, SecondaryColor);
         if (radio.af_counter > 40) tft.drawLine(221, 54, 221, 191, SecondaryColor);
         af_counterold = radio.af_updatecounter;
+        AFCursorDraw();
       }
     }
 
@@ -1157,6 +1241,7 @@ void ShowAFEON() {
           if (radio.eon[i + y].ta) tftPrint(ACENTER, "O", 253, 48 + (15 * i), RDSColor, RDSColorSmooth, 16); else tftPrint(ACENTER, "O", 253, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
           if (radio.eon[i + y].tp) tftPrint(ACENTER, "O", 278, 48 + (15 * i), RDSColor, RDSColorSmooth, 16); else tftPrint(ACENTER, "O", 278, 48 + (15 * i), BackgroundColor, BackgroundColor, 16);
         }
+        AFCursorDraw();                                                                          // The text sprites above may have clipped the frame
       }
     }
   }
