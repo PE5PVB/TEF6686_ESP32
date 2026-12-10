@@ -48,7 +48,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Green;
       InsignificantColorSmooth = GreenSmooth;
       StereoColor = Red;
-      StereoColorSmooth = RedSmooth;
       RDSColor = Yellow;
       RDSColorSmooth = YellowSmooth;
       RDSDropoutColor = Teal;
@@ -81,7 +80,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Green;
       InsignificantColorSmooth = GreenSmooth;
       StereoColor = Cyan;
-      StereoColorSmooth = CyanSmooth;
       RDSColor = Cyan;
       RDSColorSmooth = CyanSmooth;
       RDSDropoutColor = CyanDark;
@@ -114,7 +112,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Green;
       InsignificantColorSmooth = GreenSmooth;
       StereoColor = Crimson;
-      StereoColorSmooth = Black;
       RDSColor = Crimson;
       RDSColorSmooth = Black;
       RDSDropoutColor = CrimsonDark;
@@ -147,7 +144,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Green;
       InsignificantColorSmooth = GreenSmooth;
       StereoColor = White;
-      StereoColorSmooth = Black;
       RDSColor = White;
       RDSColorSmooth = Black;
       RDSDropoutColor = PaleGrey;
@@ -180,7 +176,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Green;
       InsignificantColorSmooth = GreenSmooth;
       StereoColor = Orange;
-      StereoColorSmooth = CyanSmooth;
       RDSColor = Orange;
       RDSColorSmooth = OrangeSmooth;
       RDSDropoutColor = Dallas;
@@ -213,7 +208,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Teal;
       InsignificantColorSmooth = TealSmooth;
       StereoColor = Green;
-      StereoColorSmooth = GreenDark;
       RDSColor = Green;
       RDSColorSmooth = GreenDark;
       RDSDropoutColor = Laurel;
@@ -246,7 +240,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Pink;
       InsignificantColorSmooth = PinkSmooth;
       StereoColor = Sakura;
-      StereoColorSmooth = SakuraSmooth;
       RDSColor = Sakura;
       RDSColorSmooth = SakuraSmooth;
       RDSDropoutColor = SakuraGrey;
@@ -279,7 +272,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Green;
       InsignificantColorSmooth = GreenSmooth;
       StereoColor = Black;
-      StereoColorSmooth = Honeydew;
       RDSColor = Black;
       RDSColorSmooth = Honeydew;
       RDSDropoutColor = PureGrey;
@@ -312,7 +304,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Orange;
       InsignificantColorSmooth = OrangeSmooth;
       StereoColor = Tangerine;
-      StereoColorSmooth = IndigoSmooth;
       RDSColor = Tangerine;
       RDSColorSmooth = IndigoSmooth;
       RDSDropoutColor = Copper;
@@ -345,7 +336,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Cyan;
       InsignificantColorSmooth = CyanSmooth;
       StereoColor = Ocean;
-      StereoColorSmooth = OceanSmooth;
       RDSColor = Ocean;
       RDSColorSmooth = OceanSmooth;
       RDSDropoutColor = Cove;
@@ -378,7 +368,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Purple;
       InsignificantColorSmooth = PurpleSmooth;
       StereoColor = Indigo;
-      StereoColorSmooth = IndigoSmooth;
       RDSColor = Indigo;
       RDSColorSmooth = IndigoSmooth;
       RDSDropoutColor = Logan;
@@ -412,7 +401,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Violet;
       InsignificantColorSmooth = VioletSmooth;
       StereoColor = Cherry;
-      StereoColorSmooth = CherrySmooth;
       RDSColor = Coral;
       RDSColorSmooth = CoralSmooth;
       RDSDropoutColor = Logan;
@@ -446,7 +434,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Ocean;
       InsignificantColorSmooth = OceanSmooth;
       StereoColor = Red;
-      StereoColorSmooth = RedSmooth;
       RDSColor = Yellow;
       RDSColorSmooth = YellowSmooth;
       RDSDropoutColor = Teal;
@@ -480,7 +467,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Cyan;
       InsignificantColorSmooth = CyanSmooth;
       StereoColor = Cherry;
-      StereoColorSmooth = CherrySmooth;
       RDSColor = Teal;
       RDSColorSmooth = TealSmooth;
       RDSDropoutColor = Logan;
@@ -513,7 +499,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Green;
       InsignificantColorSmooth = GreenSmooth;
       StereoColor = SecondaryColor;
-      StereoColorSmooth = SecondaryColorSmooth;
       RDSColor = PrimaryColor;
       RDSColorSmooth = PrimaryColorSmooth;
       RDSDropoutColor = CyanDark;
@@ -546,7 +531,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Green;
       InsignificantColorSmooth = GreenSmooth;
       StereoColor = SecondaryColor;
-      StereoColorSmooth = SecondaryColorSmooth;
       RDSColor = PrimaryColor;
       RDSColorSmooth = PrimaryColorSmooth;
       RDSDropoutColor = Copper;
@@ -579,7 +563,6 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       InsignificantColor = Green;
       InsignificantColorSmooth = GreenSmooth;
       StereoColor = SecondaryColor;
-      StereoColorSmooth = SecondaryColorSmooth;
       RDSColor = PrimaryColor;
       RDSColorSmooth = PrimaryColorSmooth;
       RDSDropoutColor = Cove;
@@ -4431,7 +4414,6 @@ void MenuUpDown(bool dir) {
             OneBigLineSprite.drawString((LevelOffset > 0 ? "+" : "") + String(LevelOffset, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             radio.setOffset(LevelOffset);
-            change = true;
             break;
 
           case ITEM5:

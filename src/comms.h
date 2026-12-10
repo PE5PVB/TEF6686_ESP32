@@ -95,8 +95,6 @@ extern IPAddress remoteip;
 extern String cryptedpassword;
 extern String salt;
 extern String saltkey;
-extern String StereoStatusCommand;
-extern String StereoStatusCommandold;
 extern String XDRGTK_key;
 extern uint16_t BW;
 extern uint16_t MStatus;
