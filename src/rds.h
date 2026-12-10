@@ -161,6 +161,7 @@ void ShowAFEON();
 byte AFCursorCount();
 bool AFCursorTarget(uint16_t &freq);
 void AFCursorReset();
+void EONRowsReset();
 void AFCursorErase();
 void AFCursorDraw();
 void AFCursorMove(bool up);

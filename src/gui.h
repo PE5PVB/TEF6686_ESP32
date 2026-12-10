@@ -19,6 +19,7 @@ extern byte afcursor;
 extern int afhome;
 extern bool afhomeclear;
 void AFCursorReset();
+void EONRowsReset();
 void ShowAFHome();
 extern bool afscreen;
 extern bool artheadold;
