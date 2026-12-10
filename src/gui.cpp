@@ -726,7 +726,6 @@ void BuildAFScreen() {
     mappedfreqold[i] = 0;
     mappedfreqold2[i] = 0;
     mappedfreqold3[i] = 0;
-    eonpicodeold[i][0] = '\0';
     eonpsold[i] = "";
     eonptyold[i] = 254;
   }
