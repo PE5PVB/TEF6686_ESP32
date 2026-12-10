@@ -573,6 +573,13 @@ bool EibiDownload(void (*progress)(byte percent)) {
       if (contentLength > 0 && received >= contentLength) break;
     }
     client.stop();
+    if (!failed && lineLen > 0) {                                       // Last line without a trailing newline
+      line[lineLen] = 0;
+      EibiRecord r;
+      if (parseLine(line, lineLen, r, tables)) writer.push(r);
+      lineLen = 0;
+      if (!writer.ok) failed = true;
+    }
     if (failed || (contentLength > 0 && received < contentLength)) break;
 
     eibiError = 8;
