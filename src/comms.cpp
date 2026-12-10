@@ -40,6 +40,15 @@ void TcpPrint(const String &text) {
   tcpFlushPending();
 }
 
+// Tell the XDR-GTK client (FM-DX webserver) where we are after a tune that it did not
+// request itself, e.g. one that came in over UDP from TEF Logger or StationList (issue #982).
+static void AnnounceFreq() {
+  if (!(XDRGTKUSB || XDRGTKTCP)) return;
+  if (band == BAND_FM) DataPrint("M0\nT" + String((frequency + ConverterSet * 100) * 10) + "\n");
+  else if (band == BAND_OIRT) DataPrint("M0\nT" + String(frequency_OIRT * 10) + "\n");
+  else DataPrint("M1\nT" + String(frequency_AM) + "\n");
+}
+
 void Communication() {
   if (!menu) {
     if (wifi && _wifiServicesUp) {
@@ -69,6 +78,7 @@ void Communication() {
               ShowTuneMode();
               if (command == 'U') TuneUp(); else TuneDown();
               ShowFreq(0);
+              AnnounceFreq();
               break;
 
             case '>':
@@ -109,6 +119,7 @@ void Communication() {
                 radio.SetFreq(frequency);
               }
               ShowFreq(0);
+              AnnounceFreq();
               break;
 
             case 'S': if (!scandxmode) startFMDXScan(); break;
@@ -133,16 +144,16 @@ void Communication() {
             if (scandxmode) cancelDXScan();
 
             if (tempfreq >= FREQ_FM_OIRT_START && tempfreq <= FREQ_FM_OIRT_END) {
+              frequency_OIRT = tempfreq;
               if (band != BAND_OIRT) {
                 band = BAND_OIRT;
-                frequency_OIRT = tempfreq;
                 SelectBand();
               }
               radio.SetFreq(frequency_OIRT);
             } else {
+              frequency = tempfreq;
               if (band != BAND_FM) {
                 band = BAND_FM;
-                frequency = tempfreq;
                 SelectBand();
               }
               radio.SetFreq(frequency);
@@ -189,6 +200,7 @@ void Communication() {
 
           radio.clearRDS(fullsearchrds);
           ShowFreq(0);
+          AnnounceFreq();
           store = true;
           externaltune = false;
         }
