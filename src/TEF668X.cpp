@@ -898,8 +898,9 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                   doubletestfreq = (rds.rdsC & 0xFF) * 10 + 8750;
                 }
 
-                if (((rds.rdsC >> 8) > 0 && (rds.rdsC >> 8) < 205) && ((rds.rdsC >> 8) > 0 && (rds.rdsC >> 8) < 205)) {
-                  if (afmethodBprobe) af_counterbcheck += 2;
+                if (afmethodBprobe) {                                                           // Count every valid AF code of the pair
+                  if ((rds.rdsC >> 8) > 0 && (rds.rdsC >> 8) < 205) af_counterbcheck++;
+                  if ((rds.rdsC & 0xFF) > 0 && (rds.rdsC & 0xFF) < 205) af_counterbcheck++;
                 }
 
                 if ((rds.rdsB >> 11) == 0 && af_counter < 50) {
