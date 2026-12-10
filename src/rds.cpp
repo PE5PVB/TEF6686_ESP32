@@ -778,7 +778,7 @@ void showPS() {
 
 void showCT() {
   // Temporary string buffers for time and date formatting
-  char timeStr[16];   // Increased buffer size to 16
+  char timeStr[24];   // Room for the worst-case %d expansion in the AM/PM format
   char dateStr[9];    // DD-MM-YY
   time_t t;
 
