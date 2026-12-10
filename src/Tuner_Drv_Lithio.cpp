@@ -69,7 +69,10 @@ void devTEF_Radio_Set_LevelOffset(int16_t offset) {
 }
 
 void devTEF_Radio_Set_AMLevelOffset(int16_t offset) {
-  devTEF_Set_Cmd(TEF_AM, Cmd_Set_LevelOffset, 5, offset - 70);
+  int16_t value = offset - 70;                                           // -7 dB calibration so that UI value 0 reads correctly
+  if (value < -480) value = -480;                                        // UM range -480..150 (0.1 dB)
+  if (value > 150) value = 150;
+  devTEF_Set_Cmd(TEF_AM, Cmd_Set_LevelOffset, 5, value);
 }
 
 void devTEF_Radio_Set_RDS(bool fullsearchrds) {
