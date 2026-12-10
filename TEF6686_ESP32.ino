@@ -160,7 +160,7 @@ int eontatarget;                                                                
 uint16_t eontapi;                                                                               // PI expected on the other network
 unsigned long eontastart;                                                                       // When we switched
 unsigned long eontardstimer;                                                                    // Last moment RDS was seen on the other network
-unsigned long eontacooldown;                                                                    // No new switch before this moment
+unsigned long eontacooldown;                                                                    // Start of the 30 s cooldown after a return (also covers the first 30 s after boot)
 bool softmuteam;
 bool softmutefm;
 bool SQ;
@@ -3975,7 +3975,7 @@ void EONTATune(int freq) {
 
 void EONTAReturn() {
   eontaactive = false;
-  eontacooldown = millis() + 30000;                                                             // No ping-pong on a flapping TA flag
+  eontacooldown = millis();                                                                     // No ping-pong on a flapping TA flag
   EONTATune(eontahome);
 }
 
@@ -3993,7 +3993,7 @@ void doEONTA() {
     radio.rds.eonTA = false;
     if (!eontaswitch || seek || scandxmode || memorystore || afscreen || rdsstatscreen) return;
     if ((tunemode == TUNE_MEM && pisquelch) || !radio.rds.piLocked || target == frequency) return;
-    if (millis() < eontacooldown) return;
+    if (millis() - eontacooldown < 30000) return;
     eontahome = frequency;
     eontatarget = target;
     eontapi = pi;
@@ -4006,7 +4006,7 @@ void doEONTA() {
 
   if (frequency != eontatarget) {                                                               // Tuned away by the user, a scan or a remote: stay there
     eontaactive = false;
-    eontacooldown = millis() + 30000;
+    eontacooldown = millis();
     return;
   }
 
