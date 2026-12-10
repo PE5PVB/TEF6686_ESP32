@@ -271,7 +271,7 @@ byte tot;
 byte tunemode;
 byte unit;
 byte spispeed;
-char buff[16];
+char buff[17];                      // 16 command characters plus the terminating NUL
 char eonpicodeold[20][6];
 char programTypePrevious[18];
 char rabbitearstime[100][21];
