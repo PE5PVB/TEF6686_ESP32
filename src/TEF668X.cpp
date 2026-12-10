@@ -1690,7 +1690,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             }
 
             if (offset == 0 || foundendmarker) {
-              if (eRTcoding) rds.enhancedRTtext = eRT_buffer; else rds.enhancedRTtext = ucs2ToUtf8(eRT_buffer); // Convert to UTF-8 or UCS-2
+              if (eRTcoding) rds.enhancedRTtext = eRT_buffer; else rds.enhancedRTtext = ucs2ToUtf8(eRT_buffer, sizeof(eRT_buffer)); // Convert to UTF-8 or UCS-2
               rds.enhancedRTtext = trimTrailingSpaces(rds.enhancedRTtext);
               if (rds.enhancedRTtext.length() > 0) rds.hasEnhancedRT = true;
             }
@@ -2364,11 +2364,11 @@ String TEF6686::trimTrailingSpaces(String str) {
   return str.substring(0, end + 1);
 }
 
-String TEF6686::ucs2ToUtf8(const char* ucs2Input) {
+String TEF6686::ucs2ToUtf8(const char* ucs2Input, size_t maxLength) {
   String utf8Output;
 
   size_t length = 0;
-  while (ucs2Input[length] != '\0' || ucs2Input[length + 1] != '\0') {
+  while (length + 1 < maxLength && (ucs2Input[length] != '\0' || ucs2Input[length + 1] != '\0')) {   // Stop at a 00 00 pair or at the end of the buffer
     length += 2;
   }
 
