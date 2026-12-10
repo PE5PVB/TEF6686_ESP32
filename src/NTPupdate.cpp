@@ -88,14 +88,15 @@ void ntpPoll() {
     ntpUdp.read(packetBuffer, NTP_PACKET_SIZE);
 
     // Extract "seconds since 1900" from the packet (bytes 40-43)
-    unsigned long secsSince1900 =
-      ((unsigned long)packetBuffer[40] << 24) |
-      ((unsigned long)packetBuffer[41] << 16) |
-      ((unsigned long)packetBuffer[42] << 8)  |
-      (unsigned long)packetBuffer[43];
+    uint64_t secsSince1900 =
+      ((uint32_t)packetBuffer[40] << 24) |
+      ((uint32_t)packetBuffer[41] << 16) |
+      ((uint32_t)packetBuffer[42] << 8)  |
+      (uint32_t)packetBuffer[43];
+    if (secsSince1900 < 2208988800ULL) secsSince1900 += (1ULL << 32);   // NTP era 1 starts on 7 Feb 2036
 
     // Convert to UNIX epoch time (seconds since 1970)
-    time_t currentTime = secsSince1900 - 2208988800UL;
+    time_t currentTime = (time_t)(secsSince1900 - 2208988800ULL);
 
     rtc.setTime(currentTime);
     struct tm *t = localtime(&currentTime);
