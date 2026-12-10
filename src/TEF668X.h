@@ -737,6 +737,7 @@ class TEF6686 {
     void setCoax(uint8_t mode);
     void init(byte TEF);
     void clearRDS(bool fullsearchrds);
+    void clearAFEON();
     void power(bool mode);
     void setAGC(uint8_t agc);
     void setAMAGC(uint8_t agc);

@@ -3737,8 +3737,9 @@ void ShowModLevel() {
 }
 
 // Tune to the AF or EON frequency under the cursor on the AF/EON screen (discussion #425). An
-// AF belongs to the same station, so the RDS data is kept; if the PI turns out to be different
-// showPI() clears it anyway. A mapped EON frequency is another station, so start clean there.
+// AF belongs to the same station, so PI, PS and RT are kept, but the AF and EON tables are
+// relative to the tuned frequency and start over; if the PI turns out to be different showPI()
+// clears the rest anyway. A mapped EON frequency is another station, so start clean there.
 void AFCursorTune() {
   uint16_t freq;
   if (band != BAND_FM || !AFCursorTarget(freq)) return;
@@ -3750,18 +3751,13 @@ void AFCursorTune() {
   if (afhome == 0) afhome = frequency;
   if (!isAF) afhomeclear = true;
   frequency = freq;
-  if (!isAF) radio.clearRDS(fullsearchrds);
+  if (isAF) radio.clearAFEON(); else radio.clearRDS(fullsearchrds);
   radio.SetFreq(frequency);
-  ShowFreq(0);
   store = true;
   if (XDRGTKUSB || XDRGTKTCP) DataPrint("T" + String((frequency + ConverterSet * 100) * 10) + "\n");
   cueConfirm();
-  if (!isAF) {
-    afpagenr = 1;
-    BuildAFScreen();
-  } else {
-    ShowAFHome();
-  }
+  if (!isAF) afpagenr = 1;
+  BuildAFScreen();                                                                              // The tables are empty now, so draw the screen fresh
 }
 
 // The start frequency sits greyed bottom left while we are away from it.
@@ -3777,18 +3773,13 @@ void AFCursorHome() {
   frequency = afhome;
   afhome = 0;
   afhomeclear = false;
-  if (clear) radio.clearRDS(fullsearchrds);
+  if (clear) radio.clearRDS(fullsearchrds); else radio.clearAFEON();
   radio.SetFreq(frequency);
-  ShowFreq(0);
   store = true;
   if (XDRGTKUSB || XDRGTKTCP) DataPrint("T" + String((frequency + ConverterSet * 100) * 10) + "\n");
   cueBack();
-  if (clear) {
-    afpagenr = 1;
-    BuildAFScreen();
-  } else {
-    ShowAFHome();
-  }
+  if (clear) afpagenr = 1;
+  BuildAFScreen();
 }
 
 // Key lock (discussion #353). MODE and BAND held together for 1.5 s toggle it; while locked the
