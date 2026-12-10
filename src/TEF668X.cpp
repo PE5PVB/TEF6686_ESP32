@@ -6,7 +6,6 @@
 
 unsigned long rdstimer = 0;
 unsigned long bitStartTime = 0;
-bool lastBitState = false;
 
 RdsPiBuffer::RdsPiBuffer()
 {

@@ -90,7 +90,6 @@ bool arsdisplay;
 byte freqInputBand;
 byte freqKeyFocus;
 const byte freqInputBands[5] = {BAND_FM, BAND_OIRT, BAND_LW, BAND_MW, BAND_SW};
-bool change;
 bool clockampm;
 bool compressedold;
 bool direction;
@@ -122,7 +121,6 @@ bool lwmwstepsize;
 #ifdef HAS_AIR_BAND
 bool airstepsize;
 #endif
-bool nobattery;
 bool NTPupdated;
 bool optenc;
 bool rdsflagreset;
@@ -133,7 +131,6 @@ bool RDSSPYUSB;
 bool RDSstatus;
 bool RDSstatusold;
 bool rdsstereoold;
-bool rotaryaccelerate = true;
 bool rtcset;
 bool scandxmode;
 bool scanholdflag;
@@ -206,7 +203,6 @@ byte BWsetAM;
 byte BWsetFM;
 byte BWsetRecall;
 byte BWsetOpen, iMSsetOpen, EQsetOpen;  // settings the bandwidth selector was opened with
-byte charwidth = 8;
 byte chipmodel;
 byte hardwaremodel;
 byte ContrastSet;
@@ -225,7 +221,6 @@ byte freqfont;
 byte amcodect;
 byte amcodectcount;
 byte amgain;
-byte freqoldcount;
 byte HighCutLevel;
 byte HighCutOffset;
 byte items[12] = {10, 10, 8, 10, 10, 10, 10, 10, 10, 9, 4, static_cast<byte>(dynamicspi ? 8 : 7)};
@@ -275,18 +270,12 @@ char buff[17];                      // 16 command characters plus the terminatin
 char eonpicodeold[20][6];
 char programTypePrevious[18];
 char rabbitearstime[100][21];
-const uint8_t* currentFont = nullptr;
 float vPerold;
 int ActiveColor;
 int ActiveColorSmooth;
 int AGC;
 int AMLevelOffset;
 int BackgroundColor;
-int BackgroundColor1;
-int BackgroundColor2;
-int BackgroundColor3;
-int BackgroundColor4;
-int BackgroundColor5;
 int BarSignificantColor;
 int BarInsignificantColor;
 int BatteryValueColor;
@@ -299,7 +288,6 @@ int BWOld;
 unsigned long bwupdatetimer;
 int DeEmphasis;
 int DisplayedSegments;
-int ForceMono;
 int FrameColor;
 int FreqColor;
 int FreqColorSmooth;
@@ -311,12 +299,10 @@ int InsignificantColorSmooth;
 int menuoption = ITEM1;
 int ModBarInsignificantColor;
 int ModBarSignificantColor;
-int MStatusold;
 bool modLevelForceRedraw = true;
 unsigned long offsetupdatetimer;
 int OStatusold;
 int peakholdold;
-int peakholdtimer;
 int PrimaryColor;
 int PrimaryColorSmooth;
 int RDSColor;
@@ -326,7 +312,6 @@ int RDSDropoutColorSmooth;
 int SignificantColor;
 int SignificantColorSmooth;
 int StereoColor;
-int StereoColorSmooth;
 int WifiColorHigh;
 int WifiColorLow;
 int SquelchShow;
@@ -339,12 +324,10 @@ int scanner_filter;
 int SecondaryColor;
 int SecondaryColorSmooth;
 unsigned long SNRupdatetimer;
-int Sqstatusold;
 int Squelch;
 int Squelchold;
 int SStatusold;
 int Stereostatus;
-int volume;
 int XDRBWset;
 int XDRBWsetold;
 int xPos;
@@ -397,8 +380,6 @@ String salt;
 String saltkey = "                ";
 String stationIDold;
 String stationStateold;
-String StereoStatusCommand;
-String StereoStatusCommandold;
 String SWMIBandstring = String();
 String SWMIBandstringold = String();
 String XDRGTK_key;
@@ -1424,7 +1405,7 @@ void loop() {
       }
     } else {
       if (BWtune) BWSelectorMove(true); else if (freqBandPicker) FreqPickerMove(true); else if (freqkeypadtune) FreqInputMove(true); else KeyUp();
-      if (rotaryaccelerate && rotarycounter > 2 && !BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
+      if (rotarycounter > 2 && !BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
         for (int i = 0; i < rotarycounteraccelerator; i++) KeyUp();
         rotarycounter = 0;
       }
@@ -1446,7 +1427,7 @@ void loop() {
       }
     } else {
       if (BWtune) BWSelectorMove(false); else if (freqBandPicker) FreqPickerMove(false); else if (freqkeypadtune) FreqInputMove(false); else KeyDown();
-      if (rotaryaccelerate && rotarycounter > 2 && !BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
+      if (rotarycounter > 2 && !BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
         for (int i = 0; i < rotarycounteraccelerator; i++) KeyDown();
         rotarycounter = 0;
       }
@@ -2193,7 +2174,6 @@ void DivdeSWMIBand() {
   } else {
     if (SWMIBandPos > SW_MI_BAND_GAP) {
       SWMIBandPosold = SWMIBandPos;
-      SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
     }
     SWMIBandPos = SW_MI_BAND_GAP;
   }
@@ -2217,13 +2197,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_11M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_160M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_160M == 0 ? FREQ_SW_160M_START : frequency_MIBand_160M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_13M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2234,13 +2212,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_13M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_11M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_11M == 0 ? FREQ_SW_11M_START : frequency_MIBand_11M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_15M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2251,13 +2227,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_15M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_13M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_13M == 0 ? FREQ_SW_13M_START : frequency_MIBand_13M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_16M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2268,13 +2242,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_16M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_15M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_15M == 0 ? FREQ_SW_15M_START : frequency_MIBand_15M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_19M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2285,13 +2257,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_19M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_16M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_16M == 0 ? FREQ_SW_16M_START : frequency_MIBand_16M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_22M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2302,13 +2272,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_22M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_19M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_19M == 0 ? FREQ_SW_19M_START : frequency_MIBand_19M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_25M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2319,13 +2287,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_25M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_22M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_22M == 0 ? FREQ_SW_22M_START : frequency_MIBand_22M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_31M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2336,13 +2302,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_31M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_25M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_25M == 0 ? FREQ_SW_25M_START : frequency_MIBand_25M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_41M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2353,13 +2317,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_41M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_31M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_31M == 0 ? FREQ_SW_31M_START : frequency_MIBand_31M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_49M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2370,13 +2332,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_49M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_41M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_41M == 0 ? FREQ_SW_41M_START : frequency_MIBand_41M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_60M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2387,13 +2347,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_60M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_49M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_49M == 0 ? FREQ_SW_49M_START : frequency_MIBand_49M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_75M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2404,13 +2362,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_75M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_60M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_60M == 0 ? FREQ_SW_60M_START : frequency_MIBand_60M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_90M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2421,13 +2377,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_90M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_75M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_75M == 0 ? FREQ_SW_75M_START : frequency_MIBand_75M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_120M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2438,13 +2392,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_120M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_90M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_90M == 0 ? FREQ_SW_90M_START : frequency_MIBand_90M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_160M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -2455,13 +2407,11 @@ void ToggleSWMIBand(bool frequencyup) {
       break;
     case SW_MI_BAND_160M:
       if (frequencyup) {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_120M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
         frequency_AM = frequency_MIBand_120M == 0 ? FREQ_SW_120M_START : frequency_MIBand_120M;
       } else {
-        SWMIBandstringold = (String) "" + SWMIBandPosold + " m";
         SWMIBandPos = SW_MI_BAND_11M;
         SWMIBandPosold = SWMIBandPos;
         SWMIBandstring = (String) "" + SWMIBandPos + " m";
@@ -3754,7 +3704,6 @@ void ShowModLevel() {
 
     if (seek || SQ) {
       MStatus = 0;
-      MStatusold = 1;
     }
 
     segments = constrain(map(MStatus, 0, 120, 0, 86), 0, 86);
@@ -4747,7 +4696,7 @@ void TuneUp() {
   else if (stepsize == 2) temp = 10;
   else if (stepsize == 3) temp = 100;
   else if (stepsize == 4) temp = 1000;
-  if (rotaryaccelerate && rotarycounter > 2) temp *= 2;
+  if (rotarycounter > 2) temp *= 2;
 
   if (band == BAND_FM) {
     frequency += temp;
@@ -4794,7 +4743,7 @@ void TuneUp() {
     radio.SetFreqAM(frequency_AM);
     frequency_MW = frequency_AM;
   } else if (band == BAND_SW) {
-    if (rotaryaccelerate && rotarycounter > 2) temp *= 2;
+    if (rotarycounter > 2) temp *= 2;
     frequency_AM += temp;
     if (frequency_AM > SWHighEdgeSet) {
       frequency_AM = SWLowEdgeSet;
@@ -4856,7 +4805,7 @@ void TuneDown() {
   else if (stepsize == 2) temp = 10;
   else if (stepsize == 3) temp = 100;
   else if (stepsize == 4) temp = 1000;
-  if (rotaryaccelerate && rotarycounter > 2) temp *= 2;
+  if (rotarycounter > 2) temp *= 2;
 
   if (band == BAND_FM) {
     frequency -= temp;
@@ -4893,7 +4842,7 @@ void TuneDown() {
     radio.SetFreqAM(frequency_AM);
     frequency_MW = frequency_AM;
   } else if (band == BAND_SW) {
-    if (rotaryaccelerate && rotarycounter > 2) temp *= 2;
+    if (rotarycounter > 2) temp *= 2;
     frequency_AM -= temp;
     if (frequency_AM < SWLowEdgeSet) {
       frequency_AM = SWHighEdgeSet;
