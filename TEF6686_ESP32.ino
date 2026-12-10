@@ -728,6 +728,7 @@ void setup() {
   }
 
   if (USBmode) Serial.begin(19200); else Serial.begin(115200);
+  Serial.setTimeout(100);                                                                       // readStringUntil() waits at most 100 ms for a line end
 
   if (iMSset && EQset) iMSEQ = 2;
   else if (!iMSset && EQset) iMSEQ = 3;
@@ -5564,6 +5565,7 @@ void endMenu() {
   Serial.end();
   if (wifi) remoteip = IPAddress (WiFi.localIP()[0], WiFi.localIP()[1], WiFi.localIP()[2], subnetclient);
   if (USBmode) Serial.begin(19200); else Serial.begin(115200);
+  Serial.setTimeout(100);                                                                       // readStringUntil() waits at most 100 ms for a line end
 
   leave = true;
   PSSprite.unloadFont();
