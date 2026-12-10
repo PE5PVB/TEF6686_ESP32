@@ -4632,9 +4632,12 @@ void ShowBattery() {
     return;
   }
 
-  float v = analogReadMilliVolts(BATTERY_PIN) * 0.002; // assume a half divider
-  battery = map(constrain(v, BAT_LEVEL_EMPTY, BAT_LEVEL_FULL), BAT_LEVEL_EMPTY, BAT_LEVEL_FULL, 0, BAT_LEVEL_STAGE);
-  byte batteryprobe = map(constrain(v, BAT_LEVEL_EMPTY, BAT_LEVEL_FULL), BAT_LEVEL_EMPTY, BAT_LEVEL_FULL, 0, 20);
+  long mv = analogReadMilliVolts(BATTERY_PIN) * 2;      // assume a half divider; map() works on integers, so stay in millivolts
+  float v = mv / 1000.0;
+  const long mvEmpty = BAT_LEVEL_EMPTY * 1000;
+  const long mvFull = BAT_LEVEL_FULL * 1000;
+  battery = map(constrain(mv, mvEmpty, mvFull), mvEmpty, mvFull, 0, BAT_LEVEL_STAGE);
+  byte batteryprobe = map(constrain(mv, mvEmpty, mvFull), mvEmpty, mvFull, 0, 20);
 
   if (batteryold != batteryprobe) {
     if (batterydetect) {
@@ -4652,21 +4655,19 @@ void ShowBattery() {
       }
     }
     batteryold = batteryprobe;
+  }
 
-    if (batterydetect) {
-      float vPer = constrain((v - BATTERY_LOW_VALUE) / (BATTERY_FULL_VALUE - BATTERY_LOW_VALUE), 0.0, 1.0) * 100;
+  if (batterydetect) {                                   // The text is refreshed independently of the bar segments
+    float vPer = constrain((v - BATTERY_LOW_VALUE) / (BATTERY_FULL_VALUE - BATTERY_LOW_VALUE), 0.0, 1.0) * 100;
 
-      if (fabs(v - batteryVold) > 0.05 && batteryoptions == BATTERY_VALUE) {
-        tftPrint(ALEFT, String(v, 2) + "V", 279, 9, BatteryValueColor, BatteryValueColorSmooth, 16);
-        batteryVold = v;
-      } else if (int(vPer) != int(vPerold) && batteryoptions == BATTERY_PERCENT && abs(vPer - vPerold) > 0.5) {
-        tftPrint(ALEFT, String(vPer, 0) + "%", 279, 9, BatteryValueColor, BatteryValueColorSmooth, 16);
-        vPerold = vPer;
-      }
+    if (batteryoptions == BATTERY_VALUE && fabs(v - batteryVold) > 0.05) {
+      tftPrint(ALEFT, String(v, 2) + "V", 279, 9, BatteryValueColor, BatteryValueColorSmooth, 16);
+      batteryVold = v;
+    } else if (batteryoptions == BATTERY_PERCENT && fabs(vPer - vPerold) >= 1.0) {
+      tftPrint(ALEFT, String(vPer, 0) + "%", 279, 9, BatteryValueColor, BatteryValueColorSmooth, 16);
+      vPerold = vPer;
     }
   }
-  batteryVold = 0;
-  vPerold = 0;
 }
 
 void CheckBatteryWarning() {
