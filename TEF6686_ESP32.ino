@@ -2687,7 +2687,7 @@ void ModeButtonPress() {
             menupage = INDEX;
             menuitem = 0;
 #ifdef DYNAMIC_SPI_SPEED
-            if (spispeed == 7) tft.setSPISpeed(40);
+            if (spispeed == SPI_SPEED_AUTO) tft.setSPISpeed(40);
 #endif
             PSSprite.unloadFont();
             if (language == LANGUAGE_CHS) PSSprite.loadFont(FONT16_CHS); else PSSprite.loadFont(FONT16);
@@ -3170,7 +3170,7 @@ void ShowMemoryPos() {
 
 void DoMemoryPosTune() {
 #ifdef DYNAMIC_SPI_SPEED
-  if (spispeed == 7) tft.setSPISpeed(50);
+  if (spispeed == SPI_SPEED_AUTO) tft.setSPISpeed(50);
 #endif
   radio.clearRDS(fullsearchrds);
 
@@ -3371,7 +3371,7 @@ void ShowFreq(int mode) {
     }
   }
 
-  if (spispeed == 7) setAutoSpeedSPI();
+  if (spispeed == SPI_SPEED_AUTO) setAutoSpeedSPI();
   rdsreset = true;
   licold = 254;
   ECCold = 253;
@@ -5619,7 +5619,7 @@ void ApplySPISpeed() {
 #ifdef DYNAMIC_SPI_SPEED
   if (spispeed == SPI_SPEED_DEFAULT) {
     tft.setSPISpeed(SPI_FREQUENCY / 1000000);
-  } else if (spispeed == 7) {
+  } else if (spispeed == SPI_SPEED_AUTO) {
     setAutoSpeedSPI();
   } else {
     tft.setSPISpeed(spispeed * 10);
@@ -6320,7 +6320,7 @@ void NumpadProcess(int num) {
       menupage = DXMODE;
       menuitem = 0;
 #ifdef DYNAMIC_SPI_SPEED
-      if (spispeed == 7) tft.setSPISpeed(40);
+      if (spispeed == SPI_SPEED_AUTO) tft.setSPISpeed(40);
 #endif
       submenu = true;
       menu = true;
@@ -6398,7 +6398,7 @@ void NumpadProcess(int num) {
       menupage = DXMODE;
       menuitem = 0;
 #ifdef DYNAMIC_SPI_SPEED
-      if (spispeed == 7) tft.setSPISpeed(40);
+      if (spispeed == SPI_SPEED_AUTO) tft.setSPISpeed(40);
 #endif
       submenu = true;
       menu = true;
