@@ -1115,7 +1115,7 @@ void ShowOneLine(byte position, byte item, bool selected) {
 
           FullLineSprite.setTextDatum(TR_DATUM);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          if (autosquelch) FullLineSprite.drawString(textUI(86), 298, 2); else FullLineSprite.drawString((usesquelch ? textUI(31) : textUI(30)), 298, 2);
+          DrawSquelchMode(FullLineSprite, 298, 2, TR_DATUM);
           break;
 
         case AUDIOSETTINGS:
@@ -2234,7 +2234,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString(shortLine(removeNewline(textUI(62))), 75, 1);
 
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          if (autosquelch) PSSprite.drawString(textUI(86), 75, 15); else PSSprite.drawString((usesquelch ? textUI(31) : textUI(30)), 75, 15);
+          DrawSquelchMode(PSSprite, 75, 15, TC_DATUM);
           break;
 
         case AUDIOSETTINGS:
@@ -3576,7 +3576,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
             case 90: return CueMenuChoice(4, 5);
           }
           return false;
-        case ITEM4: return CueMenuChoice(autosquelch ? 2 : usesquelch ? 1 : 0, 3);
+        case ITEM4: return CueMenuChoice(SquelchMode(), SQUELCH_MODE_COUNT);
         case ITEM7: return CueMenuChoice(bandFM, FM_BAND_CNT);
         case ITEM8: return CueMenuChoice(bandAM, AM_BAND_CNT);
         case ITEM9: return CueMenuChoice(longbandpress, 3);
@@ -3788,18 +3788,9 @@ void MenuUpDown(bool dir) {
             break;
 
           case ITEM4:
-            if (autosquelch && !usesquelch) {
-              usesquelch = true;
-              autosquelch = false;
-            } else if (usesquelch && !autosquelch) {
-              usesquelch = false;
-              autosquelch = false;
-            } else {
-              usesquelch = false;
-              autosquelch = true;
-            }
+            SetSquelchMode((SquelchMode() + (dir ? 1 : SQUELCH_MODE_COUNT - 1)) % SQUELCH_MODE_COUNT);
 
-            if (autosquelch) OneBigLineSprite.drawString(textUI(86), 135, 0); else OneBigLineSprite.drawString((usesquelch ? textUI(31) : textUI(30)), 135, 0);
+            DrawSquelchMode(OneBigLineSprite, 135, 0, TC_DATUM);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -5219,7 +5210,7 @@ void DoMenu() {
 
           case ITEM4:
             Infoboxprint(textUI(62));
-            if (autosquelch) OneBigLineSprite.drawString(textUI(86), 135, 0); else OneBigLineSprite.drawString((usesquelch ? textUI(31) : textUI(30)), 135, 0);
+            DrawSquelchMode(OneBigLineSprite, 135, 0, TC_DATUM);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -6201,6 +6192,57 @@ void DoMenu() {
     if (scanstop <= scanstart) scanstop = scanstart + 1;
 
     BuildMenu();
+  }
+}
+
+// The "Use squelch" item runs Off, On (potmeter), Auto and then Fixed -10..89 dBuV and Fixed ST
+// as one scale (discussion #437), so the fixed level is set in the same item. squelchlevel holds
+// the level plus 10 (0..99), 100 means ST.
+byte SquelchMode() {
+  if (autosquelch) return 2;
+  if (fixedsquelch) return 3 + squelchlevel;
+  return usesquelch ? 1 : 0;
+}
+
+void SetSquelchMode(byte mode) {
+  autosquelch = mode == 2;
+  fixedsquelch = mode >= 3;
+  usesquelch = mode == 1 || fixedsquelch;
+  if (fixedsquelch) squelchlevel = mode - 3;
+}
+
+int SquelchLevelValue() {                                                                       // Fixed squelch level in the internal Squelch scale
+  return squelchlevel == 100 ? 920 : ((int)squelchlevel - 10) * 10;
+}
+
+// Draws the mode in PrimaryColor with the unit of a fixed level in ActiveColor, like the
+// other level items. The pair is placed as one block at (x, y) with the given datum.
+void DrawSquelchMode(TFT_eSprite &spr, int x, int y, uint8_t datum) {
+  String text;
+  String unittext;
+  if (autosquelch) text = textUI(86);
+  else if (!fixedsquelch) text = usesquelch ? textUI(31) : textUI(30);
+  else if (squelchlevel == 100) text = String(textUI(357)) + " ST";
+  else {
+    int value = SquelchLevelValue();
+    int shown;
+    if (unit == 1) shown = ((value * 100) + 10875) / 1000;
+    else if (unit == 2) shown = round((float(value) / 10.0 - 10.0 * log10(75) - 90.0) * 10.0) / 10;
+    else shown = value / 10;
+    text = String(textUI(357)) + " " + String(shown, DEC) + " ";
+    unittext = unitString[unit];
+  }
+
+  int total = spr.textWidth(text) + spr.textWidth(unittext);
+  int left = x;
+  if (datum == TC_DATUM) left = x - total / 2;
+  if (datum == TR_DATUM) left = x - total;
+  spr.setTextDatum(TL_DATUM);
+  spr.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+  spr.drawString(text, left, y);
+  if (unittext.length()) {
+    spr.setTextColor(ActiveColor, ActiveColorSmooth, false);
+    spr.drawString(unittext, left + spr.textWidth(text), y);
   }
 }
 

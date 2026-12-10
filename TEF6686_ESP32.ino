@@ -146,6 +146,8 @@ bool showclock;
 bool showlongps;
 bool usesquelch;
 bool pisquelch;
+bool fixedsquelch;                                                                              // Squelch at a fixed level instead of the potmeter (discussion #437)
+byte squelchlevel;                                                                              // That level plus 10: 0..99 = -10..89 dBuV, 100 = stereo only
 bool pisquelchblock;
 bool eontaswitch;                                                                               // EON TA switching enabled (discussion #411)
 bool eontaactive;                                                                               // Tuned away for an announcement on another network
@@ -609,6 +611,9 @@ void setup() {
   RabbitearsPassword = EEPROM.readString(EE_STRING_RABBITEARSPASSWORD);
   usesquelch = EEPROM.readByte(EE_BYTE_USESQUELCH);
   pisquelch = EEPROM.readByte(EE_BYTE_PISQUELCH) == 1;
+  fixedsquelch = EEPROM.readByte(EE_BYTE_FIXEDSQUELCH) == 1;
+  squelchlevel = EEPROM.readByte(EE_BYTE_SQUELCHLEVEL);
+  if (squelchlevel > 100) squelchlevel = 30;                                                    // Fresh EEPROM byte: 20 dBuV
   eontaswitch = EEPROM.readByte(EE_BYTE_EONTA) == 1;
   showmodulation = EEPROM.readByte(EE_BYTE_SHOWMODULATION);
   amnb = EEPROM.readByte(EE_BYTE_AM_NB);
@@ -3898,7 +3903,7 @@ void doSquelch() {
     }
   }
 
-  if (!XDRGTKUSB && !XDRGTKTCP && usesquelch && !autosquelch) Squelch = map(analogRead(PIN_POT), 0, 4095, -100, 920);
+  if (!XDRGTKUSB && !XDRGTKTCP && usesquelch && !autosquelch) Squelch = fixedsquelch ? SquelchLevelValue() : map(analogRead(PIN_POT), 0, 4095, -100, 920);
   if (Squelch < - 800) Squelch = -100;
   if (Squelch > 900) Squelch = 920;
 
@@ -4973,6 +4978,8 @@ void DefaultSettings() {
   EEPROM.writeString(EE_STRING_RABBITEARSPASSWORD, "");
   EEPROM.writeByte(EE_BYTE_USESQUELCH, 1);
   EEPROM.writeByte(EE_BYTE_PISQUELCH, 0);
+  EEPROM.writeByte(EE_BYTE_FIXEDSQUELCH, 0);
+  EEPROM.writeByte(EE_BYTE_SQUELCHLEVEL, 30);
   EEPROM.writeByte(EE_BYTE_EONTA, 0);
   EEPROM.writeByte(EE_BYTE_SHOWMODULATION, 1);
   EEPROM.writeByte(EE_BYTE_AM_NB, 0);
@@ -5329,6 +5336,8 @@ void endMenu() {
   EEPROM.writeByte(EE_BYTE_RDS_PIERRORS, radio.rds.pierrors);
   EEPROM.writeByte(EE_BYTE_USESQUELCH, usesquelch);
   EEPROM.writeByte(EE_BYTE_PISQUELCH, pisquelch);
+  EEPROM.writeByte(EE_BYTE_FIXEDSQUELCH, fixedsquelch);
+  EEPROM.writeByte(EE_BYTE_SQUELCHLEVEL, squelchlevel);
   EEPROM.writeByte(EE_BYTE_EONTA, eontaswitch);
   EEPROM.writeByte(EE_BYTE_SHOWMODULATION, showmodulation);
   EEPROM.writeByte(EE_BYTE_AM_NB, amnb);
