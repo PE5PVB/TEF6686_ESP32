@@ -1852,7 +1852,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
       case RDS_GROUP_15A: {
           if (showrdserrors == 3 || (!rdsBerrorThreshold && !rdsCerrorThreshold && !rdsDerrorThreshold)) {
             if (pslong_process && rds.stationNameLong.length() > 0) rds.hasLongPS = true;
-            offset = (rds.rdsB & 0xf) * 4;                                                                // Get Long PS character segment
+            offset = (rds.rdsB & 0x7) * 4;                                                                // Get Long PS character segment (3-bit address, 8 segments of 4 chars)
 
             pslong_buffer2[offset + 0] = pslong_buffer[offset + 0];                                       // Copy PS long buffer
             pslong_buffer2[offset + 1] = pslong_buffer[offset + 1];
@@ -1889,7 +1889,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               if (offset == 0) packet0long = true;
               if (offset == 4) packet1long = true;
               if (offset == 8) packet2long = true;
-              if (offset == 16) packet3long = true;
+              if (offset == 12) packet3long = true;
               PSLongtext = pslong_buffer;
               rds.stationNameLong = extractUTF8Substring(pslong_buffer, 0, endmarkerLPS, true);
               rds.stationNameLong = trimTrailingSpaces(rds.stationNameLong);
