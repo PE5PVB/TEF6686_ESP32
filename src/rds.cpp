@@ -1279,7 +1279,6 @@ void ShowAFEON() {
       FullLineSprite.fillSprite(BackgroundColor);
       FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
       FullLineSprite.drawString(AIDString, xPos, 2);
-      FullLineSprite.drawLine(283, 0, 283, 19, FrameColor);
       FullLineSprite.pushSprite(5, 220);
     } else {
       if (millis() - rtticker >= 5) {
@@ -1297,7 +1296,6 @@ void ShowAFEON() {
         FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
         FullLineSprite.drawString(AIDString, xPos, 2);
         FullLineSprite.drawString(AIDString, xPos + AIDWidth, 2);
-        FullLineSprite.drawLine(314, 0, 314, 19, FrameColor);
         FullLineSprite.pushSprite(5, 220);
         rtticker = millis();
       }
