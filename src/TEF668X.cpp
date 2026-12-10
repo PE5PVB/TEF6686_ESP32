@@ -468,18 +468,6 @@ void TEF6686::setFMSI(uint8_t mode) {
   if (mode == 2) devTEF_APPL_Set_StereoImprovement(1);
 }
 
-void TEF6686::setFMSI_Time(uint16_t attack, uint16_t decay) {
-  devTEF_APPL_Set_StereoBandBlend_Time(attack, decay);
-}
-
-void TEF6686::setFMSI_Gain(uint16_t band1, uint16_t band2, uint16_t band3, uint16_t band4) {
-  devTEF_APPL_Set_StereoBandBlend_Gain(band1 * 10, band2 * 10, band3 * 10, band4 * 10);
-}
-
-void TEF6686::setFMSI_Bias(int16_t band1, int16_t band2, int16_t band3, int16_t band4) {
-  devTEF_APPL_Set_StereoBandBlend_Bias(band1 - 250, band2 - 250, band3 - 250, band4 - 250);
-}
-
 
 void TEF6686::setFMNoiseBlanker(uint16_t start) {
   if (start == 0) devTEF_Radio_Set_NoisBlanker(0, 1000); else devTEF_Radio_Set_NoisBlanker(1, start * 10);
@@ -511,26 +499,6 @@ void TEF6686::setHighCutOffset(uint8_t start) {
 
 void TEF6686::setHighCutLevel(uint16_t limit) {
   devTEF_Radio_Set_Highcut_Max(1, limit * 100);
-}
-
-void TEF6686::setStHiBlendLevel(uint16_t limit) {
-  devTEF_Radio_Set_StHiBlend_Max(1, limit * 100);
-}
-
-void TEF6686::setStHiBlendOffset(uint8_t start) {
-  if (start == 0) {
-    devTEF_Radio_Set_StHiBlend_Level(0, start * 10, 300);
-    devTEF_Radio_Set_StHiBlend_Noise(0, 360, 300);
-    devTEF_Radio_Set_StHiBlend_Mph(0, 360, 300);
-  } else {
-    devTEF_Radio_Set_StHiBlend_Level(3, start * 10, 300);
-    devTEF_Radio_Set_StHiBlend_Noise(3, 360, 300);
-    devTEF_Radio_Set_StHiBlend_Mph(3, 360, 300);
-  }
-}
-
-bool TEF6686::getProcessing(uint16_t &highcut, uint16_t &stereo, uint16_t &sthiblend, uint8_t &stband_1, uint8_t &stband_2, uint8_t &stband_3, uint8_t &stband_4) {
-  return devTEF_Radio_Get_Processing_Status(&highcut, &stereo, &sthiblend, &stband_1, &stband_2, &stband_3, &stband_4);
 }
 
 bool TEF6686::getStatus(int16_t &level, uint16_t &USN, uint16_t &WAM, int16_t &offset, uint16_t &bandwidth, uint16_t &modulation, int8_t &snr) {
@@ -1620,7 +1588,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             uint16_t start_marker_2 = (rds.rdsD >> 5) & 0x3F;
             uint16_t length_marker_2 = (rds.rdsD & 0x1F);
             togglebit = bitRead(lowByte(rds.rdsB), 4);
-            runningbit = bitRead(lowByte(rds.rdsB), 3);
 
             switch (rds.rdsplusTag1) {
               case 0: rds.rdsplusTag1 = 169; break;
@@ -1772,7 +1739,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             }
 
             if (offset == 13 && eon[eonIndex].pi == rds.rdsD) {
-              eon[eonIndex].taset = true;
               eon[eonIndex].ta = bitRead(rds.rdsC, 0);
               eon[eonIndex].pty = (rds.rdsC >> 11) & 0x1F;
               eon[eonIndex].ptyset = true;
@@ -1817,7 +1783,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                   std::swap(eon[j].ps, eon[j + 1].ps);
                   std::swap(eon[j].ta, eon[j + 1].ta);
                   std::swap(eon[j].tp, eon[j + 1].tp);
-                  std::swap(eon[j].taset, eon[j + 1].taset);
                   std::swap(eon[j].ptyset, eon[j + 1].ptyset);
                   std::swap(eon_buffer[j], eon_buffer[j + 1]);
                   std::swap(EONPStext[j], EONPStext[j + 1]);
@@ -1836,7 +1801,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               if (eon[i].pi != 0 && eon[i].pi == rds.rdsD) {
                 eon[i].tp = bitRead(rds.rdsB, 4);
                 eon[i].ta = bitRead(rds.rdsB, 3);
-                eon[i].taset = true;
                 if (eon[i].ta && eon[i].mappedfreq) {
                   rds.eonTA = true;
                   rds.eonTAfreq = eon[i].mappedfreq;
@@ -1879,7 +1843,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             if ((offset == 0 || foundendmarker) && (pslong_process || !rds.fastps)) {                     // Last chars are received
               if (strcmp(pslong_buffer, pslong_buffer2) == 0) {                                           // When no difference between current and buffer, let's go...
                 pslong_process = true;
-                PSLongtext = pslong_buffer;
                 rds.stationNameLong = extractUTF8Substring(pslong_buffer, 0, endmarkerLPS, true);         // Make sure PS Long does not exceed 32 characters
                 rds.stationNameLong = trimTrailingSpaces(rds.stationNameLong);
               }
@@ -1890,7 +1853,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               if (offset == 4) packet1long = true;
               if (offset == 8) packet2long = true;
               if (offset == 12) packet3long = true;
-              PSLongtext = pslong_buffer;
               rds.stationNameLong = extractUTF8Substring(pslong_buffer, 0, endmarkerLPS, true);
               rds.stationNameLong = trimTrailingSpaces(rds.stationNameLong);
               if ((packet0long && packet1long && packet2long && packet3long) || foundendmarker) pslong_process = true;        // OK, we had one runs, now let's go the idle PS Long writing
@@ -1925,7 +1887,6 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.stationIDtext = "";
   rds.stationStatetext = "";
   rds.enhancedRTtext = "";
-  PSLongtext = "";
 
   uint8_t i;
   for (i = 0; i < 8; i++) {
@@ -1952,11 +1913,9 @@ void TEF6686::clearRDS (bool fullsearchrds) {
     rt_buffer32[i] = 0x20;
     pslong_buffer[i] = 0x20;
     pslong_buffer2[i] = 0x20;
-    //    PSLongtext[i] = L'\0';
   }
   rt_buffer32[32] = 0;
   pslong_buffer[32] = 0;
-  //  PSLongtext[32] = L'\0';
 
   for (i = 0; i < 17; i++) rds.stationType[i] = 0x20;
   rds.stationType[17] = 0;
@@ -1994,7 +1953,6 @@ void TEF6686::clearRDS (bool fullsearchrds) {
     eon[i].mappedfreq3 = 0;
     eon[i].ta = false;
     eon[i].tp = false;
-    eon[i].taset = false;
     eon[i].ptyset = false;
     for (int y = 0; y < 5; y++) {
       eon[i].picode[y] = '\0';
@@ -2048,7 +2006,6 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.hasRDSplus = false;
   rds.hasDABAF = false;
   rds.hasEnhancedRT = false;
-  rt_process = false;
   ps_process = false;
   psProgressive = false;
   psAdaptiveCounter = 0;
@@ -2056,7 +2013,6 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   psComplete = false;
   for (uint8_t i = 0; i < 8; i++) psPushSeen[i] = false;
   pslong_process = false;
-  rds.rdsreset = true;
   rds.hasArtificialhead = false;
   rds.hasCompressed = false;
   rds.hasDynamicPTY = false;
@@ -2116,10 +2072,6 @@ void TEF6686::toneStart(int16_t amplitude, uint16_t frequency) {
 
 void TEF6686::toneStop() {
   devTEF_Radio_Set_Wavegen(0, 0, 0);
-}
-
-void TEF6686::I2Sin(bool mode) {
-  devTEF_Radio_Set_I2S_Input(mode);
 }
 
 String TEF6686::convertToUTF8(const wchar_t* input) {

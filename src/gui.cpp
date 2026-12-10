@@ -773,21 +773,6 @@ void ShowOneLine(byte position, byte item, bool selected) {
           FullLineSprite.drawString(removeNewline(textUI(177)), 152, 2);
           break;
 
-        case MAINSETTINGS:
-          FullLineSprite.setTextDatum(TL_DATUM);
-          FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-          FullLineSprite.drawString(removeNewline(textUI(108)), 6, 2);
-
-          FullLineSprite.setTextDatum(TR_DATUM);
-          FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-
-          switch (hardwaremodel) {
-            case BASE_ILI9341: FullLineSprite.drawString(textUI(109), 298, 2); break;
-            case PORTABLE_ILI9341: FullLineSprite.drawString(textUI(110), 298, 2); break;
-            case PORTABLE_TOUCH_ILI9341: FullLineSprite.drawString(textUI(111), 298, 2); break;
-          }
-          break;
-
         case AUDIOSETTINGS:
           FullLineSprite.setTextDatum(TL_DATUM);
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
@@ -1814,16 +1799,6 @@ void ShowOneLine(byte position, byte item, bool selected) {
           FullLineSprite.drawString(EibiSeason(), 298, 2);
           break;
 
-        case DISPLAYSETTINGS:
-          FullLineSprite.setTextDatum(TL_DATUM);
-          FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-          FullLineSprite.drawString(removeNewline(textUI(85)), 6, 2);
-
-          FullLineSprite.setTextDatum(TR_DATUM);
-          FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          FullLineSprite.drawString(FreqFont[freqfont], 298, 2);
-          break;
-
         case RDSSETTINGS:
           FullLineSprite.setTextDatum(TL_DATUM);
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
@@ -1890,20 +1865,6 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.setTextDatum(TC_DATUM);
           PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
           PSSprite.drawString(shortLine(removeNewline(textUI(177))), 75, 8);
-          break;
-
-        case MAINSETTINGS:
-          PSSprite.setTextDatum(TC_DATUM);
-          PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-          PSSprite.drawString(shortLine(removeNewline(textUI(108))), 75, 1);
-
-          PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-
-          switch (hardwaremodel) {
-            case BASE_ILI9341: PSSprite.drawString(textUI(109), 75, 15); break;
-            case PORTABLE_ILI9341: PSSprite.drawString(textUI(110), 75, 15); break;
-            case PORTABLE_TOUCH_ILI9341: PSSprite.drawString(textUI(111), 75, 15); break;
-          }
           break;
 
         case AUDIOSETTINGS:
@@ -2945,15 +2906,6 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString(EibiSeason(), 73, 15);
           break;
 
-        case DISPLAYSETTINGS:
-          PSSprite.setTextDatum(TC_DATUM);
-          PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-          PSSprite.drawString(shortLine(removeNewline(textUI(85))), 75, 1);
-
-          PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          PSSprite.drawString(FreqFont[freqfont], 75, 15);
-          break;
-
         case RDSSETTINGS:
           PSSprite.setTextDatum(TC_DATUM);
           PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
@@ -3718,23 +3670,6 @@ void MenuUpDown(bool dir) {
     switch (menupage) {
       case MAINSETTINGS:
         switch (menuoption) {
-          case ITEM1:
-            if (dir) {
-              hardwaremodel++;
-              if (hardwaremodel > RADIO_HARDWARE_CNT - 1) hardwaremodel = 0;
-            } else {
-              hardwaremodel--;
-              if (hardwaremodel > RADIO_HARDWARE_CNT - 1) hardwaremodel = RADIO_HARDWARE_CNT - 1;
-            }
-
-            switch (hardwaremodel) {
-              case BASE_ILI9341: OneBigLineSprite.drawString(textUI(109), 135, 0); break;
-              case PORTABLE_ILI9341: OneBigLineSprite.drawString(textUI(110), 135, 0); break;
-              case PORTABLE_TOUCH_ILI9341: OneBigLineSprite.drawString(textUI(111), 135, 0); break;
-            }
-
-            OneBigLineSprite.pushSprite(24, 118);
-            break;
 
           case ITEM2:
             touchrotating = !touchrotating;
@@ -4195,18 +4130,6 @@ void MenuUpDown(bool dir) {
             showMenuOpenTouchButtons();
             break;
 
-          case ITEM10:
-            if (dir) {
-              freqfont ++;
-              if (freqfont > sizeof(FreqFont) / sizeof(FreqFont[0]) - 1) freqfont = 0;
-            } else {
-              freqfont --;
-              if (freqfont > sizeof(FreqFont) / sizeof(FreqFont[0]) - 1) freqfont = sizeof(FreqFont) / sizeof(FreqFont[0]) - 1;
-            }
-
-            OneBigLineSprite.drawString(FreqFont[freqfont], 135, 0);
-            OneBigLineSprite.pushSprite(24, 118);
-            break;
         }
         break;
 
@@ -4982,7 +4905,7 @@ void MenuUpDown(bool dir) {
 }
 
 void showMenuOpenTouchButtons() {
-  if (hardwaremodel == PORTABLE_TOUCH_ILI9341 && !((menupage == CONNECTIVITY && menuoption == ITEM3) || (menupage == AUTOMEM && menuoption == ITEM1) || (menupage == MAINSETTINGS && menuoption == ITEM1))) {
+  if (hardwaremodel == PORTABLE_TOUCH_ILI9341 && !((menupage == CONNECTIVITY && menuoption == ITEM3) || (menupage == AUTOMEM && menuoption == ITEM1))) {
     tft.fillRoundRect(18, 154, 60, 40, 6, FrameColor);
     tft.drawRoundRect(18, 154, 60, 40, 6, ActiveColor);
     tft.fillRoundRect(240, 154, 60, 40, 6, FrameColor);
@@ -5159,17 +5082,6 @@ void DoMenu() {
 
       case MAINSETTINGS:
         switch (menuoption) {
-          case ITEM1:
-            Infoboxprint(textUI(108));
-
-            switch (hardwaremodel) {
-              case BASE_ILI9341: OneBigLineSprite.drawString(textUI(109), 135, 0); break;
-              case PORTABLE_ILI9341: OneBigLineSprite.drawString(textUI(110), 135, 0); break;
-              case PORTABLE_TOUCH_ILI9341: OneBigLineSprite.drawString(textUI(111), 135, 0); break;
-            }
-
-            OneBigLineSprite.pushSprite(24, 118);
-            break;
 
           case ITEM2:
             Infoboxprint(textUI(68));
@@ -5475,12 +5387,6 @@ void DoMenu() {
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
-          case ITEM10:
-            Infoboxprint(textUI(85));
-
-            OneBigLineSprite.drawString(FreqFont[freqfont], 135, 0);
-            OneBigLineSprite.pushSprite(24, 118);
-            break;
         }
         break;
 
@@ -6172,9 +6078,6 @@ void DoMenu() {
     if (menupage == CONNECTIVITY && menuoption == ITEM2) {
       tryWiFi();
     }
-    if (menupage == DISPLAYSETTINGS && menuoption == ITEM5) {
-      doTheme();
-    }
 
     cueConfirm();
     menuopen = false;
@@ -6409,7 +6312,7 @@ static String SetupValueText(byte page, byte item, byte value) {
   if (SetupIsAction(page, item)) return textUI(value ? 345 : 344);
   if (page == DEVICESETTINGS && item == 5) return textUI(349);
   if (page == DEVICESETTINGS && item == 7) {
-    if (value == 7) return textUI(86);
+    if (value == SPI_SPEED_AUTO) return textUI(86);
     if (value == SPI_SPEED_DEFAULT) return String(textUI(204)) + " " + String(SPI_FREQUENCY / 1000000, DEC) + " MHz";
     return String(value * 10, DEC) + " MHz";
   }
@@ -6557,7 +6460,7 @@ void AcceptSetupMenu() {
 #ifdef DYNAMIC_SPI_SPEED
         if (spispeed == SPI_SPEED_DEFAULT) {
           tft.setSPISpeed(SPI_FREQUENCY / 1000000);
-        } else if (spispeed == 7) {
+        } else if (spispeed == SPI_SPEED_AUTO) {
           setAutoSpeedSPI();
         } else {
           tft.setSPISpeed(spispeed * 10);

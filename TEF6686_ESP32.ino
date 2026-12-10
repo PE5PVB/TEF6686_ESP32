@@ -381,7 +381,6 @@ String saltkey = "                ";
 String stationIDold;
 String stationStateold;
 String SWMIBandstring = String();
-String SWMIBandstringold = String();
 String XDRGTK_key;
 String XDRGTKRDS;
 String XDRGTKRDSold;
