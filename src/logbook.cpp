@@ -217,7 +217,7 @@ bool handleCreateNewLogbook() {
 
 byte addRowToCSV() {
   // Ensure there is at least 150 bytes of free space in SPIFFS before proceeding
-  if (SPIFFS.totalBytes() - SPIFFS.usedBytes() < 150 || logcounter > 1500) {
+  if (SPIFFS.totalBytes() - SPIFFS.usedBytes() < 1024 || logcounter > 1500) {   // A row with a long RT and eRT can exceed 150 bytes, and SPIFFS needs a free page
     return 2;  // Return 2 if insufficient free space is available
   }
 
