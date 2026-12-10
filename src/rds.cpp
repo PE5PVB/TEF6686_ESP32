@@ -258,7 +258,7 @@ void ShowAdvancedRDS() {
     hastmcold = radio.rds.hasTMC;
   }
 
-  rdsreset = false;
+  // rdsreset is cleared by ShowErrors(), which GetData() calls after this function
 }
 
 void doAF() {
