@@ -237,9 +237,9 @@
 #define EE_CHECKBYTE_VALUE            20     // 0 ~ 255,add new entry, change for new value
 #define EE_PRESETS_FREQUENCY          0     // Default value when memory channel should be skipped!
 #ifdef HAS_AIR_BAND
-#define EE_TOTAL_CNT                  2438  // Total occupied eeprom bytes
+#define EE_TOTAL_CNT                  2440  // Total occupied eeprom bytes
 #else
-#define EE_TOTAL_CNT                  2433  // Total occupied eeprom bytes
+#define EE_TOTAL_CNT                  2435  // Total occupied eeprom bytes
 #endif
 
 #define EE_PRESETS_BAND_START         0     // 99 * 1 byte
@@ -386,6 +386,8 @@
 #define EE_INVADERS_SCORES            2404
 #define EE_BYTE_PISQUELCH             2436
 #define EE_BYTE_EONTA                 2437
+#define EE_BYTE_FIXEDSQUELCH          2438
+#define EE_BYTE_SQUELCHLEVEL          2439
 #else
 #define EE_BYTE_FREQ_KEYPAD           2300
 #define EE_BYTE_ARS_DISPLAY           2301
@@ -396,6 +398,8 @@
 #define EE_INVADERS_SCORES            2399
 #define EE_BYTE_PISQUELCH             2431
 #define EE_BYTE_EONTA                 2432
+#define EE_BYTE_FIXEDSQUELCH          2433
+#define EE_BYTE_SQUELCHLEVEL          2434
 #endif
 // End of EEPROM index defines
 
