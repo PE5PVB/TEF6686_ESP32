@@ -59,7 +59,7 @@ extern byte stepsize;
 extern byte subnetclient;
 extern byte TEF;
 extern byte tunemode;
-extern char buff[16];
+extern char buff[17];
 extern int ActiveColor;
 extern int ActiveColorSmooth;
 extern int BackgroundColor;
