@@ -3526,8 +3526,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Plage", // 279
     "Complet", // 280
     "Temps d'attente\nuniquement sur le signal", // 281
-    "Appuyez sur le coin\nindiqué pour ", // 282
-    "calibrer l'écran tactile", // 283
+    "Appuyez sur le coin\nindiqué", // 282
+    "Pour calibrer l'écran tactile", // 283
     "Pressez BW pour\narrêter le scanner DX", // 284
     "Sélectionner la bande passante", // 285
     "Votre journal de bord", // 286
@@ -4004,7 +4004,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "FM AGC", // 37
     "Уровень ошибок RDS", // 38
     "Язык меню", // 39
-    "Язык меню: ", // 40
+    "Язык меню", // 40
     "PI locked CT sync", // 41
     "Ошибка! Нет RDS!", // 42
     "FM Soft Mute", // 43
@@ -4071,7 +4071,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "КВ", // 104
     "FM", // 105
     "УКВ", // 106
-    "Настройка при погашенном экране: ", // 107
+    "Настройка при погашенном экране", // 107
     "Выбор модели", // 108
     "Стандартный", // 109
     "Портативный", // 110
