@@ -15,6 +15,7 @@ extern bool afpage;
 extern bool afscreen;
 extern bool batteryWarningActive;
 extern bool keylock;
+extern bool rdsstatscreen;
 extern void KeyLockFlash();
 extern bool batterydetect;
 extern bool wifi;
