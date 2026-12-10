@@ -760,10 +760,12 @@ void showPS() {
         Udp.print("from=TEF_tuner_" + String(stationlistid, DEC) + ";PS=");
         char PShex[9];
         radio.rds.stationName.toCharArray(PShex, 9);
+        size_t PSlen = strlen(PShex);
         for (int i = 0; i < 8; i++) {
-          if (PShex[i] < 0x10) Udp.print("0");
-          if (PShex[i] == 0x20) PShex[i] = '_';
-          Udp.print(String(PShex[i], HEX));
+          uint8_t c = i < (int)PSlen ? (uint8_t)PShex[i] : 0x20;             // Pad short names with spaces; unsigned so UTF-8 bytes stay two digits
+          if (c == 0x20) c = '_';
+          if (c < 0x10) Udp.print("0");
+          Udp.print(String(c, HEX));
         }
         Udp.endPacket();
       }
@@ -1005,10 +1007,12 @@ void showRadioText() {
 
       char RThex[65];
       radio.rds.stationText.toCharArray(RThex, 65);
+      size_t RTlen = strlen(RThex);
       for (int i = 0; i < 64; i++) {
-        if (RThex[i] < 0x10) Udp.print("0");
-        if (RThex[i] == ' ') RThex[i] = '_';
-        Udp.print(String(RThex[i], HEX));
+        uint8_t c = i < (int)RTlen ? (uint8_t)RThex[i] : 0x20;               // Pad the trimmed text with spaces; unsigned so UTF-8 bytes stay two digits
+        if (c == ' ') c = '_';
+        if (c < 0x10) Udp.print("0");
+        Udp.print(String(c, HEX));
       }
       Udp.endPacket();
     }
