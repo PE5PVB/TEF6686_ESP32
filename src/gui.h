@@ -235,7 +235,6 @@ extern const size_t language_totalnumber;
 extern TFTPanel tft;
 extern TEF6686 radio;
 extern WiFiConnect wc;
-extern TFT_eSprite MenuInfobox;
 extern TFT_eSprite FullLineSprite;
 extern TFT_eSprite OneBigLineSprite;
 extern TFT_eSprite PSSprite;
@@ -268,9 +267,6 @@ void showFreqBandPicker();
 void FreqBandPickerLayout(int &startY, int &pitch);
 
 extern void ShowFreq(int mode);
-extern void ShowBandSelectionFM(bool notglanceview, bool normaldisplay);
-extern void ShowBandSelectionAM(bool notglanceview, bool normaldisplay);
-extern void ScreensaverTimerSet(byte value);
 extern void ShowMemoryPos();
 extern void ShowTuneMode();
 extern void updateBW();
