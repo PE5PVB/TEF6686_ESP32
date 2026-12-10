@@ -8,6 +8,10 @@ void doTouchEvent(uint16_t x, uint16_t y) {
     BuildDisplay();
     return;
   }
+  if (keylock) {                                                                                // Front panel locked (discussion #353)
+    KeyLockFlash();
+    return;
+  }
   if (seek) radio.setUnMute();
   seek = false;
   if (scandxmode) {

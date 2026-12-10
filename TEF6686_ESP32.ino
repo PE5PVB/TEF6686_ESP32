@@ -113,6 +113,7 @@ bool invertdisplay;
 bool leave;
 bool LowLevelInit;
 bool memorystore;
+bool keylock;                                                                                   // Front panel locked (discussion #353)
 bool memreset;
 bool memtune;
 bool menu;
@@ -1402,7 +1403,9 @@ void loop() {
   }
   }
 
-  if (rotary == -1) {
+  if (keylock) KeyLockInput();                                                                  // Swallows every local input but MODE + BAND
+
+  if (rotary == -1 && !keylock) {
     tottimer = millis();
     if (batteryWarningActive) {
       batteryWarningActive = false;
@@ -1424,7 +1427,7 @@ void loop() {
     }
   }
 
-  if (rotary == 1) {
+  if (rotary == 1 && !keylock) {
     tottimer = millis();
     if (batteryWarningActive) {
       batteryWarningActive = false;
@@ -1539,7 +1542,9 @@ void loop() {
     keypadpolltimer = millis();
     int num;
     num = GetNum();
-    if (num == 127) NumpadBackspace();
+    if (num != -1 && keylock) {
+      if (screensavertriggered) WakeToSleep(REVERSE); else KeyLockFlash();
+    } else if (num == 127) NumpadBackspace();
     else if (num != -1)
     {
       if (screensavertriggered) WakeToSleep(REVERSE);
@@ -2019,7 +2024,13 @@ void BANDBUTTONPress() {
       unsigned long counterold = millis();
       unsigned long counter = millis();
       if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
-        while (digitalRead(BANDBUTTON) == LOW && counter - counterold <= 1000) counter = millis();
+        while (digitalRead(BANDBUTTON) == LOW && counter - counterold <= 1000) {
+          counter = millis();
+          if (digitalRead(MODEBUTTON) == LOW) {                                                 // BAND + MODE: key lock (discussion #353)
+            KeyLockToggle();
+            return;
+          }
+        }
 
         if (counter - counterold < 1000) {
           if (afscreen || rdsstatscreen) {
@@ -2704,7 +2715,13 @@ void ModeButtonPress() {
         memorystore = false;
         unsigned long counterold = millis();
         unsigned long counter = millis();
-        while (digitalRead(MODEBUTTON) == LOW && counter - counterold <= 1000) counter = millis();
+        while (digitalRead(MODEBUTTON) == LOW && counter - counterold <= 1000) {
+          counter = millis();
+          if (digitalRead(BANDBUTTON) == LOW) {                                                 // MODE + BAND: key lock (discussion #353)
+            KeyLockToggle();
+            return;
+          }
+        }
 
         if (counter - counterold <= 1000) {
           doTuneMode();
@@ -3872,6 +3889,64 @@ void AFCursorHome() {
   }
 }
 
+// Key lock (discussion #353). MODE and BAND held together for 1.5 s toggle it; while locked the
+// encoder, the buttons, the touch screen and the keypad only make the LOCK label flash, and
+// the squelch potmeter is no longer read. Remote control keeps working. Not stored: a restart
+// unlocks.
+void ShowKeyLock(bool flash) {
+  if (screenmute || advancedRDS || afscreen || rdsstatscreen || menu || BWtune || freqkeypadtune || freqBandPicker) return;
+  int color = flash ? ActiveColor : SecondaryColor;
+  tft.fillRect(2, 36, 40, 62, BackgroundColor);                                                 // Where MAN / AUTO / MEM sit
+  tft.fillRoundRect(2, 58, 40, 18, 2, color);
+  tftPrint(ACENTER, "LOCK", 22, 60, BackgroundColor, color, 16);
+}
+
+void KeyLockFlash() {
+  ShowKeyLock(true);
+  delay(200);
+  ShowKeyLock(false);
+}
+
+void KeyLockToggle() {
+  unsigned long start = millis();                                                               // Both must stay down for 1.5 s
+  while (digitalRead(MODEBUTTON) == LOW && digitalRead(BANDBUTTON) == LOW && millis() - start < 1500) delay(10);
+  if (millis() - start < 1500) {
+    while (digitalRead(MODEBUTTON) == LOW || digitalRead(BANDBUTTON) == LOW) delay(50);
+    return;
+  }
+  keylock = !keylock;
+  if (keylock) cueConfirm(); else cueBack();
+  memorystore = false;
+  ShowTuneMode();
+  while (digitalRead(MODEBUTTON) == LOW || digitalRead(BANDBUTTON) == LOW) delay(50);
+  delay(100);
+}
+
+void KeyLockInput() {
+  bool button = digitalRead(MODEBUTTON) == LOW || digitalRead(BANDBUTTON) == LOW || digitalRead(BWBUTTON) == LOW || digitalRead(ROTARY_BUTTON) == LOW;
+  if (!button && rotary == 0) return;
+  rotary = 0;
+  tottimer = millis();
+  if (batteryWarningActive) {
+    batteryWarningActive = false;
+    BuildDisplay();
+  } else if (screensavertriggered) {
+    WakeToSleep(REVERSE);
+  } else {
+    unsigned long start = millis();
+    while ((digitalRead(MODEBUTTON) == LOW || digitalRead(BANDBUTTON) == LOW) && millis() - start < 1000) {
+      if (digitalRead(MODEBUTTON) == LOW && digitalRead(BANDBUTTON) == LOW) {
+        KeyLockToggle();
+        return;
+      }
+      delay(10);
+    }
+    KeyLockFlash();
+  }
+  while (digitalRead(MODEBUTTON) == LOW || digitalRead(BANDBUTTON) == LOW || digitalRead(BWBUTTON) == LOW || digitalRead(ROTARY_BUTTON) == LOW) delay(50);
+  rotary = 0;                                                                                   // Pulses that came in meanwhile
+}
+
 void showAutoSquelch(bool mode) {
   if (mode) {
     drawIcon(223, 145, AutoSQ, 18, 18, PrimaryColor);
@@ -3976,7 +4051,7 @@ void doSquelch() {
     }
   }
 
-  if (!XDRGTKUSB && !XDRGTKTCP && usesquelch && !autosquelch) Squelch = fixedsquelch ? SquelchLevelValue() : map(analogRead(PIN_POT), 0, 4095, -100, 920);
+  if (!XDRGTKUSB && !XDRGTKTCP && usesquelch && !autosquelch && (fixedsquelch || !keylock)) Squelch = fixedsquelch ? SquelchLevelValue() : map(analogRead(PIN_POT), 0, 4095, -100, 920);
   if (Squelch < - 800) Squelch = -100;
   if (Squelch > 900) Squelch = 920;
 
@@ -4436,6 +4511,10 @@ void doTuneMode() {
 }
 
 void ShowTuneMode() {
+  if (keylock) {
+    ShowKeyLock(false);
+    return;
+  }
   if (!screenmute) {
     switch (tunemode) {
       case TUNE_MAN:
