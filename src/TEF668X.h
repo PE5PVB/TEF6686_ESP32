@@ -801,7 +801,7 @@ class TEF6686 {
     String convertToUTF8(const wchar_t* input);
     String extractUTF8Substring(const String& utf8String, size_t start, size_t length, bool under);
     String rtWithCodes(const char* buf, byte len, bool under);
-    String ucs2ToUtf8(const char* ucs2Input);
+    String ucs2ToUtf8(const char* ucs2Input, size_t maxLength);
     bool psUpdateChar(uint8_t position, uint8_t input, uint8_t error, bool commit);
     void processRDSGroup(byte showrdserrors);
     String PSLongtext;
