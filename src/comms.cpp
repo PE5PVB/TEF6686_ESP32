@@ -58,7 +58,6 @@ void Communication() {
         if (packetSize > (int)sizeof(packetBuffer) - 1) packetSize = sizeof(packetBuffer) - 1;
         Udp.read(packetBuffer, packetSize);
         packetBuffer[packetSize] = '\0';  // Ensure valid string
-        Udp.endPacket();
 
         String packet = String(packetBuffer);
 
