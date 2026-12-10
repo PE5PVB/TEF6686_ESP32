@@ -5827,7 +5827,7 @@ uint8_t doAutoMemory(uint16_t startfreq, uint16_t stopfreq, uint8_t startmem, ui
       percentold = percent;
     }
     if (digitalRead(MODEBUTTON) == LOW) {
-      while (digitalRead(MODEBUTTON)) delay(50);
+      while (digitalRead(MODEBUTTON) == LOW) delay(50);
       error = 2;
       stopScanning = true;
       break;
