@@ -2333,7 +2333,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Musik-ID", // 166
     "Bezugsquelle", // 167
     "Empfange Daten", // 168
-    "MW\nStandardschrittweite", // 169
+    "LW/MW\nStandardschrittweite", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
