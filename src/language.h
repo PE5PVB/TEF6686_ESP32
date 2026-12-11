@@ -2340,7 +2340,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Akkuoptionen", // 173
     "Spannung anzeigen", // 174
     "Prozente anzeigen", // 175
-    "Rohen RT zeigen", // 176
+    "RT mit Steuerzeichen\nanzeigen", // 176
     "Haupteinstellungen", // 177
     "Audioeinstellungen", // 178
     "Anzeigeeinstellungen", // 179
