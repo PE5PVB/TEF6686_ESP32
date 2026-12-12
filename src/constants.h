@@ -1,7 +1,7 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-variable"
 
-#define VERSION "v2.20.12"
+#define VERSION "v2.20.13"
 
 #define OFF                         0
 #define REVERSE                     false
