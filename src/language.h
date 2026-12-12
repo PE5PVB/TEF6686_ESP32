@@ -2333,14 +2333,14 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Musik-ID", // 166
     "Bezugsquelle", // 167
     "Empfange Daten", // 168
-    "MW\nStandardschrittweite", // 169
+    "LW/MW\nStandardschrittweite", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
     "Akkuoptionen", // 173
     "Spannung anzeigen", // 174
     "Prozente anzeigen", // 175
-    "Rohen RT zeigen", // 176
+    "Zeige RT mit\nSteuerzeichen", // 176
     "Haupteinstellungen", // 177
     "Audioeinstellungen", // 178
     "Anzeigeeinstellungen", // 179
