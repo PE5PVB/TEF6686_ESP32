@@ -3770,13 +3770,13 @@ void AFCursorTune() {
   }
 }
 
-// The start frequency sits greyed just left of the tuned frequency while we are away from it,
+// The start frequency sits just left of the tuned frequency while we are away from it,
 // as "94.70 > 95.00". Bottom left is taken by the PI code.
 void ShowAFHome() {
   static String afhomeold;
   if (screenmute || !afscreen) return;
   String text = afhome ? String(afhome / 100) + "." + (afhome % 100 < 10 ? "0" : "") + String(afhome % 100) + " >" : "";
-  tftReplace(ARIGHT, afhomeold, text, 246, 201, GreyoutColor, BackgroundColor, BackgroundColor, 16);
+  tftReplace(ARIGHT, afhomeold, text, 246, 201, ActiveColor, ActiveColorSmooth, BackgroundColor, 16);
   afhomeold = text;
 }
 
