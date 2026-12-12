@@ -173,7 +173,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identifier", // 166
     "Purchase", // 167
     "Get data", // 168
-    "MW default stepsize", // 169
+    "LW/MW default stepsize", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
@@ -533,7 +533,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identificatie", // 166
     "Aankoop", // 167
     "Verkrijg data", // 168
-    "MW standaard\nstapgrootte", // 169
+    "LW/MW standaard\nstapgrootte", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
@@ -893,7 +893,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identyfikator", // 166
     "Zakup", // 167
     "Pobierz dane", // 168
-    "Domyślny krok MW", // 169
+    "Domyślny krok LW/MW", // 169
     "Mandarynka", // 170
     "Ocean", // 171
     "Indygo", // 172
@@ -1253,7 +1253,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identifikator", // 166
     "Kupnja", // 167
     "Primi podatke", // 168
-    "MW zadana veličina koraka", // 169
+    "LW/MW zadana veličina koraka", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
@@ -1613,7 +1613,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Αναγνωριστικό", // 166
     "Αγορά", // 167
     "Λήψη δεδομένων", // 168
-    "Προεπιλεγμένο μέγεθος\nβήματος ΑΜ", // 169
+    "Προεπιλεγμένο μέγεθος\nβήματος LW/MW", // 169
     "Μανταρινί", // 170
     "Ωκεανός", // 171
     "Ινδικό", // 172
@@ -1973,7 +1973,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identificare", // 166
     "Cumpără", // 167
     "Preiau date", // 168
-    "Pași MW impliciți", // 169
+    "Pași LW/MW impliciți", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
@@ -2693,7 +2693,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identifikátor", // 166
     "Nákup", // 167
     "Získat data", // 168
-    "Výchozí krok ladění MW", // 169
+    "Výchozí krok ladění LW/MW", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
@@ -3053,7 +3053,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Azonosító", // 166
     "Vásárlás", // 167
     "Adatok lekérése", // 168
-    "MW alap. lépésköz", // 169
+    "LW/MW alap. lépésköz", // 169
     "Tangerin", // 170
     "Óceán", // 171
     "Indigó", // 172
@@ -3413,7 +3413,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identifiant", // 166
     "Acheter", // 167
     "Obtenir des données", // 168
-    "Valeur de pas AM\npar défaut", // 169
+    "Valeur de pas LW/MW\npar défaut", // 169
     "Mandarine", // 170
     "Océan", // 171
     "Indigo", // 172
@@ -3773,7 +3773,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Идентификатор", // 166
     "Покупка", // 167
     "Получаване на данни", // 168
-    "Стъпка за AM", // 169
+    "Стъпка за LW/MW", // 169
     "Мандарина", // 170
     "Океан", // 171
     "Индиго", // 172
@@ -4133,7 +4133,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Идентификатор", // 166
     "Покупка", // 167
     "Получить данные", // 168
-    "Шаг по умолчанию на СВ", // 169
+    "Шаг по умолчанию на ДВ/СВ", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
@@ -4493,7 +4493,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Ідентифікатор", // 166
     "Покупка", // 167
     "Отримання даних", // 168
-    "Крок СХ за\nзамовчуванням", // 169
+    "Крок ДХ/СХ за\nзамовчуванням", // 169
     "Помаранчевий", // 170
     "Хвиля", // 171
     "Пурпуровий", // 172
@@ -4853,7 +4853,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identificatore", // 166
     "Acquisto", // 167
     "Ottenere dati", // 168
-    "Passo MW predefinito", // 169
+    "Passo LW/MW predefinito", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
@@ -5213,7 +5213,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identifier", // 166
     "Purchase", // 167
     "获取数据", // 168
-    "中波默认步进", // 169
+    "长波/中波默认步进", // 169
     "橘红", // 170
     "海蓝", // 171
     "靛青", // 172
@@ -5573,7 +5573,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identifikator", // 166
     "Kjøp", // 167
     "Få data", // 168
-    "MW standard\ntrinnstørrelse", // 169
+    "LW/MW standard\ntrinnstørrelse", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
@@ -5933,7 +5933,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identificador", // 166
     "Compra", // 167
     "Obtener datos", // 168
-    "Paso\npredeterminado AM", // 169
+    "Paso\npredeterminado LW/MW", // 169
     "Mandarina", // 170
     "Océano", // 171
     "Índigo", // 172
@@ -6293,7 +6293,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identificador", // 166
     "Compra", // 167
     "Obter dados", // 168
-    "Tamanho padrão\nda etapa AM", // 169
+    "Tamanho padrão\nda etapa LW/MW", // 169
     "Tangerina", // 170
     "Oceano", // 171
     "Índigo", // 172
@@ -6653,7 +6653,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identifikator", // 166
     "Kupovina", // 167
     "Preuzmi podatke", // 168
-    "MW podrazumevani\nkorak", // 169
+    "LW/MW podrazumevani\nkorak", // 169
     "Tangerine", // 170
     "Okean", // 171
     "Indigo", // 172
@@ -7013,7 +7013,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Tunniste", // 166
     "Osto", // 167
     "Hanki data", // 168
-    "MW oletusarvoiset askelvälit", // 169
+    "LW/MW oletusarvoiset askelvälit", // 169
     "Mandariini", // 170
     "Meri", // 171
     "Indigo", // 172
@@ -7373,7 +7373,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identifikator", // 166
     "Køb", // 167
     "Hent data", // 168
-    "MW-standardtrin", // 169
+    "LW/MW-standardtrin", // 169
     "Tangerine", // 170
     "Hav", // 171
     "Indigo", // 172
@@ -7733,7 +7733,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Identifikator", // 166
     "Köp", // 167
     "Få data", // 168
-    "MV standard\nsteglängd", // 169
+    "LV/MV standard\nsteglängd", // 169
     "Tangerine", // 170
     "Ocean", // 171
     "Indigo", // 172
@@ -8093,7 +8093,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Aitheantóir", // 166
     "Ceannach", // 167
     "Faigh sonraí", // 168
-    "Céimréim réamhshocraithe MW", // 169
+    "Céimréim réamhshocraithe LW/MW", // 169
     "Oráisteach", // 170
     "Aigéan", // 171
     "Indigó", // 172
