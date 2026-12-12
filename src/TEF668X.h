@@ -703,10 +703,15 @@ typedef struct _af_ {
   bool same;
 } af_;
 
+#define EON_MAP_MAX 18                                                                          // HF > MF pairs kept per network for the full mapping view (discussion #779)
+
 typedef struct _eon_ {
   uint16_t  mappedfreq;
   uint16_t  mappedfreq2;
   uint16_t  mappedfreq3;
+  uint16_t  maphf[EON_MAP_MAX];                                                                 // Every transmitter frequency (HF) with its mapped frequency (MF), sorted by HF
+  uint16_t  mapmf[EON_MAP_MAX];
+  uint8_t   mapcount;
   uint16_t  pi;
   char picode[6];
   String ps;
@@ -770,6 +775,7 @@ class TEF6686 {
     String trimTrailingSpaces(String str);
     uint8_t af_counter;
     uint8_t eon_counter;
+    uint8_t eon_mapupdate;                                                                      // Bumped when a HF > MF pair is added
     bool afeonrebuild;                                                                          // Clear the AF and EON tables when the next group is decoded
     bool afeonrebuilt;                                                                          // That clear has happened, the AF screen must be drawn fresh
     uint8_t rdsblock;

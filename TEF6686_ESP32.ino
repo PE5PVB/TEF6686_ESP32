@@ -1433,7 +1433,7 @@ void loop() {
       } else if (afscreen && !menu && !BWtune && !scandxmode) {
         unsigned long counterold = millis();                                                    // Short press tunes to the selection (discussion #425)
         while (digitalRead(ROTARY_BUTTON) == LOW && millis() - counterold <= 1000);
-        if (millis() - counterold < 1000) AFCursorTune(); else AFCursorHome();                   // Long press returns to where we started
+        if (eonmapshown) EONMapClose(); else if (millis() - counterold < 1000) AFCursorTune(); else AFCursorHome();   // Long press returns to where we started
         while (digitalRead(ROTARY_BUTTON) == LOW) delay(50);
       } else if (!afscreen && !rdsstatscreen) {
         ButtonPress();
@@ -3748,6 +3748,11 @@ void ShowModLevel() {
 void AFCursorTune() {
   uint16_t freq;
   if (band != BAND_FM || !AFCursorTarget(freq)) return;
+  if (freq == 0) {                                                                              // The PI cell: show the full mapping of that network (discussion #779)
+    EONMapOpen();
+    cueConfirm();
+    return;
+  }
   if (freq == frequency) {
     cueConfirm();
     return;

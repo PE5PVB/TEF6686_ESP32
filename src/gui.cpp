@@ -730,6 +730,7 @@ void BuildAFScreen() {
     eonptyold[i] = 254;
   }
   afcursor = 0;
+  eonmapshown = false;
   AFCursorReset();                                                                              // Screen was cleared, so nothing is drawn
   EONRowsReset();
   ShowAFHome();
