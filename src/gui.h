@@ -18,6 +18,7 @@ extern bool afpage;
 extern byte afcursor;
 extern int afhome;
 extern bool afhomeclear;
+extern bool eonmapshown;
 void AFCursorReset();
 void EONRowsReset();
 void ShowAFHome();

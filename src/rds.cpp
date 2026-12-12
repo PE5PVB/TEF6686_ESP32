@@ -1035,7 +1035,10 @@ void EONRowsReset() {
   }
 }
 
-static bool AFCursorCell(byte index, int &x, int &y, int &w, uint16_t &freq) {
+// On the EON pages every row starts with the PI cell (freq 0), which opens the full mapping of
+// that network; the mapped frequency cells follow and tune.
+static bool AFCursorCell(byte index, int &x, int &y, int &w, uint16_t &freq, int &net) {
+  net = -1;
   if (afpagenr == 1) {
     if (!radio.rds.hasAF || index >= radio.af_counter) return false;
     x = 6 + 54 * (index / 10);
@@ -1047,6 +1050,15 @@ static bool AFCursorCell(byte index, int &x, int &y, int &w, uint16_t &freq) {
   byte first = (afpagenr == 3) ? 10 : 0;
   byte n = 0;
   for (byte i = 0; i < 10 && first + i < radio.eon_counter; i++) {
+    if (n == index) {
+      x = 2;
+      y = 47 + 15 * i;
+      w = 42;
+      freq = 0;
+      net = first + i;
+      return true;
+    }
+    n++;
     uint16_t mf[3] = {radio.eon[first + i].mappedfreq, radio.eon[first + i].mappedfreq2, radio.eon[first + i].mappedfreq3};
     for (byte k = 0; k < 3; k++) {
       if (mf[k] == 0) continue;
@@ -1055,6 +1067,7 @@ static bool AFCursorCell(byte index, int &x, int &y, int &w, uint16_t &freq) {
         y = 47 + 15 * i;
         w = 44;
         freq = mf[k];
+        net = first + i;
         return true;
       }
       n++;
@@ -1064,16 +1077,23 @@ static bool AFCursorCell(byte index, int &x, int &y, int &w, uint16_t &freq) {
 }
 
 byte AFCursorCount() {
-  int x, y, w;
+  int x, y, w, net;
   uint16_t freq;
   byte n = 0;
-  while (n < 60 && AFCursorCell(n, x, y, w, freq)) n++;
+  while (n < 60 && AFCursorCell(n, x, y, w, freq, net)) n++;
   return n;
 }
 
 bool AFCursorTarget(uint16_t &freq) {
-  int x, y, w;
-  return AFCursorCell(afcursor, x, y, w, freq);
+  int x, y, w, net;
+  return AFCursorCell(afcursor, x, y, w, freq, net);
+}
+
+int AFCursorNetwork() {
+  int x, y, w, net;
+  uint16_t freq;
+  if (!AFCursorCell(afcursor, x, y, w, freq, net)) return -1;
+  return net;
 }
 
 void AFCursorReset() {
@@ -1081,9 +1101,9 @@ void AFCursorReset() {
 }
 
 void AFCursorErase() {
-  int x, y, w;
+  int x, y, w, net;
   uint16_t freq;
-  if (afcursordrawn != 255 && AFCursorCell(afcursordrawn, x, y, w, freq)) tft.drawRect(x, y, w, 16, BackgroundColor);
+  if (afcursordrawn != 255 && AFCursorCell(afcursordrawn, x, y, w, freq, net)) tft.drawRect(x, y, w, 16, BackgroundColor);
   afcursordrawn = 255;
 }
 
@@ -1096,15 +1116,16 @@ void AFCursorDraw() {
   }
   if (afcursor >= count) afcursor = count - 1;
   if (afcursordrawn != afcursor) AFCursorErase();
-  int x, y, w;
+  int x, y, w, net;
   uint16_t freq;
-  if (AFCursorCell(afcursor, x, y, w, freq)) {
+  if (AFCursorCell(afcursor, x, y, w, freq, net)) {
     tft.drawRect(x, y, w, 16, ActiveColor);
     afcursordrawn = afcursor;
   }
 }
 
 void AFCursorMove(bool up) {
+  if (eonmapshown) return;
   byte count = AFCursorCount();
   if (count == 0) return;
   if (afcursor >= count) afcursor = count - 1;
@@ -1112,7 +1133,65 @@ void AFCursorMove(bool up) {
   AFCursorDraw();
 }
 
+// Full EON mapping of one network (discussion #779): every HF > MF pair received in group 14A
+// variants 5 to 8, not only the pairs of the tuned transmitter. Opened with a press on the PI
+// cell, closed with any press on the encoder or by leaving the page. The pairs of the tuned
+// transmitter are drawn in the active colour.
+bool eonmapshown;
+static uint16_t eonmappi;
+static uint8_t eonmapcountold;
+
+static int EONMapIndex() {
+  for (byte i = 0; i < radio.eon_counter; i++) if (radio.eon[i].pi == eonmappi) return i;
+  return -1;
+}
+
+static String EONMapFreq(uint16_t f) {
+  return String(f / 100) + "." + String((f % 100) / 10);
+}
+
+static void EONMapDraw() {
+  int i = EONMapIndex();
+  if (i < 0 || screenmute) return;
+  unsigned int tuned = ((frequency + 5) / 10) * 10;
+  tft.fillRoundRect(10, 44, 300, 152, 5, BackgroundColor);
+  tft.drawRoundRect(10, 44, 300, 152, 5, ActiveColor);
+  tftPrint(ALEFT, String(radio.eon[i].picode) + " " + radio.eon[i].ps, 18, 50, RDSColor, RDSColorSmooth, 16);
+  tftPrint(ARIGHT, String(radio.eon[i].mapcount) + "x HF > MF", 302, 50, ActiveColor, ActiveColorSmooth, 16);
+  for (byte k = 0; k < radio.eon[i].mapcount; k++) {
+    bool own = radio.eon[i].maphf[k] == tuned;
+    tftPrint(ALEFT, EONMapFreq(radio.eon[i].maphf[k]) + " > " + EONMapFreq(radio.eon[i].mapmf[k]), 18 + 98 * (k / 6), 72 + 18 * (k % 6), own ? ActiveColor : RDSColor, own ? ActiveColorSmooth : RDSColorSmooth, 16);
+  }
+  eonmapcountold = radio.eon[i].mapcount;
+}
+
+void EONMapOpen() {
+  int net = AFCursorNetwork();
+  if (net < 0) return;
+  eonmappi = radio.eon[net].pi;
+  eonmapshown = true;
+  EONMapDraw();
+}
+
+void EONMapClose() {
+  eonmapshown = false;
+  BuildAFScreen();
+}
+
+static void EONMapRefresh() {
+  int i = EONMapIndex();
+  if (i < 0) {                                                                                  // The table was cleared under us
+    EONMapClose();
+    return;
+  }
+  if (radio.eon[i].mapcount != eonmapcountold) EONMapDraw();
+}
+
 void ShowAFEON() {
+  if (eonmapshown) {
+    EONMapRefresh();
+    return;
+  }
   if (!screenmute) {
     if (radio.eon_counter > 9) {
       if (!afpage) {
