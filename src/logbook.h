@@ -27,6 +27,8 @@ extern unsigned int ConverterSet;
 extern unsigned int frequency;
 extern unsigned int frequency_OIRT;
 extern unsigned int logcounter;
+extern unsigned int wifiDisconnects;
+extern const char* resetReasonText;
 extern IPAddress remoteip;
 
 extern TEF6686 radio;

@@ -74,6 +74,9 @@ bool autolog;
 bool autologged;
 bool autosquelch = true;
 bool batterydetect = true;
+const char* resetReasonText = "unknown";                                                      // Diagnostics (issue #988): why the ESP32 last started
+unsigned int wifiDisconnects;                                                                   // Wi-Fi links lost after a successful connection
+static bool wifiWasConnected;
 bool batteryWarningActive;
 bool beepresetstart;
 bool beepresetstop;
@@ -698,6 +701,20 @@ void setup() {
   if (USBmode) Serial.begin(19200); else Serial.begin(115200);
   Serial.setTimeout(100);                                                                       // readStringUntil() waits at most 100 ms for a line end
 
+  switch (esp_reset_reason()) {                                                                 // Diagnostics (issue #988)
+    case ESP_RST_POWERON: resetReasonText = "power-on"; break;
+    case ESP_RST_SW: resetReasonText = "software restart"; break;
+    case ESP_RST_PANIC: resetReasonText = "panic (crash)"; break;
+    case ESP_RST_INT_WDT: resetReasonText = "interrupt watchdog"; break;
+    case ESP_RST_TASK_WDT: resetReasonText = "task watchdog"; break;
+    case ESP_RST_WDT: resetReasonText = "other watchdog"; break;
+    case ESP_RST_DEEPSLEEP: resetReasonText = "wake from deep sleep"; break;
+    case ESP_RST_BROWNOUT: resetReasonText = "brownout"; break;
+    case ESP_RST_EXT: resetReasonText = "external reset"; break;
+    default: resetReasonText = "unknown"; break;
+  }
+  if (!USBmode) Serial.println(String("TEF6686 ESP32 ") + VERSION + " started, reset reason: " + resetReasonText);
+
   if (iMSset && EQset) iMSEQ = 2;
   else if (!iMSset && EQset) iMSEQ = 3;
   else if (iMSset && !EQset) iMSEQ = 4;
@@ -945,6 +962,13 @@ void setup() {
   }
   if (!SPIFFS.exists("/logbook.csv")) handleCreateNewLogbook();
 
+  WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {                                   // Count links lost after a good connection, not the retries while connecting
+    if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) wifiWasConnected = true;
+    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED && wifiWasConnected) {
+      wifiWasConnected = false;
+      wifiDisconnects++;
+    }
+  });
   tryWiFi();
   delay(1500);
 
