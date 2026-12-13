@@ -929,7 +929,20 @@ void setup() {
     }
   }
 
-  if (analogRead(BATTERY_PIN) < 200) batterydetect = false;
+  // A model without a battery leaves the ADC pin floating, and a floating pin can read anything,
+  // so take several samples and only accept a steady reading in the range of a lithium cell.
+  {
+    long mvmin = 100000, mvmax = 0, mvsum = 0;
+    for (byte i = 0; i < 8; i++) {
+      long mv = analogReadMilliVolts(BATTERY_PIN) * 2;                                          // Half divider
+      mvsum += mv;
+      if (mv < mvmin) mvmin = mv;
+      if (mv > mvmax) mvmax = mv;
+      delay(2);
+    }
+    long mvavg = mvsum / 8;
+    if (mvavg < 2000 || mvavg > 4600 || mvmax - mvmin > 300) batterydetect = false;
+  }
   if (!SPIFFS.exists("/logbook.csv")) handleCreateNewLogbook();
 
   tryWiFi();
@@ -4594,6 +4607,7 @@ void CheckBatteryWarning() {
 
   float v = analogReadMilliVolts(BATTERY_PIN) * 0.002; // assume a half divider
   if (v > BAT_LEVEL_WARN) return;
+  if (v < BAT_LEVEL_EMPTY - 0.5) return;                                                       // Not a cell voltage: no battery fitted or disconnected by its protection
 
   batteryWarningActive = true;
   batteryWarningTimer = millis();
