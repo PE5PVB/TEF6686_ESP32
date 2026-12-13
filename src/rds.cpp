@@ -1040,7 +1040,19 @@ void EONRowsReset() {
 static bool AFCursorCell(byte index, int &x, int &y, int &w, uint16_t &freq, int &net) {
   net = -1;
   if (afpagenr == 1) {
-    if (!radio.rds.hasAF || index >= radio.af_counter) return false;
+    if (!radio.rds.hasAF) return false;
+    if (radio.afmethodB) {                                                                      // The AF: label opens the full method B lists (discussion #987)
+      if (index == 0) {
+        x = 2;
+        y = 31;
+        w = 42;
+        freq = 0;
+        net = -2;
+        return true;
+      }
+      index--;
+    }
+    if (index >= radio.af_counter) return false;
     x = 6 + 54 * (index / 10);
     y = 47 + 15 * (index % 10);
     w = 52;
@@ -1124,8 +1136,19 @@ void AFCursorDraw() {
   }
 }
 
+static bool afblistmode;                                                                        // The popup shows the AF lists instead of an EON mapping
+static byte afbscroll;
+static uint8_t afbupdateold;
+static void AFBListDraw();
+
 void AFCursorMove(bool up) {
-  if (eonmapshown) return;
+  if (eonmapshown) {
+    if (afblistmode) {                                                                          // The encoder scrolls the AF lists
+      if (up) afbscroll++; else if (afbscroll > 0) afbscroll--;
+      AFBListDraw();
+    }
+    return;
+  }
   byte count = AFCursorCount();
   if (count == 0) return;
   if (afcursor >= count) afcursor = count - 1;
@@ -1150,6 +1173,47 @@ static String EONMapFreq(uint16_t f) {
   return String(f / 100) + "." + String((f % 100) / 10);
 }
 
+// Full AF method B lists (discussion #987): one row per transmitter frequency with its AFs,
+// five per row, continued on the next row when longer. Regional variants in the dropout
+// colour, the list of the tuned transmitter in the active colour. The encoder scrolls.
+static void AFBListDraw() {
+  if (screenmute) return;
+  unsigned int tuned = ((frequency + 5) / 10) * 10;
+  const byte perrow = 5, visible = 6;
+  byte rows = 0;
+  for (byte i = 0; i < radio.afb_counter; i++) rows += (radio.afb[i].count + perrow - 1) / perrow > 0 ? (radio.afb[i].count + perrow - 1) / perrow : 1;
+  if (rows > visible && afbscroll > rows - visible) afbscroll = rows - visible;
+  if (rows <= visible) afbscroll = 0;
+  tft.fillRoundRect(10, 44, 300, 152, 5, BackgroundColor);
+  tft.drawRoundRect(10, 44, 300, 152, 5, ActiveColor);
+  tftPrint(ALEFT, "AF method B", 18, 50, RDSColor, RDSColorSmooth, 16);
+  tftPrint(ARIGHT, String(radio.afb_counter) + " lists", 302, 50, ActiveColor, ActiveColorSmooth, 16);
+  byte row = 0, drawn = 0;
+  for (byte i = 0; i < radio.afb_counter && drawn < visible; i++) {
+    bool own = radio.afb[i].hf == tuned;
+    byte listrows = (radio.afb[i].count + perrow - 1) / perrow;
+    if (listrows == 0) listrows = 1;
+    for (byte r = 0; r < listrows && drawn < visible; r++, row++) {
+      if (row < afbscroll) continue;
+      int y = 72 + 18 * drawn;
+      if (r == 0) tftPrint(ALEFT, EONMapFreq(radio.afb[i].hf) + ":", 18, y, own ? ActiveColor : RDSColor, own ? ActiveColorSmooth : RDSColorSmooth, 16);
+      for (byte k = r * perrow; k < radio.afb[i].count && k < (r + 1) * perrow; k++) {
+        bool reg = radio.afb[i].regional & (1 << k);
+        tftPrint(ALEFT, EONMapFreq(radio.afb[i].af[k]), 66 + 46 * (k % perrow), y, reg ? RDSDropoutColor : RDSColor, reg ? RDSDropoutColorSmooth : RDSColorSmooth, 16);
+      }
+      drawn++;
+    }
+  }
+  afbupdateold = radio.afb_update;
+}
+
+void AFBListOpen() {
+  afblistmode = true;
+  afbscroll = 0;
+  eonmapshown = true;
+  AFBListDraw();
+}
+
 static void EONMapDraw() {
   int i = EONMapIndex();
   if (i < 0 || screenmute) return;
@@ -1169,6 +1233,7 @@ void EONMapOpen() {
   int net = AFCursorNetwork();
   if (net < 0) return;
   eonmappi = radio.eon[net].pi;
+  afblistmode = false;
   eonmapshown = true;
   EONMapDraw();
 }
@@ -1179,6 +1244,10 @@ void EONMapClose() {
 }
 
 static void EONMapRefresh() {
+  if (afblistmode) {
+    if (radio.afb_update != afbupdateold) AFBListDraw();
+    return;
+  }
   int i = EONMapIndex();
   if (i < 0) {                                                                                  // The table was cleared under us
     EONMapClose();
