@@ -106,7 +106,8 @@ void handleRoot() {
   html += "<h1>" + String(textUI(286)) + "</h1>";
   html += "<button onclick=\"window.location.href='/downloadCSV'\">" + String(textUI(287)) + "</button>";
 
-  // Diagnostics line (issue #988): tells a reboot apart from a lost Wi-Fi link
+  // Diagnostics line (issue #988): tells a reboot apart from a lost Wi-Fi link. Only here, the
+  // serial port belongs to the applications that use it.
   uint64_t up = esp_timer_get_time() / 1000000ULL;
   char uptime[32];
   snprintf(uptime, sizeof(uptime), "%ud %02u:%02u:%02u", (unsigned)(up / 86400), (unsigned)((up / 3600) % 24), (unsigned)((up / 60) % 60), (unsigned)(up % 60));
