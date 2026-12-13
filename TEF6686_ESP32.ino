@@ -4567,6 +4567,8 @@ void ShowBattery() {
         tft.fillRoundRect(279, 8, (battery * 8) , 16, 2, BarInsignificantColor);
       } else {
         tft.fillRoundRect(279, 8, 33, 16, 2, BackgroundColor);
+        batteryVold = -100;                                                                     // The text was just erased, draw it again below
+        vPerold = -100;
       }
     }
     batteryold = batteryprobe;
