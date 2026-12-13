@@ -3783,8 +3783,8 @@ void ShowModLevel() {
 void AFCursorTune() {
   uint16_t freq;
   if (band != BAND_FM || !AFCursorTarget(freq)) return;
-  if (freq == 0) {                                                                              // The PI cell: show the full mapping of that network (discussion #779)
-    EONMapOpen();
+  if (freq == 0) {                                                                              // The AF: label or a PI cell: show the full lists (discussions #987, #779)
+    if (afpagenr == 1) AFBListOpen(); else EONMapOpen();
     cueConfirm();
     return;
   }

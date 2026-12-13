@@ -883,6 +883,9 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                   if ((rds.rdsC & 0xFF) > 0 && (rds.rdsC & 0xFF) < 205) buffer1 = (rds.rdsC & 0xFF) * 10 + 8750; else buffer1 = 0;
 
                   if (((rds.rdsC >> 8) > 0 && (rds.rdsC >> 8) < 205) && (buffer0 == doubletestfreq || buffer1 == doubletestfreq)) doublecounter++;
+                  if (afmethodB && buffer0 && buffer1 && (buffer0 == doubletestfreq) != (buffer1 == doubletestfreq)) {               // A method B pair: the list's own frequency with one AF (discussion #987)
+                    addAFBPair(doubletestfreq, buffer0 == doubletestfreq ? buffer1 : buffer0, buffer0 > buffer1);
+                  }
                   if (doublecounter > (af_number / 2)) afmethodB = true;                        // If signed frequency also appears more than once in the AF list, AF Method B detected
 
                   if (afmethodBprobe && af_counterbcheck > af_counterb) afmethodBprobe = false; // If more than counter received disable probe flag
@@ -1948,6 +1951,8 @@ void TEF6686::clearAFEON() {
   af_updatecounter = 0;
   eon_counter = 0;
   eon_mapupdate = 0;
+  afb_counter = 0;
+  afb_update = 0;
   afreset = true;
   afmethodB = false;
   afmethodBprobe = false;
@@ -1963,6 +1968,28 @@ void TEF6686::clearAFEON() {
 void TEF6686::rebuildAFEON() {
   rds.groupBuffer.clear();                                                                      // Groups still queued from the previous frequency
   afeonrebuild = true;
+}
+
+// Keep every AF method B list, keyed by the transmitter frequency it belongs to, sorted by that
+// frequency; the AFs inside a list keep their order of arrival.
+void TEF6686::addAFBPair(uint16_t hf, uint16_t af, bool regional) {
+  uint8_t pos = 0;
+  while (pos < afb_counter && afb[pos].hf < hf) pos++;
+  if (pos == afb_counter || afb[pos].hf != hf) {
+    if (afb_counter >= AFB_LISTS) return;
+    for (uint8_t k = afb_counter; k > pos; k--) afb[k] = afb[k - 1];
+    afb[pos].hf = hf;
+    afb[pos].count = 0;
+    afb[pos].regional = 0;
+    afb_counter++;
+    afb_update++;
+  }
+  for (uint8_t k = 0; k < afb[pos].count; k++) if (afb[pos].af[k] == af) return;
+  if (afb[pos].count >= AFB_PER_LIST) return;
+  afb[pos].af[afb[pos].count] = af;
+  if (regional) afb[pos].regional |= (1 << afb[pos].count);
+  afb[pos].count++;
+  afb_update++;
 }
 
 void TEF6686::clearRDS (bool fullsearchrds) {

@@ -156,6 +156,7 @@ byte AFCursorCount();
 bool AFCursorTarget(uint16_t &freq);
 int AFCursorNetwork();
 void EONMapOpen();
+void AFBListOpen();
 void EONMapClose();
 extern bool eonmapshown;
 extern unsigned int frequency;

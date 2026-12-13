@@ -703,6 +703,16 @@ typedef struct _af_ {
   bool same;
 } af_;
 
+#define AFB_LISTS 12                                                                            // AF method B lists kept for the full list view (discussion #987)
+#define AFB_PER_LIST 16
+
+typedef struct _afb_ {
+  uint16_t  hf;                                                                                 // Transmitter frequency the list belongs to
+  uint16_t  af[AFB_PER_LIST];
+  uint16_t  regional;                                                                           // One bit per AF: regional variant (descending pair)
+  uint8_t   count;
+} afb_;
+
 #define EON_MAP_MAX 18                                                                          // HF > MF pairs kept per network for the full mapping view (discussion #779)
 
 typedef struct _eon_ {
@@ -743,6 +753,7 @@ class TEF6686 {
     void init(byte TEF);
     void clearRDS(bool fullsearchrds);
     void clearAFEON();
+    void addAFBPair(uint16_t hf, uint16_t af, bool regional);
     void rebuildAFEON();
     void power(bool mode);
     void setAGC(uint8_t agc);
@@ -775,6 +786,9 @@ class TEF6686 {
     String trimTrailingSpaces(String str);
     uint8_t af_counter;
     uint8_t eon_counter;
+    afb_ afb[AFB_LISTS];
+    uint8_t afb_counter;
+    uint8_t afb_update;                                                                         // Bumped when an AF list entry is added
     uint8_t eon_mapupdate;                                                                      // Bumped when a HF > MF pair is added
     bool afeonrebuild;                                                                          // Clear the AF and EON tables when the next group is decoded
     bool afeonrebuilt;                                                                          // That clear has happened, the AF screen must be drawn fresh
