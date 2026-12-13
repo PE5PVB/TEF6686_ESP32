@@ -1,6 +1,7 @@
 #include "logbook.h"
 #include "constants.h"
 #include <EEPROM.h>
+#include <esp_timer.h>
 
 String UDPlogold = "";
 
@@ -104,6 +105,13 @@ void handleRoot() {
 
   html += "<h1>" + String(textUI(286)) + "</h1>";
   html += "<button onclick=\"window.location.href='/downloadCSV'\">" + String(textUI(287)) + "</button>";
+
+  // Diagnostics line (issue #988): tells a reboot apart from a lost Wi-Fi link
+  uint64_t up = esp_timer_get_time() / 1000000ULL;
+  char uptime[32];
+  snprintf(uptime, sizeof(uptime), "%ud %02u:%02u:%02u", (unsigned)(up / 86400), (unsigned)((up / 3600) % 24), (unsigned)((up / 60) % 60), (unsigned)(up % 60));
+  html += String("<p style=\"font-size:0.8em;color:#888\">") + VERSION + " | reset: " + resetReasonText + " | uptime: " + uptime +
+          " | free heap: " + String(ESP.getFreeHeap()) + " (min " + String(ESP.getMinFreeHeap()) + ") | Wi-Fi links lost: " + String(wifiDisconnects) + "</p>";
   html += "<button class=\"go-to-bottom\" onclick=\" window.scrollTo(0, document.body.scrollHeight);\">" + String(textUI(289)) + "</button>";
 
   // Sorting function with icons
