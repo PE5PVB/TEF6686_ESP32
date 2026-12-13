@@ -1,6 +1,8 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-variable"
 
+#include "config.h"
+
 #define VERSION "v2.20.13"
 
 #define OFF                         0

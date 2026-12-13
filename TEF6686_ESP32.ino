@@ -21,6 +21,7 @@ using fs::FS;
 #include "src/FONT28_CHS.h"
 #include "src/FONT48DEC.h"
 #include "src/FREQFONT.h"
+#include "src/config.h"                // Compile-time options such as the air band and the DP-66X defaults
 #include "src/TEF668X.h"
 #include "src/constants.h"
 #include "src/language.h"
@@ -48,9 +49,6 @@ using fs::FS;
 #define SMETERPIN       27
 #define TOUCHIRQ        33
 #define EXT_IRQ         14
-
-#define DYNAMIC_SPI_SPEED   // uncomment to enable dynamic SPI Speed https://github.com/ohmytime/TFT_eSPI_DynamicSpeed
-//#define HAS_AIR_BAND        // uncomment to enable Air Band(Make sure you have Air Band extend board)
 
 TFTPanel tft = TFTPanel(240, 320);  // switched to 320 x 240 at boot for an ARS panel
 
