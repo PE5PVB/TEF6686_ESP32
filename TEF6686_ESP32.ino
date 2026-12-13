@@ -713,8 +713,6 @@ void setup() {
     case ESP_RST_EXT: resetReasonText = "external reset"; break;
     default: resetReasonText = "unknown"; break;
   }
-  if (!USBmode) Serial.println(String("TEF6686 ESP32 ") + VERSION + " started, reset reason: " + resetReasonText);
-
   if (iMSset && EQset) iMSEQ = 2;
   else if (!iMSset && EQset) iMSEQ = 3;
   else if (iMSset && !EQset) iMSEQ = 4;
