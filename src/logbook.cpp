@@ -22,6 +22,46 @@ static String htmlEscape(const String &text) {
   return out;
 }
 
+// A field that holds a comma, a quote or a line break is written between quotes with the quotes
+// doubled (RFC 4180), so RDS text can keep its commas and spreadsheets still read the file.
+static String csvField(String text) {
+  text.replace("\r", " ");
+  text.replace("\n", " ");
+  if (text.indexOf(',') < 0 && text.indexOf('"') < 0) return text;
+  text.replace("\"", "\"\"");
+  return "\"" + text + "\"";
+}
+
+// Take the next field from a CSV line, quoted or not, and return the index just past it
+static int csvNext(const String &line, int start, String &cell) {
+  cell = "";
+  int i = start;
+  if (i < (int)line.length() && line.charAt(i) == '"') {
+    i++;
+    while (i < (int)line.length()) {
+      char c = line.charAt(i);
+      if (c == '"') {
+        if (i + 1 < (int)line.length() && line.charAt(i + 1) == '"') {                       // Doubled quote
+          cell += '"';
+          i += 2;
+          continue;
+        }
+        i++;                                                                                   // Closing quote
+        break;
+      }
+      cell += c;
+      i++;
+    }
+    while (i < (int)line.length() && line.charAt(i) != ',') i++;                              // Anything up to the separator
+  } else {
+    int end = line.indexOf(',', i);
+    if (end < 0) end = line.length();
+    cell = line.substring(i, end);
+    i = end;
+  }
+  return i + 1;                                                                                // Past the comma, or past the end
+}
+
 void handleRoot() {
   fs::File file = SPIFFS.open("/logbook.csv", "r");
   if (!file) {
@@ -99,16 +139,14 @@ void handleRoot() {
     int columnIndex = 0;
 
     // Generate table headers with sorting functionality
-    while (startIndex < header.length()) {
-      int endIndex = header.indexOf(',', startIndex);
-      if (endIndex == -1) endIndex = header.length();
-      String column = header.substring(startIndex, endIndex);
+    while (startIndex < (int)header.length()) {
+      String column;
+      startIndex = csvNext(header, startIndex, column);
 
       // Add clickable headers for sorting
-      html += "<th onclick=\"sortTable(" + String(columnIndex) + ")\">" + column;
+      html += "<th onclick=\"sortTable(" + String(columnIndex) + ")\">" + htmlEscape(column);
       html += "<span class=\"sort-icon\"></span></th>";  // Sorting icon placeholder
 
-      startIndex = endIndex + 1;
       columnIndex++;
     }
     html += "<th></th></tr></thead><tbody>";
@@ -119,15 +157,13 @@ void handleRoot() {
 
   // Identify column indices for PI code and Frequency
   int startIndex = 0, columnIndex = 0;
-  while (startIndex < header.length()) {
-    int endIndex = header.indexOf(',', startIndex);
-    if (endIndex == -1) endIndex = header.length();
-    String column = header.substring(startIndex, endIndex);
+  while (startIndex < (int)header.length()) {
+    String column;
+    startIndex = csvNext(header, startIndex, column);
 
     if (column.equalsIgnoreCase("PI")) piCodeIndex = columnIndex;
     if (column.equalsIgnoreCase("Frequency")) frequencyIndex = columnIndex;
 
-    startIndex = endIndex + 1;
     columnIndex++;
   }
 
@@ -143,17 +179,15 @@ void handleRoot() {
         String piCode = "", freqCell = "";
         startIndex = 0, columnIndex = 0;
 
-        while (startIndex < line.length()) {
-          int endIndex = line.indexOf(',', startIndex);
-          if (endIndex == -1) endIndex = line.length();
-          String cell = line.substring(startIndex, endIndex);
+        while (startIndex < (int)line.length()) {
+          String cell;
+          startIndex = csvNext(line, startIndex, cell);
 
           // Extract PI code and Frequency
           if (columnIndex == piCodeIndex) piCode = cell;
           if (columnIndex == frequencyIndex) freqCell = cell;
 
           html += "<td>" + htmlEscape(cell) + "</td>";
-          startIndex = endIndex + 1;
           columnIndex++;
         }
 
@@ -220,7 +254,7 @@ bool handleCreateNewLogbook() {
   }
 
   // Write the header to the new CSV file
-  String header = "Date,Time,Frequency,PI,Signal,Stereo,TA,TP,PTY,ECC,PS,Radiotext\n";
+  String header = "Date,Time,Frequency,PI,Signal,Stereo,TA,TP,PTY,ECC,PS,Radiotext,Long PS\n";
   file.print(header);
 
   file.flush();
@@ -237,6 +271,14 @@ byte addRowToCSV() {
   // Ensure there is at least 150 bytes of free space in SPIFFS before proceeding
   if (SPIFFS.totalBytes() - SPIFFS.usedBytes() < 1024 || logcounter > 1500) {   // A row with a long RT and eRT can exceed 150 bytes, and SPIFFS needs a free page
     return 2;  // Return 2 if insufficient free space is available
+  }
+
+  // Older logbooks have no Long PS column; only add the cell when the header has it
+  bool hasLongPSColumn = false;
+  fs::File check = SPIFFS.open("/logbook.csv", "r");
+  if (check) {
+    hasLongPSColumn = check.readStringUntil('\n').indexOf("Long PS") >= 0;
+    check.close();
   }
 
   // Open the "logbook.csv" file in append mode
@@ -280,11 +322,11 @@ byte addRowToCSV() {
     radioText += " eRT: " + String(radio.rds.enhancedRTtext);
   }
 
-  // Replace commas in the station name and radio text to avoid CSV conflicts
-  String stationName = radio.rds.stationName;
-  String radioTextModified = (scanhold > 4 ? radioText : "");
-  stationName.replace(",", " ");  // Replace commas in station name
-  radioTextModified.replace(",", " ");  // Replace commas in radio text
+  // Quote the station name and radio text where needed so their commas survive. During a DX
+  // scan the radio text is only logged when the hold time gives it a chance to arrive.
+  String stationName = csvField(radio.rds.stationName);
+  String radioTextModified = csvField((scanhold > 4 || !scandxmode) ? radioText : "");
+  String stationNameLong = csvField(radio.rds.hasLongPS ? radio.rds.stationNameLong : "");
 
   // Handle ECC, PTY, TA, TP, and Stereo flag
   String TA = radio.rds.hasTA ? "•" : " ";
@@ -309,7 +351,8 @@ byte addRowToCSV() {
                pty + "," +
                ECC + "," +
                stationName + "," +
-               radioTextModified + "\n";
+               radioTextModified +
+               (hasLongPSColumn ? "," + stationNameLong : "") + "\n";
 
   // Write the row to the file and close it
   if (file.print(row)) {
