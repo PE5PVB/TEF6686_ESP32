@@ -35,6 +35,7 @@ using fs::FS;
 #include "src/splash.h"
 #include "src/audiocues.h"
 #include "src/games.h"
+#include "src/spectrum.h"
 
 #include "src/pins.h"
 
@@ -74,7 +75,6 @@ byte freqPickerCount;
 byte freqPickerSel;
 byte freqPickerBands[5];
 int freqPickerFreqs[5];
-bool freqKeypadEnabled = true;
 bool arsdisplay;
 byte freqInputBand;
 byte freqKeyFocus;
@@ -210,7 +210,7 @@ byte amcodectcount;
 byte amgain;
 byte HighCutLevel;
 byte HighCutOffset;
-byte items[12] = {10, 10, 8, 10, 10, 10, 10, 10, 10, 9, 4, static_cast<byte>(dynamicspi ? 8 : 7)};
+byte items[11] = {10, 10, 8, 10, 10, 10, 10, 10, 10, 9, 7};  // the Device page count is set by BuildMenu()
 byte iMSEQ;
 byte iMSset;
 byte language;
@@ -510,7 +510,6 @@ void setup() {
   if (EEPROM.readByte(EE_BYTE_CHECKBYTE) != EE_CHECKBYTE_VALUE) DefaultSettings();
 
   // An erased or new byte reads 0xFF and means enabled; existing settings are kept.
-  freqKeypadEnabled = EEPROM.readByte(EE_BYTE_FREQ_KEYPAD) != 0;
   // A build with ARS defined in the TFT_eSPI User_Setup keeps working: the panel type
   // defaults to ARS until it is set in the menu (a new byte reads 0xFF).
 #ifdef ARS
@@ -1029,7 +1028,7 @@ static unsigned long attakyVolumeChanged;
 static bool attakyVolumeDirty;
 
 static bool AttakyVolumeHidden() {
-  return screenmute || advancedRDS || afscreen || rdsstatscreen || menu || BWtune || freqkeypadtune || freqBandPicker;
+  return screenmute || advancedRDS || afscreen || rdsstatscreen || menu || BWtune || freqkeypadtune || freqBandPicker || SpectrumCovers();
 }
 
 // The popup covers the modulation meter with its label and scale (x 2..189, y 127..160).
@@ -1179,6 +1178,7 @@ void AttakyKeyEvents() {
 void loop() {
   morseStep();
   wifiPoll();
+  if (SpectrumLoop()) return;                                                                   // Sweep in progress or input taken by the spectrum view
 
   if (wifi && !menu) {
     webserver.handleClient();
@@ -1321,7 +1321,8 @@ void loop() {
     }
 
     if (!scanholdflag) delay(100);
-    radio.getStatus(SStatus, USN, WAM, OStatus, BW, MStatus, CN);
+    bool dxsample = radio.getStatus(SStatus, USN, WAM, OStatus, BW, MStatus, CN);
+    if (spectrumvisible && dxsample) SpectrumDXSample();
 
     if (RabbitearsUser.length() && RabbitearsPassword.length() && radio.rds.region != 0 && radio.rds.correctPI != 0 && frequency >= 8810 && frequency <= 10790 && !(frequency % 10) && ((frequency / 10) % 2)) {
       byte i = (frequency / 10 - 881) / 2;
@@ -1475,7 +1476,7 @@ void loop() {
 
   if ((SStatus / 10 > LowLevelSet) && !LowLevelInit && !BWtune && !freqkeypadtune && !freqBandPicker && !menu && band < BAND_GAP) {
     if (!screenmute && !advancedRDS && !rdsstatscreen && !afscreen) {
-      if (showmodulation) {
+      if (showmodulation && !SpectrumCovers()) {
         tftPrint(ALEFT, "10", 24, 144, ActiveColor, ActiveColorSmooth, 16);
         tftPrint(ALEFT, "30", 54, 144, ActiveColor, ActiveColorSmooth, 16);
         tftPrint(ALEFT, "50", 84, 144, ActiveColor, ActiveColorSmooth, 16);
@@ -1498,8 +1499,10 @@ void loop() {
       }
       tftPrint(ALEFT, "PS:", 3, 193, ActiveColor, ActiveColorSmooth, 16);
       tftPrint(ALEFT, "RT:", 3, 221, ActiveColor, ActiveColorSmooth, 16);
-      tftPrint(ALEFT, "PTY:", 3, 163, ActiveColor, ActiveColorSmooth, 16);
-      if (!showmodulation) tft.drawLine(16, 143, 189, 143, GreyoutColor); else tft.drawLine(16, 143, 189, 143, ActiveColor);
+      if (!SpectrumCovers()) {
+        tftPrint(ALEFT, "PTY:", 3, 163, ActiveColor, ActiveColorSmooth, 16);
+        if (!showmodulation) tft.drawLine(16, 143, 189, 143, GreyoutColor); else tft.drawLine(16, 143, 189, 143, ActiveColor);
+      }
     }
     LowLevelInit = true;
   }
@@ -1507,14 +1510,14 @@ void loop() {
   if ((SStatus / 10 <= LowLevelSet) && band < BAND_GAP) {
     if (LowLevelInit && !BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
       if (!screenmute && !rdsstatscreen && !afscreen && !advancedRDS) {
-        for (byte segments = 0; segments < 87; segments++) {
+        if (!SpectrumCovers()) for (byte segments = 0; segments < 87; segments++) {
           if (segments > 54) {
             if (((segments - 53) % 10) == 0) tft.fillRect(16 + (2 * segments), 141, 2, 2, GreyoutColor);
           } else {
             if (((segments + 1) % 6) == 0) tft.fillRect(16 + (2 * segments), 141, 2, 2, GreyoutColor);
           }
         }
-        if (showmodulation) {
+        if (showmodulation && !SpectrumCovers()) {
           tftPrint(ALEFT, "10", 24, 144, GreyoutColor, BackgroundColor, 16);
           tftPrint(ALEFT, "30", 54, 144, GreyoutColor, BackgroundColor, 16);
           tftPrint(ALEFT, "50", 84, 144, GreyoutColor, BackgroundColor, 16);
@@ -1531,8 +1534,10 @@ void loop() {
         }
         tftPrint(ALEFT, "PS:", 3, 193, GreyoutColor, BackgroundColor, 16);
         tftPrint(ALEFT, "RT:", 3, 221, GreyoutColor, BackgroundColor, 16);
-        tftPrint(ALEFT, "PTY:", 3, 163, GreyoutColor, BackgroundColor, 16);
-        tft.drawLine(16, 143, 189, 143, GreyoutColor);
+        if (!SpectrumCovers()) {
+          tftPrint(ALEFT, "PTY:", 3, 163, GreyoutColor, BackgroundColor, 16);
+          tft.drawLine(16, 143, 189, 143, GreyoutColor);
+        }
         drawIcon(68, 5, RDSLogo, 35, 22, GreyoutColor);
       }
       modLevelForceRedraw = true;
@@ -1572,6 +1577,7 @@ void loop() {
   }
   }
 
+  if (SpectrumLoopEnd()) return;                                                                // The spectrum view handles its own keys
   if (keylock) KeyLockInput();                                                                  // Swallows every local input but MODE + BAND
 
   if (rotary == -1 && !keylock) {
@@ -1737,7 +1743,7 @@ void loop() {
 void GetData() {
   if (!afscreen && !rdsstatscreen) ShowSignalLevel();
   if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu && !rdsstatscreen) showPS();
-  if (band > BAND_GAP && !BWtune && !freqkeypadtune && !freqBandPicker && !menu && !screenmute) EibiShow();
+  if (band > BAND_GAP && !BWtune && !freqkeypadtune && !freqBandPicker && !menu && !screenmute && !spectrumvisible) EibiShow();
 
   if (band < BAND_GAP && !BWtune && !freqkeypadtune && !freqBandPicker && !menu) {
     if (advancedRDS && !afscreen && !rdsstatscreen && !screenmute) ShowAdvancedRDS();
@@ -2741,7 +2747,13 @@ void BWButtonPress() {
     if (scandxmode) {
       unsigned long counterold = millis();
       unsigned long counter = millis();
-      while (ReadButton(BWBUTTON) == LOW && counter - counterold <= 1000) counter = millis();
+      while (ReadButton(BWBUTTON) == LOW && counter - counterold <= 1000) {
+        counter = millis();
+        if (ReadButton(MODEBUTTON) == LOW) {                                                   // BW + MODE: the spectrum plot of the scan
+          SpectrumDXShow();
+          return;
+        }
+      }
 
       if (counter - counterold < 1000) {
         ShowFreq(5);
@@ -2755,7 +2767,10 @@ void BWButtonPress() {
         if (!screenmute) drawIcon(249, 4, Speaker, 28, 24, GreyoutColor);
         unsigned long counterold = millis();
         unsigned long counter = millis();
-        while (ReadButton(BWBUTTON) == LOW && counter - counterold <= 1000) counter = millis();
+        while (ReadButton(BWBUTTON) == LOW && counter - counterold <= 1000) {
+          counter = millis();
+          if (ReadButton(MODEBUTTON) == LOW && SpectrumOpen()) return;                          // BW + MODE: spectrum view
+        }
 
         if (counter - counterold < 1000) {
           BWSelectorOpen();
@@ -2834,6 +2849,14 @@ void ModeButtonPress() {
   if (seek) radio.setUnMute();
   seek = false;
   if (scandxmode) {
+    unsigned long chord = millis();
+    while (ReadButton(MODEBUTTON) == LOW && millis() - chord < 500) {
+      if (ReadButton(BWBUTTON) == LOW) {                                                       // MODE + BW: the spectrum plot of the scan
+        SpectrumDXShow();
+        return;
+      }
+      delay(1);
+    }
     ShowFreq(5);
     ShowFreq(0);
   } else {
@@ -2860,6 +2883,7 @@ void ModeButtonPress() {
         unsigned long counter = millis();
         while (ReadButton(MODEBUTTON) == LOW && counter - counterold <= 1000) {
           counter = millis();
+          if (ReadButton(BWBUTTON) == LOW && SpectrumOpen()) return;                            // MODE + BW: spectrum view
           if (ReadButton(BANDBUTTON) == LOW) {                                                 // MODE + BAND: key lock (discussion #353)
             KeyLockToggle();
             return;
@@ -3606,7 +3630,7 @@ void ShowSignalLevel() {
   US = SAvg5 / 10;
 
   if (!screenmute) {
-    if (millis() - SNRupdatetimer >= TIMER_SNR_TIMER) {
+    if (!SpectrumCovers() && millis() - SNRupdatetimer >= TIMER_SNR_TIMER) {
       SNRupdatetimer = millis();
       if (!advancedRDS) {
         if (CN > (CNold + 1) || CN < (CNold - 1)) {
@@ -3646,7 +3670,7 @@ void ShowSignalLevel() {
 
     static int DisplayedSignalSegments = 0;
 
-    if (SStatusprint > (SStatusold + 3) || SStatusprint < (SStatusold - 3)) {
+    if (!SpectrumCovers() && (SStatusprint > (SStatusold + 3) || SStatusprint < (SStatusold - 3))) {
       if (advancedRDS) {
         tftReplace(ARIGHT, String(SStatusold / 10) + "." + String(abs(SStatusold % 10)),
                    String(SStatusprint / 10) + "." + String(abs(SStatusprint % 10)),
@@ -3869,6 +3893,7 @@ void ShowBW() {
 }
 
 void ShowModLevel() {
+  if (SpectrumCovers()) return;
 #ifdef ATTAKY
   if (attakyVolumeShown != 0) return;                                                           // The volume popup covers the meter
 #endif
@@ -4182,7 +4207,7 @@ void doSquelch() {
     SquelchSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
     SquelchSprite.fillSprite(BackgroundColor);
     SquelchSprite.drawString("PI", 0, 0);
-    SquelchSprite.pushSprite(223, 147);
+    if (!SpectrumCovers()) SquelchSprite.pushSprite(223, 147);
     SquelchSprite.unloadFont();
     pishown = true;
     Squelchold = -3;
@@ -4190,7 +4215,7 @@ void doSquelch() {
     pishown = false;
     Squelchold = -2;                                                                            // Bring the normal squelch indication back
     if (autosquelch && mainscreen) {
-      tft.fillRect(223, 147, 27, 19, BackgroundColor);
+      if (!SpectrumCovers()) tft.fillRect(223, 147, 27, 19, BackgroundColor);
       showAutoSquelch(true);
     }
   }
@@ -4258,7 +4283,7 @@ void doSquelch() {
           } else {
             SquelchSprite.drawString(String(SquelchShow), 0, 0);
           }
-          SquelchSprite.pushSprite(223, 147);
+          if (!SpectrumCovers()) SquelchSprite.pushSprite(223, 147);
           Squelchold = Squelch;
         }
       }
@@ -4307,7 +4332,7 @@ void doSquelch() {
             } else {
               SquelchSprite.drawString(String(SquelchShow), 0, 0);
             }
-            SquelchSprite.pushSprite(223, 147);
+            if (!SpectrumCovers()) SquelchSprite.pushSprite(223, 147);
             Squelchold = Squelch;
           }
         }
@@ -5230,7 +5255,6 @@ void MuteScreen(bool setting) {
 }
 
 void DefaultSettings() {
-  EEPROM.writeByte(EE_BYTE_FREQ_KEYPAD, 1);
   EEPROM.writeByte(EE_BYTE_ARS_DISPLAY, 0);
   for (byte i = 0; i < 30; i++) {  // empty halls of fame
     EEPROM.writeByte(EE_SNAKE_SCORES + i, 0xFF);
@@ -5647,7 +5671,6 @@ void cancelDXScan() {
 
 void endMenu() {
   CancelSetupMenu();
-  EEPROM.writeByte(EE_BYTE_FREQ_KEYPAD, freqKeypadEnabled);
   radio.clearRDS(fullsearchrds);
   menu = false;
   menuopen = false;
@@ -5806,6 +5829,7 @@ void startFMDXScan() {
   scantimer = millis();
   scandxmode = true;
   ShowTuneMode();
+  SpectrumDXStart();
   if (XDRGTKUSB || XDRGTKTCP) DataPrint("J1\n");
 }
 

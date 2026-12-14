@@ -1,4 +1,5 @@
 #include "rds.h"
+#include "spectrum.h"
 #include "constants.h"
 #include "rtc_rx8010.h"
 #include <TimeLib.h>
@@ -344,7 +345,7 @@ void readRds() {
             PSSprite.pushSprite(36, advancedRDS ? 72 : 185);
           }
 
-          tftPrint(ALEFT, PTYold, 34, advancedRDS ? 109 : 163,
+          if (!SpectrumCovers()) tftPrint(ALEFT, PTYold, 34, advancedRDS ? 109 : 163,
                    RDSDropoutColor, RDSDropoutColorSmooth, 16);
 
         }
@@ -400,7 +401,7 @@ void readRds() {
             PSSprite.pushSprite(36, advancedRDS ? 72 : 185);
           }
 
-          tftPrint(ALEFT, PTYold, 34, advancedRDS ? 109 : 163,
+          if (!SpectrumCovers()) tftPrint(ALEFT, PTYold, 34, advancedRDS ? 109 : 163,
                    RDSColor, RDSColorSmooth, 16);
 
           if (!advancedRDS) {
@@ -636,9 +637,9 @@ void showPTY() {
         }
       } else {
         if (!RDSstatus) {
-          tftReplace(ALEFT, PTYold, PTYString, 34, 163, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
+          if (!SpectrumCovers()) tftReplace(ALEFT, PTYold, PTYString, 34, 163, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
         } else {
-          tftReplace(ALEFT, PTYold, PTYString, 34, 163, RDSColor, RDSColorSmooth, BackgroundColor, 16);
+          if (!SpectrumCovers()) tftReplace(ALEFT, PTYold, PTYString, 34, 163, RDSColor, RDSColorSmooth, BackgroundColor, 16);
         }
       }
     }

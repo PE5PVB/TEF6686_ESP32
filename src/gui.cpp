@@ -1,4 +1,5 @@
 #include "gui.h"
+#include "spectrum.h"
 #include "constants.h"
 #include "audiocues.h"
 #include "eibi.h"
@@ -1799,6 +1800,16 @@ void ShowOneLine(byte position, byte item, bool selected) {
           FullLineSprite.drawString(EibiSeason(), 298, 2);
           break;
 
+        case DISPLAYSETTINGS:
+          FullLineSprite.setTextDatum(TL_DATUM);
+          FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
+          FullLineSprite.drawString(removeNewline(textUI(85)), 6, 2);
+
+          FullLineSprite.setTextDatum(TR_DATUM);
+          FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+          FullLineSprite.drawString(FreqFont[freqfont], 298, 2);
+          break;
+
         case RDSSETTINGS:
           FullLineSprite.setTextDatum(TL_DATUM);
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
@@ -2906,6 +2917,15 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString(EibiSeason(), 73, 15);
           break;
 
+        case DISPLAYSETTINGS:
+          PSSprite.setTextDatum(TC_DATUM);
+          PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
+          PSSprite.drawString(shortLine(removeNewline(textUI(85))), 75, 1);
+
+          PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+          PSSprite.drawString(FreqFont[freqfont], 75, 15);
+          break;
+
         case RDSSETTINGS:
           PSSprite.setTextDatum(TC_DATUM);
           PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
@@ -3127,10 +3147,10 @@ void showFreqBandPicker() {
   tftPrint(ACENTER, textUI(184), 160, FREQPICKER_HINT_Y, SecondaryColor, SecondaryColorSmooth, 16);
 }
 
-static byte ScreenItemCount();
+static byte DeviceItemCount();
 
 void BuildMenu() {
-  items[SCREENSETTINGS] = ScreenItemCount();                                                   // touch calibration only with a resistive touch panel
+  items[DEVICESETTINGS] = DeviceItemCount();                                                   // Touch rows only on a touch model, SPI speed only where supported
   advancedRDS = false;
   BWtune = false;
 
@@ -3546,6 +3566,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
         case ITEM7: return CueMenuChoice(unit, sizeof(unitString) / sizeof(unitString[0]));
         case ITEM8: return CueMenuToggle(showclock);
         case ITEM9: return CueMenuChoice(CurrentTheme, sizeof(Theme) / sizeof(Theme[0]));
+        case ITEM10: return CueMenuChoice(freqfont, sizeof(FreqFont) / sizeof(FreqFont[0]));
       }
       break;
     case RDSSETTINGS:
@@ -4132,6 +4153,19 @@ void MenuUpDown(bool dir) {
             showMenuOpenTouchButtons();
             break;
 
+          case ITEM10:
+            if (dir) {
+              freqfont ++;
+              if (freqfont > sizeof(FreqFont) / sizeof(FreqFont[0]) - 1) freqfont = 0;
+            } else {
+              freqfont --;
+              if (freqfont > sizeof(FreqFont) / sizeof(FreqFont[0]) - 1) freqfont = sizeof(FreqFont) / sizeof(FreqFont[0]) - 1;
+            }
+
+            OneBigLineSprite.drawString(FreqFont[freqfont], 135, 0);
+            OneBigLineSprite.pushSprite(24, 118);
+            showMenuOpenTouchButtons();
+            break;
         }
         break;
 
@@ -4924,7 +4958,6 @@ void DoMenu() {
   if (!menuopen) {
     int child = -1;
     if (menupage == MAINSETTINGS && menuitem == 0) child = DEVICESETTINGS;
-    if (menupage == DISPLAYSETTINGS && menuitem == 9) child = SCREENSETTINGS;
     if (child >= 0) {
       cueOpen();
       menupage = child;
@@ -5383,6 +5416,12 @@ void DoMenu() {
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
+          case ITEM10:
+            Infoboxprint(textUI(85));
+
+            OneBigLineSprite.drawString(FreqFont[freqfont], 135, 0);
+            OneBigLineSprite.pushSprite(24, 118);
+            break;
         }
         break;
 
@@ -6242,64 +6281,63 @@ static byte setupValue;
 static bool meterCalibrationActive;
 
 bool IsSetupPage(byte page) {
-  return page == SCREENSETTINGS || page == DEVICESETTINGS;
+  return page == DEVICESETTINGS;
 }
 int SetupMenuTitle(byte page) {
-  if (page == SCREENSETTINGS) return 337;
   if (page == DEVICESETTINGS) return 335;
   return 189 + page - 1;
 }
-// Screen: frequency font, 180 degree flip, frequency keypad, touch calibration (touch model only).
-// Device: hardware model, reverse encoder, optical encoder, invert colours,
-//         ARS display, analog meter full scale, factory reset.
-static byte ScreenItemCount() {
+// Device: hardware model, reverse encoder, optical encoder, invert colours, 180 degree flip,
+//         ARS display, analog meter full scale, touch calibration (resistive touch model),
+//         factory reset, SPI speed (when dynamic).
+enum DeviceRowId { DEV_MODEL, DEV_REVERSE, DEV_OPTICAL, DEV_INVERT, DEV_FLIP, DEV_ARS, DEV_METER, DEV_CALIBRATE, DEV_RESET, DEV_SPI, DEV_NONE };
+static byte DeviceRow(byte item) {                       // Row id of the n-th row on the page, DEV_NONE past the end
+  static const byte rows[] = {DEV_MODEL, DEV_REVERSE, DEV_OPTICAL, DEV_INVERT, DEV_FLIP, DEV_ARS, DEV_METER, DEV_CALIBRATE, DEV_RESET, DEV_SPI};
+  for (byte r : rows) {
 #ifdef ATTAKY
-  return 3;                                                                                    // The capacitive panel needs no calibration
+    if (r == DEV_CALIBRATE) continue;                                                          // The capacitive panel needs no calibration
 #else
-  return hardwaremodel == PORTABLE_TOUCH_ILI9341 ? 4 : 3;
+    if (r == DEV_CALIBRATE && hardwaremodel != PORTABLE_TOUCH_ILI9341) continue;
 #endif
+    if (r == DEV_SPI && !dynamicspi) continue;                                                 // Dynamic SPI speed only on hardware that supports it
+    if (item == 0) return r;
+    item--;
+  }
+  return DEV_NONE;
 }
 static byte DeviceItemCount() {
-  return dynamicspi ? 8 : 7;                                                                   // Dynamic SPI speed only on hardware that supports it
+  byte n = 0;
+  while (DeviceRow(n) != DEV_NONE) n++;
+  return n;
 }
 static bool SetupIsAction(byte page, byte item) {        // yes / no prompts
-  return (page == SCREENSETTINGS && item == 3) || (page == DEVICESETTINGS && item == 6);
+  return page == DEVICESETTINGS && (DeviceRow(item) == DEV_CALIBRATE || DeviceRow(item) == DEV_RESET);
 }
 int SetupMenuLabel(byte page, byte item) {
   if (page == MAINSETTINGS && item == 0) return 334;
-  if (page == DISPLAYSETTINGS && item == 9) return 336;
-  const int screen[] = {85, 340, 331, 283};
-  const int device[] = {108, 338, 339, 341, 350, 342, 343, 81};
-  if (page == SCREENSETTINGS && item < ScreenItemCount()) return screen[item];
-  if (page == DEVICESETTINGS && item < DeviceItemCount()) return device[item];
+  static const int device[] = {108, 338, 339, 341, 340, 350, 342, 283, 343, 81};
+  if (page == DEVICESETTINGS && DeviceRow(item) != DEV_NONE) return device[DeviceRow(item)];
   return 0;
 }
 static byte SetupCurrentValue(byte page, byte item) {
-  if (page == SCREENSETTINGS) {
-    switch (item) {
-      case 0: return freqfont;
-      case 1: return displayflip;
-      case 2: return freqKeypadEnabled;
-    }
-  }
   if (page == DEVICESETTINGS) {
-    switch (item) {
-      case 0: return hardwaremodel;
-      case 1: return rotarymode;
-      case 2: return optenc;
-      case 3: return invertdisplay;
-      case 4: return arsdisplay;
-      case 7: return spispeed;
+    switch (DeviceRow(item)) {
+      case DEV_MODEL: return hardwaremodel;
+      case DEV_REVERSE: return rotarymode;
+      case DEV_OPTICAL: return optenc;
+      case DEV_INVERT: return invertdisplay;
+      case DEV_FLIP: return displayflip;
+      case DEV_ARS: return arsdisplay;
+      case DEV_SPI: return spispeed;
     }
   }
   return 0;
 }
 static String SetupValueText(byte page, byte item, byte value) {
-  if (page == SCREENSETTINGS && item == 0) return FreqFont[value];
-  if (page == DEVICESETTINGS && item == 0) return textUI(109 + value);
+  if (page == DEVICESETTINGS && DeviceRow(item) == DEV_MODEL) return textUI(109 + value);
   if (SetupIsAction(page, item)) return textUI(value ? 345 : 344);
-  if (page == DEVICESETTINGS && item == 5) return textUI(349);
-  if (page == DEVICESETTINGS && item == 7) {
+  if (page == DEVICESETTINGS && DeviceRow(item) == DEV_METER) return textUI(349);
+  if (page == DEVICESETTINGS && DeviceRow(item) == DEV_SPI) {
     if (value == SPI_SPEED_AUTO) return textUI(86);
     if (value == SPI_SPEED_DEFAULT) return String(textUI(204)) + " " + String(SPI_FREQUENCY / 1000000, DEC) + " MHz";
     return String(value * 10, DEC) + " MHz";
@@ -6307,7 +6345,7 @@ static String SetupValueText(byte page, byte item, byte value) {
   return textUI(value ? 31 : 30);
 }
 String SetupMenuValue(byte page, byte item) {
-  if (!IsSetupPage(page) || SetupIsAction(page, item) || (page == DEVICESETTINGS && item == 5)) return "";
+  if (!IsSetupPage(page) || SetupIsAction(page, item) || DeviceRow(item) == DEV_METER) return "";
   return SetupValueText(page, item, SetupCurrentValue(page, item));
 }
 static void DrawSetupValue() {
@@ -6367,9 +6405,8 @@ void DrawTouchCalibrationScreen() {
   DrawSetupTitle(textUI(282), 120, ActiveColor, ActiveColorSmooth);
 }
 static byte SetupValueCount() {
-  if (menupage == SCREENSETTINGS && menuitem == 0) return sizeof(FreqFont) / sizeof(FreqFont[0]);
-  if (menupage == DEVICESETTINGS && menuitem == 0) return RADIO_HARDWARE_CNT;
-  if (menupage == DEVICESETTINGS && menuitem == 7) return SPI_SPEED_COUNT;
+  if (DeviceRow(menuitem) == DEV_MODEL) return RADIO_HARDWARE_CNT;
+  if (DeviceRow(menuitem) == DEV_SPI) return SPI_SPEED_COUNT;
   return 2;
 }
 static void CueSetupValue() {
@@ -6385,10 +6422,10 @@ void OpenSetupMenu() {
   tft.pushImage(13, 30, 292, 170, CurrentTheme == 7 ? popupbackground_wo : popupbackground);
   showMenuOpenTouchButtons();
   int label = SetupMenuLabel(menupage, menuitem);
-  if (menupage == SCREENSETTINGS && menuitem == 3) label = 346;
-  if (menupage == DEVICESETTINGS && menuitem == 6) label = 347;
+  if (DeviceRow(menuitem) == DEV_CALIBRATE) label = 346;
+  if (DeviceRow(menuitem) == DEV_RESET) label = 347;
   SetupPrompt(label);
-  if (menupage == DEVICESETTINGS && menuitem == 5) {
+  if (DeviceRow(menuitem) == DEV_METER) {
     meterCalibrationActive = true;
     analogWrite(SMETERPIN, 511);
   }
@@ -6414,36 +6451,31 @@ void AcceptSetupMenu() {
     BuildMenu();
     return;
   }
-  if (menupage == SCREENSETTINGS) {
-    switch (menuitem) {
-      case 0: freqfont = setupValue; break;
-      case 1: ApplyScreenFlip(setupValue); break;
-      case 2: freqKeypadEnabled = setupValue; break;
-      case 3:
-        if (setupValue && hardwaremodel == PORTABLE_TOUCH_ILI9341) RunTouchCalibration();
-        break;
-    }
-  } else if (menupage == DEVICESETTINGS) {
-    switch (menuitem) {
-      case 0: hardwaremodel = setupValue; break;
-      case 1:
+  if (menupage == DEVICESETTINGS) {
+    switch (DeviceRow(menuitem)) {
+      case DEV_MODEL: hardwaremodel = setupValue; break;
+      case DEV_REVERSE:
         rotarymode = setupValue;
         EEPROM.writeByte(EE_BYTE_ROTARYMODE, rotarymode);
         EEPROM.commit();
         break;
-      case 2:
+      case DEV_OPTICAL:
         optenc = setupValue;
         EEPROM.writeByte(EE_BYTE_OPTENC, optenc);
         EEPROM.commit();
         break;
-      case 3:
+      case DEV_INVERT:
         invertdisplay = setupValue;
         tft.invertDisplay(!invertdisplay);
         EEPROM.writeByte(EE_BYTE_INVERTDISPLAY, invertdisplay);
         EEPROM.commit();
         break;
-      case 4: ApplyArsDisplay(setupValue); break;
-      case 7:
+      case DEV_FLIP: ApplyScreenFlip(setupValue); break;
+      case DEV_ARS: ApplyArsDisplay(setupValue); break;
+      case DEV_CALIBRATE:
+        if (setupValue && hardwaremodel == PORTABLE_TOUCH_ILI9341) RunTouchCalibration();
+        break;
+      case DEV_SPI:
         spispeed = setupValue;
 #ifdef DYNAMIC_SPI_SPEED
         if (spispeed == SPI_SPEED_DEFAULT) {
@@ -6457,7 +6489,7 @@ void AcceptSetupMenu() {
         EEPROM.writeByte(EE_BYTE_SPISPEED, spispeed);
         EEPROM.commit();
         break;
-      case 6:
+      case DEV_RESET:
         if (setupValue) {
           SetupPrompt(348);
           WaitSetupControlsReleased();
@@ -6479,10 +6511,9 @@ void BackSetupMenu() {
   if (menuopen) {
     menuopen = false;
   } else {
-    byte parent = menupage == SCREENSETTINGS ? DISPLAYSETTINGS : MAINSETTINGS;
-    menuitem = menupage == SCREENSETTINGS ? 9 : 0;
-    menuoption = ITEM1 + menuitem * ITEM_GAP;
-    menupage = parent;
+    menuitem = 0;
+    menuoption = ITEM1;
+    menupage = MAINSETTINGS;
     submenu = true;
   }
   BuildMenu();
