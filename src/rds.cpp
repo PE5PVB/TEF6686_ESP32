@@ -321,7 +321,9 @@ void readRds() {
   if (!screenmute && !afscreen) {
     if (!RDSstatus) {
       // --- RDS dropout (lost signal) ---
-      if (radio.rds.piLocked && !dropout) {
+      // A memory channel carries its stored PI in correctPI before anything is received; the
+      // dropout must start for it as well, or the memory search by PI never runs (issue #990).
+      if ((radio.rds.piLocked || radio.rds.correctPI != 0) && !dropout) {
         if (!rdsstatscreen) {
           if (radio.rds.region == 0) {
             tftPrint(ACENTER, PIold, 275, advancedRDS ? 77 : 189,
