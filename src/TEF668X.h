@@ -713,7 +713,7 @@ typedef struct _afb_ {
   uint8_t   count;
 } afb_;
 
-#define EON_MAP_MAX 18                                                                          // HF > MF pairs kept per network for the full mapping view (discussion #779)
+#define EON_MAP_MAX 48                                                                          // HF > MF pairs kept per network for the full mapping view (discussion #779); 4 bytes each
 
 typedef struct _eon_ {
   uint16_t  mappedfreq;
