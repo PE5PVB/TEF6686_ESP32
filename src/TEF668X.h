@@ -703,7 +703,7 @@ typedef struct _af_ {
   bool same;
 } af_;
 
-#define AFB_LISTS 12                                                                            // AF method B lists kept for the full list view (discussion #987)
+#define AFB_LISTS 50                                                                            // AF method B lists kept for the full list view (discussion #987); 38 bytes each
 #define AFB_PER_LIST 16
 
 typedef struct _afb_ {
