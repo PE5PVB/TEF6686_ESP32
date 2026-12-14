@@ -3,7 +3,7 @@
 
 // [number of languages][number of texts]
 
-static const char* const myLanguage[23][358] PROGMEM = {
+static const char* const myLanguage[23][360] PROGMEM = {
   { "English", // English
     "Rotary direction changed", // 1
     "Please release button", // 2
@@ -361,7 +361,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Download failed", // 354
     "PI squelch", // 355
     "EON TA switch", // 356
-    "Fixed" // 357
+    "Fixed", // 357
+    "Scanning spectrum", "Free" // 358-359
   },
 
   { "Nederlands", // Dutch
@@ -721,7 +722,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Download mislukt", // 354
     "PI-squelch", // 355
     "EON TA-omschakeling", // 356
-    "Vast" // 357
+    "Vast", // 357
+    "Spectrum scannen", "Vrij" // 358-359
   },
 
   { "Polski", // Polish
@@ -1081,7 +1083,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Błąd pobierania", // 354
     "Blokada PI", // 355
     "Przełączanie EON TA", // 356
-    "Stały" // 357
+    "Stały", // 357
+    "Skanowanie widma", "Wolne" // 358-359
   },
 
   { "Hrvatski", // Croatian
@@ -1441,7 +1444,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Preuzimanje neuspjelo", // 354
     "PI squelch", // 355
     "EON TA prebacivanje", // 356
-    "Fiksno" // 357
+    "Fiksno", // 357
+    "Skeniranje spektra", "Slobodno" // 358-359
   },
 
   { "Ελληνικά", // Greek
@@ -1726,8 +1730,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Εύρος", // 279
     "Πλήρης", // 280
     "Αναμονή μόνο σε\nυπάρξη σήματος", // 281
-    "Πιέστε την επισημασμένη\nγωνία για βαθμονόμηση", // 282
-    "της οθόνης αφής", // 283
+    "Πιέστε την επισημασμένη\nγωνία", // 282
+    "Βαθμονόμηση οθόνης αφής", // 283
     "Κρατήστε το BW για\nδιακοπή της DX σάρωσης", // 284
     "Επιλογή εύρους μπάντας", // 285
     "Το βιβλίο καταγραφών σας", // 286
@@ -1786,7 +1790,7 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Οπτικός κωδικοποιητής", // 339
     "Περιστροφή 180°", // 340
     "Αντιστροφή χρωμάτων", // 341
-    "Αναλογικό όργανο", // 342
+    "Αναλογικός μετρητής", // 342
     "Εργοστασιακή επαναφορά", // 343
     "Όχι", // 344
     "Ναι", // 345
@@ -1801,7 +1805,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Η λήψη απέτυχε", // 354
     "PI squelch", // 355
     "Εναλλαγή EON TA", // 356
-    "Σταθερό" // 357
+    "Σταθερό", // 357
+    "Σάρωση φάσματος", "Ελεύθερη" // 358-359
   },
 
   { "Română", // Romanian
@@ -2161,7 +2166,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Descărcare eșuată", // 354
     "Squelch PI", // 355
     "Comutare EON TA", // 356
-    "Fix" // 357
+    "Fix", // 357
+    "Scanare spectru", "Liber" // 358-359
   },
 
   { "Deutsch", // German
@@ -2521,7 +2527,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Download fehlgeschlagen", // 354
     "PI-Rauschsperre", // 355
     "EON TA-Umschaltung", // 356
-    "Fest" // 357
+    "Fest", // 357
+    "Spektrum scannen", "Frei" // 358-359
   },
 
   { "Čeština", // Czech
@@ -2881,7 +2888,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Stahování selhalo", // 354
     "PI squelch", // 355
     "Přepínání EON TA", // 356
-    "Pevná" // 357
+    "Pevná", // 357
+    "Skenování spektra", "Volné" // 358-359
   },
 
   { "Magyar", // Hungarian
@@ -3241,7 +3249,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Letöltés sikertelen", // 354
     "PI zajzár", // 355
     "EON TA átkapcsolás", // 356
-    "Rögzített" // 357
+    "Rögzített", // 357
+    "Spektrum pásztázása", "Szabad" // 358-359
   },
 
   { "Français", // French
@@ -3601,7 +3610,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Échec du téléchargement", // 354
     "Squelch PI", // 355
     "Commutation EON TA", // 356
-    "Fixe" // 357
+    "Fixe", // 357
+    "Balayage du spectre", "Libre" // 358-359
   },
 
   { "Български", // Bulgarian
@@ -3961,7 +3971,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Неуспешно изтегляне", // 354
     "PI сквич", // 355
     "EON TA превключване", // 356
-    "Фиксирано" // 357
+    "Фиксирано", // 357
+    "Сканиране на спектъра", "Свободно" // 358-359
   },
 
   { "Русский", // Russian
@@ -4321,7 +4332,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Ошибка загрузки", // 354
     "PI шумодав", // 355
     "Переключение EON TA", // 356
-    "Фикс." // 357
+    "Фикс.", // 357
+    "Обзор спектра", "Свободно" // 358-359
   },
 
   { "Українська", // Ukranian
@@ -4681,7 +4693,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Помилка завантаження", // 354
     "PI затихання", // 355
     "Перемикання EON TA", // 356
-    "Фіксований" // 357
+    "Фіксований", // 357
+    "Огляд спектра", "Вільно" // 358-359
   },
 
   { "Italiano", // Italian
@@ -5041,7 +5054,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Download fallito", // 354
     "Squelch PI", // 355
     "Commutazione EON TA", // 356
-    "Fisso" // 357
+    "Fisso", // 357
+    "Scansione spettro", "Libera" // 358-359
   },
 
   { "Simplified Chinese", // Simplified Chinese
@@ -5401,7 +5415,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "下载失败", // 354
     "PI 静噪", // 355
     "EON TA 切换", // 356
-    "固定" // 357
+    "固定", // 357
+    "扫描频谱", "自由" // 358-359
   },
 
   { "Norsk", // Norwegian
@@ -5761,7 +5776,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Nedlasting mislyktes", // 354
     "PI squelch", // 355
     "EON TA-bytte", // 356
-    "Fast" // 357
+    "Fast", // 357
+    "Skanner spektrum", "Fri" // 358-359
   },
 
   { "Español", // Spanish
@@ -6121,7 +6137,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Descarga fallida", // 354
     "Squelch PI", // 355
     "Conmutación EON TA", // 356
-    "Fijo" // 357
+    "Fijo", // 357
+    "Barrido de espectro", "Libre" // 358-359
   },
 
   { "Português", // Portuguese
@@ -6481,7 +6498,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Falha no download", // 354
     "Squelch PI", // 355
     "Comutação EON TA", // 356
-    "Fixo" // 357
+    "Fixo", // 357
+    "Varrimento do espectro", "Livre" // 358-359
   },
 
   { "Srpski", // Serbian
@@ -6841,7 +6859,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Preuzimanje neuspelo", // 354
     "PI squelch", // 355
     "EON TA prebacivanje", // 356
-    "Fiksno" // 357
+    "Fiksno", // 357
+    "Skeniranje spektra", "Slobodno" // 358-359
   },
 
   { "Suomi", // Finnish
@@ -7201,7 +7220,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Lataus epäonnistui", // 354
     "PI squelch", // 355
     "EON TA -vaihto", // 356
-    "Kiinteä" // 357
+    "Kiinteä", // 357
+    "Spektrin haku", "Vapaa" // 358-359
   },
 
   { "Dansk", // Danish
@@ -7561,7 +7581,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Download mislykkedes", // 354
     "PI squelch", // 355
     "EON TA-skift", // 356
-    "Fast" // 357
+    "Fast", // 357
+    "Scanner spektrum", "Fri" // 358-359
   },
 
   { "Svenska", // Swedish
@@ -7921,7 +7942,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Hämtning misslyckades", // 354
     "PI brusspärr", // 355
     "EON TA-växling", // 356
-    "Fast" // 357
+    "Fast", // 357
+    "Skannar spektrum", "Fri" // 358-359
   },
 
   { "Gaeilge", // Irish
@@ -8281,7 +8303,8 @@ static const char* const myLanguage[23][358] PROGMEM = {
     "Theip ar an íoslódáil", // 354
     "Scuailse PI", // 355
     "Athrú EON TA", // 356
-    "Socraithe" // 357
+    "Socraithe", // 357
+    "Speictream á scanadh", "Saor" // 358-359
   }
 };
 #endif

@@ -4,7 +4,6 @@
 
 // Direct frequency entry screen: a preview line, five band buttons and a 4 x 4 keypad.
 // Works with touch, the rotary encoder (focus + button), the DP-666 keypad and MODE.
-extern bool freqKeypadEnabled;          // false: digits hidden, band buttons + X + OK only
 extern byte freqInputBand;              // band the entered number is interpreted in
 extern byte freqKeyFocus;               // 0..4 band buttons, 5..20 keypad cells
 extern const byte freqInputBands[5];
@@ -14,7 +13,7 @@ static const char* const freqInputKeys[16] = {"1", "2", "3", "X", "4", "5", "6",
 inline bool FreqInputControlVisible(byte focus) {
   if (focus < 5) return true;
   byte key = focus - 5;
-  return key < 16 && freqInputKeys[key][0] && (freqKeypadEnabled || key == 3 || key == 15);
+  return key < 16 && freqInputKeys[key][0];
 }
 struct FreqInputRect {
   int x, y, w, h;

@@ -1,4 +1,5 @@
 #include "touch.h"
+#include "spectrum.h"
 #include "constants.h"
 #include <EEPROM.h>
 
@@ -10,6 +11,10 @@ void doTouchEvent(uint16_t x, uint16_t y) {
   }
   if (keylock) {                                                                                // Front panel locked (discussion #353)
     KeyLockFlash();
+    return;
+  }
+  if (spectrumvisible) {
+    SpectrumTouch(x, y);
     return;
   }
   if (seek) radio.setUnMute();
@@ -165,7 +170,7 @@ void doTouchEvent(uint16_t x, uint16_t y) {
         return;
       } else if (x > 60 && x < 240 && y > 40 && y < 100) {
         touchrepeat = false;
-        if (tunemode == TUNE_MEM || !freqKeypadEnabled) {
+        if (tunemode == TUNE_MEM) {
           doBandToggle();
         } else {
           OpenFreqInput(0);
