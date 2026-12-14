@@ -2,6 +2,7 @@
 #define GUI_H
 
 #include <Arduino.h>
+#include "pins.h"
 #include "frequency_input.h"
 #include <TFT_eSPI.h>
 #include "tft_panel.h"
@@ -9,8 +10,6 @@
 #include "WiFiConnect.h"
 #include "menugraphics.h"
 
-#define SMETERPIN       27
-#define CONTRASTPIN     2
 
 extern bool advancedRDS;
 extern bool afmethodBold;

@@ -333,7 +333,7 @@ boolean WiFiConnect::startConfigurationPortal(int8_t cancelPin) {
   /* Wait for cancel button to be released before entering the loop
      (it was likely just pressed to enter this menu item) */
   if (cancelPin >= 0) {
-    while (digitalRead(cancelPin) == LOW) delay(10);
+    while (ReadButton(cancelPin) == LOW) delay(10);
     delay(200);
   }
 
@@ -353,9 +353,9 @@ boolean WiFiConnect::startConfigurationPortal(int8_t cancelPin) {
     }
 
     /* Cancel portal when the button is pressed */
-    if (cancelPin >= 0 && digitalRead(cancelPin) == LOW) {
+    if (cancelPin >= 0 && ReadButton(cancelPin) == LOW) {
       delay(50);  // debounce
-      if (digitalRead(cancelPin) == LOW) break;
+      if (ReadButton(cancelPin) == LOW) break;
     }
 
     yield();

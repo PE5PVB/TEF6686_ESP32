@@ -2,6 +2,10 @@
 #include "Tuner_Patch_Lithio_V102_p224.h"
 #include "Tuner_Patch_Lithio_V205_p512.h"
 #include <Wire.h>
+#include "config.h"
+#ifdef ATTAKY
+#include "attaky.h"
+#endif
 
 #define TEF_I2C_ADDR     0x64   // most modules
 #define TEF_I2C_ADDR_ALT 0x65   // some modules, see discussion #820
@@ -178,7 +182,11 @@ void Tuner_Patch(byte TEF) {
 }
 
 void Tuner_I2C_Init() {
+#ifdef ATTAKY
+  Wire.begin(ATTAKY_TUNER_SDA, ATTAKY_TUNER_SCL);                                               // The tuner has its own bus
+#else
   Wire.begin();
+#endif
   Wire.setClock(400000);
   delay(5);
 }

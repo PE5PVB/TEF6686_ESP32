@@ -1,0 +1,6 @@
+# Attaky Radio series, 16 MB flash. The application stays at 0x10000 like the standard layout.
+# Name      ,Type ,SubType  ,Offset   ,Size
+nvs         ,data ,nvs      ,0x9000   ,0x7000
+app         ,app  ,factory  ,0x10000  ,0x400000
+coredump    ,data ,coredump ,0x410000 ,0x10000
+spiffs      ,data ,spiffs   ,0x420000 ,0x100000

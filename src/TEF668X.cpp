@@ -315,6 +315,9 @@ void TEF6686::init(byte TEF) {
     Tuner_Patch(TEF);
     delay(50);
 
+#ifdef ATTAKY
+    Tuner_Init_Clock(1);                                                                        // 9.216 MHz on the FM/AM module; GPIO15 has no sense divider there
+#else
     xtalADC = analogRead(15);
 
     if (xtalADC < XTAL_0V_ADC + XTAL_ADC_TOL) {
@@ -330,6 +333,7 @@ void TEF6686::init(byte TEF) {
       Tuner_Init_Clock(0);
       log_d("TEF668X XTAL : 4M");
     }
+#endif
     power(1);                             // Operation mode 1 = standby; the sketch switches to normal mode before the first tune
     Tuner_Init(tuner_init_tab);
   }
