@@ -1140,14 +1140,19 @@ void AFCursorDraw() {
 
 static bool afblistmode;                                                                        // The popup shows the AF lists instead of an EON mapping
 static byte afbscroll;
+static byte eonmapscroll;
 static uint8_t afbupdateold;
 static void AFBListDraw();
+static void EONMapDraw();
 
 void AFCursorMove(bool up) {
   if (eonmapshown) {
     if (afblistmode) {                                                                          // The encoder scrolls the AF lists
       if (up) afbscroll++; else if (afbscroll > 0) afbscroll--;
       AFBListDraw();
+    } else {                                                                                    // and the EON mapping
+      if (up) eonmapscroll++; else if (eonmapscroll > 0) eonmapscroll--;
+      EONMapDraw();
     }
     return;
   }
@@ -1216,17 +1221,22 @@ void AFBListOpen() {
   AFBListDraw();
 }
 
+// Two pairs per row in HF order, six rows visible; the encoder scrolls when there are more.
 static void EONMapDraw() {
   int i = EONMapIndex();
   if (i < 0 || screenmute) return;
   unsigned int tuned = ((frequency + 5) / 10) * 10;
+  const byte perrow = 2, visible = 6;
+  byte rows = (radio.eon[i].mapcount + perrow - 1) / perrow;
+  if (rows > visible && eonmapscroll > rows - visible) eonmapscroll = rows - visible;
+  if (rows <= visible) eonmapscroll = 0;
   tft.fillRoundRect(10, 44, 300, 152, 5, BackgroundColor);
   tft.drawRoundRect(10, 44, 300, 152, 5, ActiveColor);
   tftPrint(ALEFT, String(radio.eon[i].picode) + " " + radio.eon[i].ps, 18, 50, RDSColor, RDSColorSmooth, 16);
   tftPrint(ARIGHT, String(radio.eon[i].mapcount) + "x HF > MF", 302, 50, ActiveColor, ActiveColorSmooth, 16);
-  for (byte k = 0; k < radio.eon[i].mapcount; k++) {
+  for (byte k = eonmapscroll * perrow; k < radio.eon[i].mapcount && k < (eonmapscroll + visible) * perrow; k++) {
     bool own = radio.eon[i].maphf[k] == tuned;
-    tftPrint(ALEFT, EONMapFreq(radio.eon[i].maphf[k]) + " > " + EONMapFreq(radio.eon[i].mapmf[k]), 18 + 98 * (k / 6), 72 + 18 * (k % 6), own ? ActiveColor : RDSColor, own ? ActiveColorSmooth : RDSColorSmooth, 16);
+    tftPrint(ALEFT, EONMapFreq(radio.eon[i].maphf[k]) + " > " + EONMapFreq(radio.eon[i].mapmf[k]), 18 + 150 * (k % perrow), 72 + 18 * (k / perrow - eonmapscroll), own ? ActiveColor : RDSColor, own ? ActiveColorSmooth : RDSColorSmooth, 16);
   }
   eonmapcountold = radio.eon[i].mapcount;
 }
@@ -1236,6 +1246,7 @@ void EONMapOpen() {
   if (net < 0) return;
   eonmappi = radio.eon[net].pi;
   afblistmode = false;
+  eonmapscroll = 0;
   eonmapshown = true;
   EONMapDraw();
 }
