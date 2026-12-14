@@ -31,9 +31,9 @@ static int smoothOf(uint16_t color) {
 
 // A push, waited out with a little debounce
 static bool pressed(byte pin) {
-  if (digitalRead(pin) == HIGH) return false;
+  if (ReadButton(pin) == HIGH) return false;
   delay(20);
-  while (digitalRead(pin) == LOW) delay(10);
+  while (ReadButton(pin) == LOW) delay(10);
   delay(20);
   return true;
 }
@@ -1856,7 +1856,7 @@ static byte play() {
         drawCannon();
       }
     }
-    bool knobDown = digitalRead(knobPin) == LOW;
+    bool knobDown = ReadButton(knobPin) == LOW;
     if (knobDown && !knobWasDown && !shotOn) {
       shotOn = true;
       shotX = cannonX + 5;
@@ -2096,11 +2096,11 @@ void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
   invadersFame.load();
   byte sel = 0;
   drawMenu(sel);
-  bool modeHeld = digitalRead(modePin) == LOW;  // still held from the long press that opened the menu
+  bool modeHeld = ReadButton(modePin) == LOW;  // still held from the long press that opened the menu
   rotary = 0;
   for (;;) {
     if (modeHeld) {
-      if (digitalRead(modePin) == HIGH) modeHeld = false;
+      if (ReadButton(modePin) == HIGH) modeHeld = false;
     } else if (pressed(modePin)) {
       break;
     }

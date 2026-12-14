@@ -3127,8 +3127,10 @@ void showFreqBandPicker() {
   tftPrint(ACENTER, textUI(184), 160, FREQPICKER_HINT_Y, SecondaryColor, SecondaryColorSmooth, 16);
 }
 
+static byte ScreenItemCount();
+
 void BuildMenu() {
-  items[SCREENSETTINGS] = hardwaremodel == PORTABLE_TOUCH_ILI9341 ? 4 : 3;  // touch calibration only with touch
+  items[SCREENSETTINGS] = ScreenItemCount();                                                   // touch calibration only with a resistive touch panel
   advancedRDS = false;
   BWtune = false;
 
@@ -3859,10 +3861,10 @@ void MenuUpDown(bool dir) {
           case ITEM1:
             if (dir) {
               VolSet++;
-              if (VolSet > 10) VolSet = 10;
+              if (VolSet > VOL_MAX) VolSet = VOL_MAX;
             } else {
               VolSet--;
-              if (VolSet < -10) VolSet = -10;
+              if (VolSet < VOL_MIN) VolSet = VOL_MIN;
             }
 
             OneBigLineSprite.setTextDatum(TL_DATUM);
@@ -5739,7 +5741,7 @@ void DoMenu() {
               }
               wc.setStaticIP(wifiStaticIP, wifiIP, wifiGateway, wifiSubnet);
               tftPrint(ACENTER, textUI(32), 155, 202, ActiveColor, ActiveColorSmooth, 16);
-              wc.startConfigurationPortal(26);
+              wc.startConfigurationPortal(MODEBUTTON);
               XDRGTK_key = XDRGTK_key_input.getValue();
               RabbitearsUser = RabbitearsUser_input.getValue();
               RabbitearsPassword = RabbitearsPassword_input.getValue();
@@ -6251,7 +6253,11 @@ int SetupMenuTitle(byte page) {
 // Device: hardware model, reverse encoder, optical encoder, invert colours,
 //         ARS display, analog meter full scale, factory reset.
 static byte ScreenItemCount() {
+#ifdef ATTAKY
+  return 3;                                                                                    // The capacitive panel needs no calibration
+#else
   return hardwaremodel == PORTABLE_TOUCH_ILI9341 ? 4 : 3;
+#endif
 }
 static byte DeviceItemCount() {
   return dynamicspi ? 8 : 7;                                                                   // Dynamic SPI speed only on hardware that supports it

@@ -2,6 +2,15 @@
 #pragma GCC diagnostic ignored "-Wunused-variable"
 
 #include "config.h"
+#ifdef ATTAKY
+#include "attaky.h"                                                                             // Keys, touch and fuel gauge over I2C
+#define VOL_MIN                     ATTAKY_VOL_MIN
+#define VOL_MAX                     ATTAKY_VOL_MAX
+#else
+#define ReadButton(pin)             digitalRead(pin)                                            // Buttons are plain GPIO on the reference hardware
+#define VOL_MIN                     -10
+#define VOL_MAX                     10
+#endif
 
 #define VERSION "v2.20.13"
 
