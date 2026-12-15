@@ -16,6 +16,9 @@
 // band, a long press on it sweeps again, and a tap on the measurement strip shows the PTY
 // instead of the quality values.
 //
+// On short wave BAND opens a grid of the fifteen metre bands instead of the next band; the grid
+// also opens from the main screen with BW + BAND or a tap on the metre band label.
+//
 // A DX scan starts with one snapshot sweep and then fills the plot with its own readings: a
 // grey mark for a memory channel, yellow where the scan found a signal, green where it
 // confirmed a PI. MODE hides the plot and lets the scan go on, BW + MODE brings it back, a
@@ -557,6 +560,8 @@ static void TuneStep(int dir, int tapped) {
 }
 
 // Returns false when the view closes.
+static bool ChooseSW();
+
 static bool Input() {
   SpectrumKey k = Poll();
   if (k == KEY_BACK) return false;
@@ -625,9 +630,17 @@ static bool Input() {
     }
   } else if (k == KEY_BAND) {
     Restore();
-    if (tunemode == TUNE_MEM) tunemode = TUNE_MAN;
-    doBandToggle();
-    if (band == BAND_AIR) return false;
+    if (band == BAND_SW) {                                                                      // The metre band grid instead of the next band
+      if (!ChooseSW()) {
+        Home();
+        Plot();
+        return true;
+      }
+    } else {
+      if (tunemode == TUNE_MEM) tunemode = TUNE_MAN;
+      doBandToggle();
+      if (band == BAND_AIR) return false;
+    }
     Home();
     zoom = 0;
     Begin(true);
@@ -676,6 +689,63 @@ void SpectrumTouch(uint16_t x, uint16_t y) {
       toggleiMSEQ();
     }
   }
+}
+
+// Short wave metre band grid: fifteen tiles, the encoder or BAND moves, its push or a tap picks
+// the band and tunes to the last frequency used there, or to its lower edge. MODE leaves the
+// grid. Returns true when a band was chosen.
+static void Tile(int x, int y, int w, int h, const String &s, bool on) {
+  int bg = on ? ActiveColor : FrameColor;
+  tft.fillRoundRect(x + 1, y + 1, w - 2, h - 2, 4, bg);
+  tft.drawRoundRect(x + 1, y + 1, w - 2, h - 2, 4, ActiveColor);
+  tftPrint(ACENTER, s, x + w / 2, y + (h - 16) / 2, on ? BackgroundColor : ActiveColor, bg, 16);
+}
+
+static bool ChooseSW() {
+  int index = SWIndex(Current()), old = -1;
+  if (index < 0) index = 5;                                                                     // 49 m
+  bool finger = TouchDown();
+  tft.fillScreen(BackgroundColor);
+  tftPrint(ALEFT, "SW", 8, 10, ActiveColor, ActiveColorSmooth, 16);
+  for (;;) {
+    if (old != index) {
+      for (int i = 0; i < 15; i++) if (old < 0 || i == old || i == index) Tile((i % 5) * 64, 36 + (i / 5) * 50, 64, 50, String(swbands[i].meters) + " m", i == index);
+      old = index;
+      tft.fillRect(40, 4, 280, 28, BackgroundColor);
+      tftPrint(ARIGHT, String(swbands[index].lo) + " - " + String(swbands[index].hi) + " kHz", 312, 10, PrimaryColor, PrimaryColorSmooth, 16);
+    }
+    SpectrumKey k = Poll();
+    if (k == KEY_BACK) return false;
+    if (k == KEY_NEXT || k == KEY_BAND || k == KEY_HOLDBAND) index = (index + 1) % 15;
+    if (k == KEY_PREV) index = (index + 14) % 15;
+    if (k == KEY_CLICK) break;
+    uint16_t x, y;
+    if (TouchRead(x, y)) {
+      if (finger) continue;
+      finger = true;
+      if (y < 36) return false;
+      if (y >= 186) continue;
+      index = (y - 36) / 50 * 5 + x / 64;
+      break;
+    }
+    finger = false;
+  }
+  const ShortBand &s = swbands[index];
+  int f = *s.last;
+  Tune(f >= s.lo && f <= s.hi ? f : s.lo);
+  return true;
+}
+
+// The grid from the main screen. Returns false when it does not apply, so the key goes on.
+bool SpectrumSWGrid() {
+  if (band != BAND_SW || spectrumvisible || screenmute || keylock || menu || memorystore || scandxmode || XDRScan || freq_in) return false;
+  if (advancedRDS || afscreen || rdsstatscreen) return false;
+  WaitForRelease();
+  cueOpen();
+  if (!ChooseSW()) cueBack();
+  Home();
+  WaitForRelease();
+  return true;
 }
 
 // Common start: the keys still held from the opening chord are ignored until released, so the

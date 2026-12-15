@@ -11,7 +11,8 @@
 
 extern bool spectrumvisible;                                                                    // The plot is on the main screen
 
-bool SpectrumOpen();                                                                            // BW + MODE on the main screen; false when the screen is busy
+bool SpectrumOpen();
+bool SpectrumSWGrid();                                                                          // Main screen: the short wave metre band grid (BW + BAND, or a tap on the label)                                                                            // BW + MODE on the main screen; false when the screen is busy
 bool SpectrumLoop();                                                                            // Top of loop(): input and sweep; true when the rest of the loop must be skipped
 bool SpectrumLoopEnd();                                                                         // Before the key handling: housekeeping; true while the plot is visible
 void SpectrumTouch(uint16_t x, uint16_t y);                                                     // Touch on the main screen while the plot is visible
@@ -104,6 +105,7 @@ extern unsigned long tottimer;
 extern int ActiveColor;
 extern int ActiveColorSmooth;
 extern int BackgroundColor;
+extern int FrameColor;
 extern int GreyoutColor;
 extern int PrimaryColor;
 extern int PrimaryColorSmooth;
