@@ -1,5 +1,6 @@
 #include "rds.h"
 #include "spectrum.h"
+#include "audiocues.h"
 #include "constants.h"
 #include "rtc_rx8010.h"
 #include <TimeLib.h>
@@ -1469,6 +1470,148 @@ void ShowAFEON() {
   }
 }
 
+// Group decoder on the RDS statistics screen (discussion #992). The encoder moves a cursor over
+// the 32 group labels; with a group selected the raw data row at the bottom shows only that
+// group, and a press on the encoder opens a popup with the last group of that type in hex,
+// binary, decimal and ASCII. Block A is just the PI and the first five bits of block B are the
+// group type, so the binary and decimal rows leave those out.
+byte statgroup = STAT_NONE;
+bool statpopup;
+static uint16_t statA, statB, statC, statD;
+static unsigned long statcountold;
+static String statrowold[7];
+
+static String StatName(byte g) {
+  return String(g / 2) + (g & 1 ? "B" : "A");
+}
+
+static void StatLabel(byte g, bool selected) {
+  const uint16_t x = 10 + 80 * (g / 8), y = 56 + 20 * (g % 8);
+  tft.fillRoundRect(x - 2, y - 1, 32, 18, 2, selected ? ActiveColor : BackgroundColor);
+  tftPrint(ALEFT, StatName(g), x, y, selected ? BackgroundColor : ActiveColor, selected ? ActiveColor : ActiveColorSmooth, 16);
+}
+
+void StatCursorDraw() {
+  statpopup = false;
+  if (statgroup != STAT_NONE) StatLabel(statgroup, true);
+}
+
+static String StatHex(uint16_t v) {
+  String s = String(v, HEX);
+  s.toUpperCase();
+  while (s.length() < 4) s = "0" + s;
+  return s;
+}
+
+static String StatBits(uint16_t v, byte bits) {
+  String s;
+  for (int i = bits - 1; i >= 0; i--) s += (v >> i) & 1 ? '1' : '0';
+  return s;
+}
+
+static String StatAscii(uint16_t v) {
+  String s;
+  for (byte c : {byte(v >> 8), byte(v & 0xFF)}) s += c >= 32 && c < 127 ? char(c) : '.';
+  return s;
+}
+
+// The live rows of the popup: count, hex, the three blocks in binary, decimal and ASCII.
+static void StatPopupRows() {
+  String row[7];
+  row[0] = String(radio.rds.blockcounter[statgroup]) + "x";
+  if (statcountold) {
+    row[1] = StatHex(statA) + " " + StatHex(statB) + " " + StatHex(statC) + " " + StatHex(statD);
+    row[2] = "TP " + String((statB >> 10) & 1) + "  PTY " + StatBits((statB >> 5) & 31, 5) + "  " + StatBits(statB & 31, 5);
+    row[3] = StatBits(statC, 16);
+    row[4] = StatBits(statD, 16);
+    row[5] = String(statB & 31) + "  " + String(statC) + "  " + String(statD);
+    row[6] = StatAscii(statC) + StatAscii(statD);
+  }
+  tftReplace(ARIGHT, statrowold[0], row[0], 302, 50, ActiveColor, ActiveColorSmooth, BackgroundColor, 16);
+  for (byte i = 1; i < 7; i++) tftReplace(ALEFT, statrowold[i], row[i], 70, 54 + 18 * i, PrimaryColor, PrimaryColorSmooth, BackgroundColor, 16);
+  for (byte i = 0; i < 7; i++) statrowold[i] = row[i];
+}
+
+static void StatPopupDraw() {
+  tft.fillRoundRect(10, 44, 300, 152, 5, BackgroundColor);
+  tft.drawRoundRect(10, 44, 300, 152, 5, ActiveColor);
+  tftPrint(ALEFT, StatName(statgroup), 18, 50, RDSColor, RDSColorSmooth, 16);
+  const char* const names[] = {"HEX", "B", "C", "D", "DEC", "ASCII"};
+  for (byte i = 0; i < 6; i++) tftPrint(ALEFT, names[i], 18, 72 + 18 * i, ActiveColor, ActiveColorSmooth, 16);
+  for (byte i = 0; i < 7; i++) statrowold[i] = "";
+  StatPopupRows();
+}
+
+static void StatCapture() {
+  statA = radio.rds.rdsA;
+  statB = radio.rds.rdsB;
+  statC = radio.rds.rdsC;
+  statD = radio.rds.rdsD;
+  statcountold = radio.rds.blockcounter[statgroup];
+  if (statpopup) StatPopupRows();
+}
+
+static void StatSelect(byte g) {
+  if (statgroup != STAT_NONE && !statpopup) StatLabel(statgroup, false);
+  statgroup = g;
+  statcountold = 0;
+  if (g != STAT_NONE && !statpopup) StatLabel(g, true);
+}
+
+void StatCursorMove(bool up) {
+  if (statpopup) return;
+  StatSelect((statgroup + (up ? 1 : STAT_NONE)) % (STAT_NONE + 1));
+}
+
+// The grid under the popup, drawn again from the counters.
+static void StatGridDraw() {
+  tft.fillRect(10, 44, 300, 152, BackgroundColor);
+  tft.drawLine(0, 50, 320, 50, FrameColor);
+  for (uint16_t x = 80; x <= 240; x += 80) tft.drawLine(x, 50, x, 218, FrameColor);
+  for (byte g = 0; g < 32; g++) {
+    StatLabel(g, g == statgroup);
+    const uint16_t xpos = 60 + 80 * (g / 8), ypos = 56 + 20 * (g % 8);
+    bool seen = radio.rds.blockcounter[g] > 0;
+    float perc = radio.processed_rdsblocks ? (radio.rds.blockcounter[g] * 100.0f) / radio.processed_rdsblocks : 0;
+    char buf[6];
+    dtostrf(perc, 0, 1, buf);
+    tftPrint(ARIGHT, buf, xpos, ypos, seen ? PrimaryColor : GreyoutColor, seen ? PrimaryColorSmooth : BackgroundColor, 16);
+    tftPrint(ACENTER, "%", xpos + 10, ypos, seen ? ActiveColor : GreyoutColor, seen ? ActiveColorSmooth : BackgroundColor, 16);
+    blockcounterold[g] = radio.rds.blockcounter[g];
+    processed_rdsblocksold[g] = radio.processed_rdsblocks;
+  }
+}
+
+void StatGroupClose() {
+  if (!statpopup) return;
+  statpopup = false;
+  cueBack();
+  StatGridDraw();
+}
+
+void StatGroupToggle() {
+  if (statpopup) {
+    StatGroupClose();
+  } else if (statgroup != STAT_NONE) {
+    statpopup = true;
+    cueOpen();
+    StatPopupDraw();
+  }
+}
+
+// Touch: a tap on a group label selects it and opens the popup, a tap closes the popup.
+void StatTouch(uint16_t x, uint16_t y) {
+  if (statpopup) {
+    StatGroupClose();
+    return;
+  }
+  if (x < 8 || y < 54 || y >= 214) return;
+  byte col = (x - 8) / 80;
+  if (col > 3) col = 3;
+  StatSelect(col * 8 + (y - 54) / 20);
+  StatGroupToggle();
+}
+
 void ShowRDSStatistics() {
   // --- Only update if RDS is active, blocks processed, and no block A-D errors ---
   if (RDSstatus && radio.processed_rdsblocks > 0 &&
@@ -1487,6 +1630,9 @@ void ShowRDSStatistics() {
 
     uint8_t rb = radio.rdsblock; // current RDS block index
 
+    if (rb == statgroup && statcountold != radio.rds.blockcounter[rb]) StatCapture();           // The selected group: keep its last data
+
+    if (!statpopup) {
     // --- Determine X column positions based on group range ---
     uint16_t xpos, xposPct;
     if      (rb <= RDS_GROUP_3B )  {
@@ -1545,6 +1691,7 @@ void ShowRDSStatistics() {
       blockcounterold[rb]        = radio.rds.blockcounter[rb];
       processed_rdsblocksold[rb] = radio.processed_rdsblocks;
     }
+    }
 
     // --- Build HEX string from 16-bit RDS blocks A..D ---
     String HexString;
@@ -1571,8 +1718,8 @@ void ShowRDSStatistics() {
     // Uppercase HEX string
     HexString.toUpperCase();
 
-    // Update display if string changed
-    if (HexString != HexStringold) {
+    // Update display if string changed; with a group selected only that group is shown
+    if (HexString != HexStringold && (statgroup == STAT_NONE || rb == statgroup)) {
       tftReplace(ACENTER, HexStringold, HexString,
                  160, 222, ActiveColor, ActiveColorSmooth, BackgroundColor, 16);
       HexStringold = HexString;

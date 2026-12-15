@@ -169,6 +169,14 @@ void AFCursorMove(bool up);
 void showCT();
 void ShowErrors();
 void ShowRDSStatistics();
+#define STAT_NONE 32                                                                            // No group selected on the statistics screen
+extern byte statgroup;
+extern bool statpopup;
+void StatCursorMove(bool up);
+void StatCursorDraw();
+void StatGroupToggle();
+void StatGroupClose();
+void StatTouch(uint16_t x, uint16_t y);
 
 extern void ShowRDSLogo(bool RDSstatus);
 extern void DataPrint(String string);

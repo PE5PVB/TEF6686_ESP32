@@ -1664,6 +1664,9 @@ void loop() {
         while (ReadButton(ROTARY_BUTTON) == LOW && millis() - counterold <= 1000);
         if (eonmapshown) EONMapClose(); else if (millis() - counterold < 1000) AFCursorTune(); else AFCursorHome();   // Long press returns to where we started
         while (ReadButton(ROTARY_BUTTON) == LOW) delay(50);
+      } else if (rdsstatscreen && !menu && !BWtune && !scandxmode) {
+        StatGroupToggle();                                                                      // The group decoder popup (discussion #992)
+        while (ReadButton(ROTARY_BUTTON) == LOW) delay(50);
       } else if (!afscreen && !rdsstatscreen) {
         ButtonPress();
       }
@@ -2871,6 +2874,10 @@ void ModeButtonPress() {
       BuildAFScreen();
       freq_in = 0;
     } else if (rdsstatscreen) {
+      if (statpopup) {                                                                          // MODE first closes the group decoder popup
+        StatGroupClose();
+        return;
+      }
       BuildAFScreen();
       freq_in = 0;
     } else {
@@ -3169,6 +3176,11 @@ void KeyUp() {
     cuePosition(afcursor, AFCursorCount());
     return;
   }
+  if (rdsstatscreen && !scandxmode && !menu && !BWtune) {
+    StatCursorMove(true);
+    cuePosition(statgroup, STAT_NONE + 1);
+    return;
+  }
   if (scandxmode) {
     ShowFreq(5);
     ShowFreq(0);
@@ -3246,6 +3258,11 @@ void KeyDown() {
   if (afscreen && !scandxmode && !menu && !BWtune) {
     AFCursorMove(false);
     cuePosition(afcursor, AFCursorCount());
+    return;
+  }
+  if (rdsstatscreen && !scandxmode && !menu && !BWtune) {
+    StatCursorMove(false);
+    cuePosition(statgroup, STAT_NONE + 1);
     return;
   }
   if (scandxmode) {

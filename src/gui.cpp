@@ -1,5 +1,6 @@
 #include "gui.h"
 #include "spectrum.h"
+#include "rds.h"
 #include "constants.h"
 #include "audiocues.h"
 #include "eibi.h"
@@ -636,6 +637,8 @@ void BuildRDSStatScreen() {
         tftPrint(ALEFT, groups[g][1], xcol[col], rowY[row * 2 + 1], ActiveColor, ActiveColorSmooth, 16); // B
       }
     }
+
+    StatCursorDraw();                                                                           // The selected group stays selected
 
     // --- Draw 0.0 % in four columns ---
     const uint16_t pctX[4] = {70, 150, 230, 310};
