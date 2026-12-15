@@ -241,6 +241,9 @@ extern TFT_eSprite FrequencySprite;
 void BuildAFScreen();
 void BuildRDSStatScreen();
 void BuildMenu();
+void MenuPageBackground();                                                                       // The background picture of a menu page
+void MenuLineBackground(byte position, bool selected);
+void MenuButtonBackground();                                                                     // PSSprite: the background of a menu button of the touch model                                           // FullLineSprite: the background of a menu row, with the selector bar
 void BuildAdvancedRDS();
 extern bool modLevelForceRedraw;
 void BuildDisplay();

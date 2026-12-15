@@ -36,6 +36,7 @@ using fs::FS;
 #include "src/audiocues.h"
 #include "src/games.h"
 #include "src/spectrum.h"
+#include "src/theme_editor.h"
 
 #include "src/pins.h"
 
@@ -740,6 +741,7 @@ void setup() {
   tft.init();
   tft.initDMA();
 
+  ThemeLoad();
   doTheme();
 
   SetDisplayRotation();
@@ -2948,6 +2950,7 @@ void ModeButtonPress() {
               if (menupage == CONNECTIVITY && menuoption == ITEM2 && wifi) {
                 tryWiFi();
               }
+              ThemeMenuLeave();
               menuopen = false;
             }
             submenu = false;
@@ -5343,6 +5346,7 @@ void DefaultSettings() {
   EEPROM.writeByte(EE_BYTE_TOUCH_ROTATING, 0);
   EEPROM.writeByte(EE_BYTE_POWEROPTIONS, 1);
   EEPROM.writeByte(EE_BYTE_CURRENTTHEME, 0);
+  ThemeReset();
   EEPROM.writeByte(EE_BYTE_FMDEFAULTSTEPSIZE, 1);
   EEPROM.writeByte(EE_BYTE_SCREENSAVERSET, 0);
   EEPROM.writeInt(EE_INT16_AMLEVELOFFSET, 0);
@@ -5692,6 +5696,7 @@ void cancelDXScan() {
 
 void endMenu() {
   CancelSetupMenu();
+  ThemeMenuLeave();
   radio.clearRDS(fullsearchrds);
   menu = false;
   menuopen = false;
@@ -6035,7 +6040,7 @@ uint8_t doAutoMemory(uint16_t startfreq, uint16_t stopfreq, uint8_t startmem, ui
     }
 
     if (percent != percentold) {
-      switch (CurrentTheme) {
+      switch (ThemeBase()) {
         case 7:
           SignalSprite.pushImage(-107, -95, 292, 170, popupbackground_wo);
           SquelchSprite.pushImage(-177, -135, 292, 170, popupbackground_wo);
