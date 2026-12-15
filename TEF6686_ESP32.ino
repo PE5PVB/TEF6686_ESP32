@@ -4193,10 +4193,12 @@ void doEONTA() {
   unsigned long away = millis() - eontastart;
   if (radio.rds.hasRDS) eontardstimer = millis();
   bool announcement = radio.rds.hasTA || radio.rds.stationTypeCode == 31;
+  bool taread = radio.rds.taTimer != 0;                                                         // The TA flag is only read from a clean group 0
   bool back = false;
   if (radio.rds.piLocked && radio.rds.correctPI != eontapi) back = true;                         // Another station on that frequency
   else if (!radio.rds.piLocked && away > 3000) back = true;                                     // Nothing confirmed there
-  else if (radio.rds.piLocked && away > 3000 && !announcement) back = true;                     // Announcement is over
+  else if (radio.rds.piLocked && away > 3000 && taread && !announcement) back = true;           // Announcement is over
+  else if (away > 10000 && millis() - radio.rds.taTimer > 10000) back = true;                  // No clean TA reading for 10 s: reception too poor to see the end
   else if (millis() - eontardstimer > 5000) back = true;                                        // RDS lost
   else if (away > 180000) back = true;                                                          // Watchdog
   if (back) EONTAReturn();

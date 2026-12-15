@@ -840,6 +840,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             if (rds.region == 0) strcpy(rds.stationType, PTY_EU[rds.stationTypeCode]); else strcpy(rds.stationType, PTY_USA[rds.stationTypeCode]);
 
             rds.hasTA = (bitRead(rds.rdsB, 4));                                                 // Read TA flag
+            rds.taTimer = millis();
 
             if ((bitRead(rds.rdsB, 3)) == 1) rds.MS = 1; else rds.MS = 2;                       // Read MS flag
           }
@@ -2097,6 +2098,7 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.hasRDS = false;
   rds.hasTP = false;
   rds.hasTA = false;
+  rds.taTimer = 0;
   rds.hasCT = false;
   rds.hasTMC = false;
   rds.hasAID = false;
