@@ -11,6 +11,7 @@
 #include "WiFiConnect.h"
 
 extern bool advancedRDS;
+extern void ResetBatteryIndicator();
 extern bool afscreen;
 extern bool aftest;
 extern bool autosquelch;

@@ -947,24 +947,7 @@ void setup() {
     }
   }
 
-#ifdef ATTAKY
-  batterydetect = AttakyBatteryPresent();                                                       // A fuel gauge answers when the battery module is fitted
-#else
-  // A model without a battery leaves the ADC pin floating, and a floating pin can read anything,
-  // so take several samples and only accept a steady reading in the range of a lithium cell.
-  {
-    long mvmin = 100000, mvmax = 0, mvsum = 0;
-    for (byte i = 0; i < 8; i++) {
-      long mv = analogReadMilliVolts(BATTERY_PIN) * 2;                                          // Half divider
-      mvsum += mv;
-      if (mv < mvmin) mvmin = mv;
-      if (mv > mvmax) mvmax = mv;
-      delay(2);
-    }
-    long mvavg = mvsum / 8;
-    if (mvavg < 2000 || mvavg > 4600 || mvmax - mvmin > 300) batterydetect = false;
-  }
-#endif
+  batterydetect = BatteryPresent();                                                            // Before Wi-Fi starts; detected again whenever Wi-Fi goes off
   if (!SPIFFS.exists("/logbook.csv")) handleCreateNewLogbook();
 
   WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {                                   // Count links lost after a good connection, not the retries while connecting
@@ -4779,14 +4762,81 @@ void ShowTuneMode() {
   }
 }
 
+// Battery detection. On the classic boards the battery pin is GPIO13 on ADC2, which the Wi-Fi
+// driver owns while it runs, so the pin is only read with the driver off. A portable model has
+// the divider on the pin and any reading well above zero means a battery; a base model leaves
+// the pin floating, so it takes several samples and only accepts a steady reading in the range
+// of a lithium cell. A failed detection on a portable is tried again once a second, so one bad
+// set of samples at start-up does not hide the battery until the next boot. The Attaky asks its
+// fuel gauge. From the DX5.1 package of MCelliotG.
+bool BatteryPresent() {
+#ifdef ATTAKY
+  return AttakyBatteryPresent();                                                                // A fuel gauge answers when the battery module is fitted
+#else
+  if (hardwaremodel == PORTABLE_ILI9341 || hardwaremodel == PORTABLE_TOUCH_ILI9341) return analogRead(BATTERY_PIN) >= 200;
+  long mvmin = 100000, mvmax = 0, mvsum = 0;
+  for (byte i = 0; i < 8; i++) {
+    long mv = analogReadMilliVolts(BATTERY_PIN) * 2;                                            // Half divider
+    mvsum += mv;
+    if (mv < mvmin) mvmin = mv;
+    if (mv > mvmax) mvmax = mv;
+    delay(2);
+  }
+  long mvavg = mvsum / 8;
+  return mvavg >= 2000 && mvavg <= 4600 && mvmax - mvmin <= 300;
+#endif
+}
+
+static bool BatteryReadable() {                                                                 // The ADC pin is free of the Wi-Fi driver
+#ifdef ATTAKY
+  return true;
+#else
+  return WiFi.getMode() == WIFI_OFF;
+#endif
+}
+
+static bool batteryProbePending;
+static unsigned long batteryProbed;
+
+void ResetBatteryIndicator() {                                                                  // Wi-Fi switched: detect again and repaint the corner
+  batteryProbePending = true;
+  rssiold = 2000;
+}
+
 void ShowRSSI() {
-  if (wifi) rssi = WiFi.RSSI(); else rssi = 0;
+  if (!wifi) {
+    rssi = 0;
+    if (!BatteryReadable()) return;
+    bool was = batterydetect;
+#ifdef ATTAKY
+    bool retry = false;
+#else
+    bool retry = !batterydetect && hardwaremodel != BASE_ILI9341 && millis() - batteryProbed >= 1000;
+#endif
+    if (batteryProbePending || retry) {
+      batteryProbePending = false;
+      batteryProbed = millis();
+      batterydetect = BatteryPresent();
+    }
+    if (rssiold != 0 || was != batterydetect) {
+      tft.fillRect(277, 3, 41, 25, BackgroundColor);
+      rssiold = 0;
+      if (batterydetect) {                                                                      // The gauge draws itself from scratch
+        batteryold = 255;
+        batteryVold = vPerold = -100;
+        batupdatetimer = millis() - TIMER_BAT_TIMER;
+      } else {
+        drawIcon(282, 3, WiFi4, 30, 25, GreyoutColor);
+        drawIcon(282, 3, WiFiX, 30, 25, BarSignificantColor);
+      }
+    }
+    return;
+  }
+  rssi = WiFi.RSSI();
   if (rssiold != rssi) {
-    if (rssiold == 0) drawIcon(282, 3, WiFiX, 30, 25, BackgroundColor);
+    if (rssiold == 0 || rssiold == 2000) tft.fillRect(277, 3, 41, 25, BackgroundColor);
     rssiold = rssi;
-    if (!wifi && batterydetect) {
-      drawIcon(282, 3, WiFi4, 30, 25, BackgroundColor);
-    } else if (rssi == 0) {
+    if (rssi == 0) {
       drawIcon(282, 3, WiFi4, 30, 25, GreyoutColor);
       drawIcon(282, 3, WiFiX, 30, 25, BarSignificantColor);
     } else if (rssi > -50 && rssi < 0) {
@@ -4829,6 +4879,7 @@ long BatteryMilliVolts() {
 }
 
 void ShowBattery() {
+  if (wifi || !batterydetect || !BatteryReadable()) return;
   if (millis() - batupdatetimer >= TIMER_BAT_TIMER) {  // overflow safe
     batupdatetimer = millis();
   } else {
@@ -4842,7 +4893,8 @@ void ShowBattery() {
   battery = map(constrain(mv, mvEmpty, mvFull), mvEmpty, mvFull, 0, BAT_LEVEL_STAGE);
   byte batteryprobe = map(constrain(mv, mvEmpty, mvFull), mvEmpty, mvFull, 0, 20);
 
-  if (batteryold != batteryprobe) {
+  bool repaint = batteryold != batteryprobe;                                                    // The bar changed: the text is drawn again too
+  if (repaint) {
     if (batterydetect) {
       if (battery == 0) {
         tft.drawRoundRect(277, 6, 37, 20, 2, BarSignificantColor);
@@ -4855,8 +4907,6 @@ void ShowBattery() {
         tft.fillRoundRect(279, 8, (battery * 8) , 16, 2, BarInsignificantColor);
       } else {
         tft.fillRoundRect(279, 8, 33, 16, 2, BackgroundColor);
-        batteryVold = -100;                                                                     // The text was just erased, draw it again below
-        vPerold = -100;
       }
     }
     batteryold = batteryprobe;
@@ -4865,18 +4915,20 @@ void ShowBattery() {
   if (batterydetect) {                                   // The text is refreshed independently of the bar segments
     float vPer = constrain((v - BATTERY_LOW_VALUE) / (BATTERY_FULL_VALUE - BATTERY_LOW_VALUE), 0.0, 1.0) * 100;
 
-    if (batteryoptions == BATTERY_VALUE && fabs(v - batteryVold) > 0.05) {
+    if (batteryoptions == BATTERY_VALUE && (repaint || fabs(v - batteryVold) > 0.05)) {
+      tft.fillRect(278, 7, 35, 18, BackgroundColor);
       tftPrint(ALEFT, String(v, 2) + "V", 279, 9, BatteryValueColor, BatteryValueColorSmooth, 16);
       batteryVold = v;
-    } else if (batteryoptions == BATTERY_PERCENT && fabs(vPer - vPerold) >= 1.0) {
-      tftPrint(ALEFT, String(vPer, 0) + "%", 279, 9, BatteryValueColor, BatteryValueColorSmooth, 16);
-      vPerold = vPer;
+    } else if (batteryoptions == BATTERY_PERCENT && (repaint || roundf(vPer) != vPerold)) {   // On a change of the rounded value, so 49.6 and 50.4 do not flicker
+      tft.fillRect(278, 7, 35, 18, BackgroundColor);
+      tftPrint(ALEFT, String(int(roundf(vPer))) + "%", 279, 9, BatteryValueColor, BatteryValueColorSmooth, 16);
+      vPerold = roundf(vPer);
     }
   }
 }
 
 void CheckBatteryWarning() {
-  if (!batterydetect || wifi || screenmute || batteryWarningActive) return;
+  if (!batterydetect || wifi || screenmute || batteryWarningActive || !BatteryReadable()) return;
   if (menu || BWtune || freqkeypadtune || freqBandPicker || afscreen || rdsstatscreen || scandxmode) return;
   if (batteryWarningTimer != 0 && millis() - batteryWarningTimer < TIMER_BATTERY_WARNING_REPEAT) return;
 
