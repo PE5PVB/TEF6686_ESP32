@@ -1,5 +1,6 @@
 #include "touch.h"
 #include "spectrum.h"
+#include "rds.h"
 #include "constants.h"
 #include <EEPROM.h>
 
@@ -194,6 +195,11 @@ void doTouchEvent(uint16_t x, uint16_t y) {
         BuildAFScreen();
         return;
       }
+    }
+
+    if (!BWtune && !menu && !advancedRDS && !seek && rdsstatscreen && !scandxmode) {            // Statistics: the group decoder
+      StatTouch(x, y);
+      return;
     }
 
     if (!BWtune && !menu && !advancedRDS && !seek && afscreen) {
