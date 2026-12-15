@@ -1341,7 +1341,7 @@ void loop() {
     if (!initdxscan) {
       switch (scancancel) {
         case CORRECTPI:
-          if (RDSstatus && radio.rds.correctPI != 0) cancelDXScan();
+          if (RDSstatus && radio.rds.piLocked) cancelDXScan();                                  // A confirmed PI, 0000 included; not a first guess
           break;
         case SIGNAL:
           if ((USN < fmscansens * 30) && (WAM < 230) && (OStatus < 80 && OStatus > -80) && (Squelch < SStatus || Squelch == 920)) cancelDXScan();
@@ -6737,7 +6737,7 @@ void toggleiMSEQ() {
 }
 
 void doLog() {
-  if (!autologged && RDSstatus && radio.rds.correctPI != 0) {
+  if (!autologged && RDSstatus && radio.rds.piLocked) {
     if (autolog) {
       switch (addRowToCSV()) {
         case 0: ShowFreq(2); break;
