@@ -67,6 +67,8 @@ extern int ActiveColor;
 extern int ActiveColorSmooth;
 extern int BackgroundColor;
 extern int BarSignificantColor;
+extern int RDSBarSignificantColor;
+extern int RDSBarInsignificantColor;
 extern int BarInsignificantColor;
 extern int berPercentold;
 extern int BWAutoColor;

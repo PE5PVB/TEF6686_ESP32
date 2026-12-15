@@ -64,6 +64,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = Black;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Green;
+      RDSBarSignificantColor = Red;
       break;
     case 1:  // Cyan theme
       PrimaryColor = Cyan;
@@ -96,6 +98,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = TealSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Cyan;
+      RDSBarSignificantColor = Teal;
       break;
     case 2:  // Crimson theme
       PrimaryColor = Crimson;
@@ -128,6 +132,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = WatermelonSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Crimson;
+      RDSBarSignificantColor = Coral;
       break;
     case 3:  // Monochrome theme
       PrimaryColor = White;
@@ -160,6 +166,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = Black;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = White;
+      RDSBarSignificantColor = Honeydew;
       break;
     case 4:  // Volcano theme
       PrimaryColor = Orange;
@@ -192,6 +200,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = TangerineSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Orange;
+      RDSBarSignificantColor = Tangerine;
       break;
     case 5:  // Dendro theme
       PrimaryColor = Green;
@@ -224,6 +234,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = CabbageSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Green;
+      RDSBarSignificantColor = Cabbage;
       break;
     case 6:  // Sakura theme
       PrimaryColor = Sakura;
@@ -256,6 +268,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = CherrySmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Sakura;
+      RDSBarSignificantColor = Cherry;
       break;
     case 7:  // Whiteout theme
       PrimaryColor = Black;
@@ -288,6 +302,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = White;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Black;
+      RDSBarSignificantColor = Darkgrey;
       break;
     case 8:  // Tangerine theme
       PrimaryColor = Tangerine;
@@ -320,6 +336,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = YolkSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Tangerine;
+      RDSBarSignificantColor = Yolk;
       break;
     case 9:  // Ocean theme
       PrimaryColor = Ocean;
@@ -352,6 +370,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = DeepskySmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Ocean;
+      RDSBarSignificantColor = Deepsky;
       break;
     case 10:  // Indigo theme
       PrimaryColor = Indigo;
@@ -384,6 +404,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = VioletSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Indigo;
+      RDSBarSignificantColor = Violet;
       break;
 
     case 11:  // Queer
@@ -417,6 +439,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = PurpleSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Cherry;
+      RDSBarSignificantColor = Crimson;
       break;
 
     case 12:  // GoldBrite
@@ -450,6 +474,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = Black;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Yellow;
+      RDSBarSignificantColor = Skyblue;
       break;
 
     case 13:  // Bubblegum
@@ -483,6 +509,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = CyanDarkSmooth;
       WifiColorLow = Turquoise;
       WifiColorHigh = Pink;
+      RDSBarInsignificantColor = Cyan;
+      RDSBarSignificantColor = Cherry;
       break;
     case 14:  // Aurora
       PrimaryColor = Teal;
@@ -515,6 +543,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = PrimaryColorSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Teal;
+      RDSBarSignificantColor = Purple;
       break;
     case 15:  // Ember
       PrimaryColor = Coral;
@@ -547,6 +577,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = PrimaryColorSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Coral;
+      RDSBarSignificantColor = Skyblue;
       break;
     case 16:  // Glacier
       PrimaryColor = Skyblue;
@@ -579,6 +611,8 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
       BatteryValueColorSmooth = PrimaryColorSmooth;
       WifiColorLow = PrimaryColor;
       WifiColorHigh = SecondaryColor;
+      RDSBarInsignificantColor = Skyblue;
+      RDSBarSignificantColor = Teal;
       break;
   }
 }
