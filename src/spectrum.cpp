@@ -10,8 +10,9 @@
 // are. Everything that normally draws in that area is held off through SpectrumCovers().
 //
 // Keys: BW sweeps again, a long BW toggles continuous sweeping, the encoder tunes, its push
-// cycles the zoom, a long push toggles the peak hold, BAND changes the band and MODE closes the
-// view. On the touch models a tap on the plot tunes there, a tap on the frequency changes the
+// cycles the zoom, a long push toggles the peak hold, BAND changes the band, a long BAND switches
+// between the auto scale (the weakest reading at the bottom, the strongest at the top, the
+// default) and the fixed 0 - 80 dBuV scale, and MODE closes the view. On the touch models a tap on the plot tunes there, a tap on the frequency changes the
 // band, a long press on it sweeps again, and a tap on the measurement strip shows the PTY
 // instead of the quality values.
 //
@@ -158,7 +159,8 @@ bool SpectrumCovers() {
 static Range range;
 static uint8_t level[PLOT_COLUMNS], peak[PLOT_COLUMNS], marks[PLOT_COLUMNS];
 static int zoom, point, painted = -1;
-static bool running, continuous, hold, waiting;
+static bool running, continuous, hold, waiting, autoscale = true;
+static int scaleLo = 1, scaleHi = 201;                                                          // Bin heights at the bottom and the top of the plot
 static bool dxView, hidden;                                                                     // The plot shows DX scan results; it was hidden with MODE during the scan
 static unsigned long started;
 static int oldCursor = -10, drawnFreq = -1, drawnBand = -1;
@@ -221,13 +223,51 @@ static void InfoRow(bool force) {
   row.pushSprite(6, 161);
 }
 
-// Grid and scale around the plot.
+// Auto scale: the lowest and the highest reading of the sweep set the bottom and the top of the
+// plot, with at least 10 dB between them so an empty band does not blow up its noise.
+static void Scale() {
+  scaleLo = 1;
+  scaleHi = 201;
+  if (!autoscale) return;
+  int lo = 201, hi = 1;
+  for (int x = 0; x < PLOT_COLUMNS; x++) {
+    if (!level[x]) continue;
+    lo = min(lo, int(level[x]));
+    hi = max(hi, int(level[x]));
+  }
+  if (hi <= lo) return;
+  if (hi - lo < 25) {
+    lo = constrain((lo + hi) / 2 - 12, 1, 201 - 25);
+    hi = lo + 25;
+  }
+  scaleLo = lo;
+  scaleHi = hi;
+}
+
+// Bin height 1..201 to a pixel row on the plot, 0 stays 0 (no sample).
+static int Row(int h) {
+  if (!h) return 0;
+  const int rows = PLOT_ROWS;
+  if (!autoscale) return 1 + ((h - 1) * (rows - 1) + 100) / 200;
+  return constrain(1 + ((h - scaleLo) * (rows - 1) + (scaleHi - scaleLo) / 2) / (scaleHi - scaleLo), 1, rows);
+}
+
+// Grid and scale around the plot. The labels of the auto scale are in the active colour.
 static void Axes() {
   tft.fillRect(1, 101, 318, 79, BackgroundColor);
   for (int i = 0; i < 5; i++) {
     int y = PLOT_TOP + (i * 58 + 2) / 4;
     for (int x = PLOT_LEFT; x <= 317; x += 3) tft.drawPixel(x, y, GreyoutColor);
-    if (i % 2 == 0) tftPrint(ARIGHT, String((unit == 2 ? -30 : 80) - 20 * i), 24, 101 + 11 * i, SecondaryColor, SecondaryColorSmooth, 16);
+    if (i % 2 == 0) {
+      int value;
+      if (autoscale) {
+        int h = scaleHi - (scaleHi - scaleLo) * i / 4;                                          // Height to dB: 0.4 dB a step
+        value = ((h - 1) * 4 + 5) / 10 + (unit == 2 ? -110 : 0);
+      } else {
+        value = (unit == 2 ? -30 : 80) - 20 * i;
+      }
+      tftPrint(ARIGHT, String(value), 24, 101 + 11 * i, autoscale ? ActiveColor : SecondaryColor, autoscale ? ActiveColorSmooth : SecondaryColorSmooth, 16);
+    }
   }
   InfoRow(true);
 }
@@ -237,10 +277,8 @@ static void Axes() {
 static void Column(int x, int cursor = -10) {
   uint16_t pixels[PLOT_ROWS];
   const int rows = PLOT_ROWS;
-  int h = level[x], distance = abs(x - cursor);
-  int peakY = peak[x];
-  if (h) h = 1 + ((h - 1) * (rows - 1) + 100) / 200;
-  if (peakY) peakY = 1 + ((peakY - 1) * (rows - 1) + 100) / 200;
+  int h = Row(level[x]), distance = abs(x - cursor);
+  int peakY = Row(peak[x]);
   for (int y = 0; y < rows; y++) {
     int d = rows - 1 - y;
     bool dot = ((d % 29 == 0 || d % 29 == 15) && x % 3 == 0) || (x % 32 == 0 && d % 3 == 0);
@@ -290,6 +328,23 @@ static void LiveRange() {
 }
 
 // Start a sweep. With reset the range follows the zoom and the peak hold starts over.
+// The sweep measures through the narrowest filter, 56 kHz on FM and 3 kHz on AM, so a strong
+// station does not spill into the neighbouring columns. Only the tuner is set; the chosen
+// bandwidth stays as it is and comes back when the sweep ends.
+static void SweepBandwidth() {
+  if (OnFM()) radio.setFMBandw(56); else radio.setAMBandw(3);
+}
+
+static void TunedBandwidth() {
+  static const uint16_t fm[] = {0, 56, 64, 72, 84, 97, 114, 133, 151, 168, 184, 200, 217, 236, 254, 287, 311};
+  static const uint16_t am[] = {0, 3, 4, 6, 8};
+  if (OnFM()) {
+    if (BWset == 0 || BWset > 16) radio.setFMABandw(); else radio.setFMBandw(fm[BWset]);
+  } else {
+    radio.setAMBandw(am[BWset > 4 || BWset == 0 ? 1 : BWset]);
+  }
+}
+
 static void Begin(bool reset) {
   if (!OnFM()) ptyPage = false;
   if (!scandxmode) dxView = false;
@@ -303,6 +358,7 @@ static void Begin(bool reset) {
   point = 0;
   painted = -1;
   radio.setMute();
+  SweepBandwidth();
   Axes();
   tft.fillRect(46, 46, 200, 50, BackgroundColor);
   Print(textUI(358), 153, 47, PrimaryColor);
@@ -313,6 +369,7 @@ static void Restore() {
   if (!running) return;
   running = false;
   waiting = false;
+  TunedBandwidth();
   TuneRaw(Current());
   delay(OnFM() ? 6 : 9);
   radio.clearRDS(fullsearchrds);
@@ -358,6 +415,7 @@ static void Tick() {
     Print(Label(f) + "   " + String(point * 100 / range.points()) + "%", 153, 70, ActiveColor);
   }
   if (point == range.points()) {
+    Scale();
     if (continuous) {
       Begin(false);
     } else {
@@ -522,7 +580,13 @@ static bool Input() {
       Plot();
       return true;
     }
-    if (k == KEY_WIDTH || k == KEY_BAND || k == KEY_HOLDBAND) return true;
+    if (k == KEY_HOLDBAND) {                                                                    // Auto scale follows the readings so far
+      autoscale = !autoscale;
+      Scale();
+      if (!running) Plot();
+      return true;
+    }
+    if (k == KEY_WIDTH || k == KEY_BAND) return true;
     if (k == KEY_CLICK) {                                                                       // Zoom: an empty window around the scan position
       Restore();
       zoom = (zoom + 1) % 4;
@@ -553,7 +617,13 @@ static bool Input() {
   } else if (k == KEY_CLICK) {
     zoom = (zoom + 1) % 4;
     Begin(true);
-  } else if (k == KEY_BAND || k == KEY_HOLDBAND) {
+  } else if (k == KEY_HOLDBAND) {                                                               // Auto scale; during a sweep it applies when the sweep ends
+    autoscale = !autoscale;
+    if (!running) {
+      Scale();
+      Plot();
+    }
+  } else if (k == KEY_BAND) {
     Restore();
     if (tunemode == TUNE_MEM) tunemode = TUNE_MAN;
     doBandToggle();
@@ -670,8 +740,13 @@ void SpectrumDXSample() {
     if (level[x] > peak[x]) peak[x] = level[x];
     if (RDSstatus && radio.rds.piLocked) marks[x] = 3;
     else if (USN < fmscansens * 30 && WAM < 230 && OStatus < 80 && OStatus > -80 && marks[x] != 3) marks[x] = 2;
-    Column(x, x);
-    Cursor();
+    if (autoscale && (level[x] < scaleLo || level[x] > scaleHi)) {                              // A reading outside the scale widens it
+      Scale();
+      Plot();
+    } else {
+      Column(x, x);
+      Cursor();
+    }
   }
 }
 
