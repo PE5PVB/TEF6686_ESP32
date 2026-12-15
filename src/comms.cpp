@@ -1135,6 +1135,7 @@ static void wifiStopServices() {
 }
 
 void tryWiFi() {
+  ResetBatteryIndicator();                                                                      // The corner shows Wi-Fi or the battery
   if (!wifi) {
     _wifiConnState = 0;
     if (_wifiServicesUp) wifiStopServices();
