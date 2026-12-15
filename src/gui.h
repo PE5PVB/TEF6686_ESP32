@@ -160,6 +160,8 @@ extern int AMLevelOffset;
 extern int BackgroundColor;
 extern int BarInsignificantColor;
 extern int BarSignificantColor;
+extern int RDSBarSignificantColor;
+extern int RDSBarInsignificantColor;
 extern int BatteryValueColor;
 extern int BatteryValueColorSmooth;
 extern int berPercentold;

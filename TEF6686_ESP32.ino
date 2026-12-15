@@ -264,6 +264,8 @@ int AGC;
 int AMLevelOffset;
 int BackgroundColor;
 int BarSignificantColor;
+int RDSBarSignificantColor;                                                                     // RDS quality bar, poor part
+int RDSBarInsignificantColor;                                                                   // RDS quality bar, good part
 int BarInsignificantColor;
 int BatteryValueColor;
 int BatteryValueColorSmooth;
