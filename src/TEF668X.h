@@ -672,6 +672,7 @@ typedef struct _rds_ {
   bool hasEnhancedRT;
   bool hasTP;
   bool hasTA;
+  unsigned long taTimer;                                                                        // When the TA flag was last read from a clean group 0, 0 since the last tune
   bool hasEON;
   bool eonTA;                                                                                   // Another network has started an announcement (latched for the main loop)
   uint16_t eonTAfreq;
