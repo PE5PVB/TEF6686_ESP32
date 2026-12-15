@@ -46,6 +46,7 @@ extern byte menupage;
 extern byte tunemode;
 extern int menuoption;
 extern int freq_in;
+extern byte showSWMIBand;
 
 void doTouchEvent(uint16_t x, uint16_t y);
 

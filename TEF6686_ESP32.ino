@@ -2199,6 +2199,7 @@ void BANDBUTTONPress() {
             KeyLockToggle();
             return;
           }
+          if (ReadButton(BWBUTTON) == LOW && SpectrumSWGrid()) return;                          // BAND + BW: short wave metre band grid
         }
 
         if (counter - counterold < 1000) {
@@ -2760,6 +2761,7 @@ void BWButtonPress() {
         while (ReadButton(BWBUTTON) == LOW && counter - counterold <= 1000) {
           counter = millis();
           if (ReadButton(MODEBUTTON) == LOW && SpectrumOpen()) return;                          // BW + MODE: spectrum view
+          if (ReadButton(BANDBUTTON) == LOW && SpectrumSWGrid()) return;                        // BW + BAND: short wave metre band grid
         }
 
         if (counter - counterold < 1000) {
