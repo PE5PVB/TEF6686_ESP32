@@ -630,6 +630,7 @@ typedef struct _rds_ {
   String LICtext;
   String stationIDtext;
   String stationNameLong;
+  String stationNameLongCodes;                                                                  // Long PS with the control codes visible, shown when RT buffering is off
   String stationStatetext;
   String enhancedRTtext;
   char stationType[18];
@@ -806,6 +807,7 @@ class TEF6686 {
     String convertToUTF8(const wchar_t* input);
     String extractUTF8Substring(const String& utf8String, size_t start, size_t length, bool under);
     String rtWithCodes(const char* buf, byte len, bool under);
+    String lpsWithCodes(const char* buf);
     String ucs2ToUtf8(const char* ucs2Input, size_t maxLength);
     bool psUpdateChar(uint8_t position, uint8_t input, uint8_t error, bool commit);
     void processRDSGroup(byte showrdserrors);

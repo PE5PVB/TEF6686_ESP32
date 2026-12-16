@@ -656,6 +656,8 @@ void showPTY() {
   }
 }
 
+static void drawRTString(TFT_eSprite &spr, const String &text, int x, int y, int color, int smooth);
+
 void showPS() {
   // Check if station name or errors have changed, or long PS should be displayed
   bool psCharErrorChanged = false;
@@ -681,18 +683,19 @@ void showPS() {
     } else if (!rdsstatscreen) {
       // Handle long PS display
       if (radio.rds.hasLongPS && showlongps) {
-        String stationNameLongString = String(radio.rds.stationNameLong) + "     "; // Add trailing spaces for scrolling
+        // With RT buffering off the long PS is shown raw, control codes included (discussion #993)
+        String longPS = radio.rds.rtbuffer ? radio.rds.stationNameLong : radio.rds.stationNameLongCodes;
+        String stationNameLongString = longPS + "     "; // Add trailing spaces for scrolling
         if (stationNameLongString != stationNameLongOld) {
           PSLongWidth = PSSprite.textWidth(stationNameLongString); // Measure new width
           stationNameLongOld = stationNameLongString;
         }
 
         // Handle scrolling logic for long PS
-        if (PSSprite.textWidth(radio.trimTrailingSpaces(radio.rds.stationNameLong)) < 150) {
+        if (PSSprite.textWidth(radio.trimTrailingSpaces(longPS)) < 150) {
           xPos5 = 0;
           PSSprite.fillSprite(BackgroundColor);
-          PSSprite.setTextColor(RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth, false);
-          PSSprite.drawString(stationNameLongString, xPos5, 4);
+          drawRTString(PSSprite, stationNameLongString, xPos5, 4, RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth);
         } else {
           if (millis() - pslongticker >= 5) {
             if (xPos5 < -PSLongWidth) xPos5 = 0; // Reset position if fully scrolled
@@ -709,9 +712,8 @@ void showPS() {
 
             // Draw scrolling PS
             PSSprite.fillSprite(BackgroundColor);
-            PSSprite.setTextColor(RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth, false);
-            PSSprite.drawString(stationNameLongString, xPos5, 4);
-            PSSprite.drawString(stationNameLongString, xPos5 + PSLongWidth, 4);
+            drawRTString(PSSprite, stationNameLongString, xPos5, 4, RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth);
+            drawRTString(PSSprite, stationNameLongString, xPos5 + PSLongWidth, 4, RDSstatus ? RDSColor : RDSDropoutColor, RDSstatus ? RDSColorSmooth : RDSDropoutColorSmooth);
           }
         }
       } else {
@@ -881,8 +883,8 @@ void showCT() {
   hasCTold = radio.rds.hasCT;
 }
 
-// Draw the radio text, with the control codes (<0D>, <00>, ...) of the raw RT in ActiveColor
-// as long as RDS is received.
+// Draw the radio text or the long PS, with the control codes (<0D>, <00>, ...) of the raw
+// text in ActiveColor as long as RDS is received.
 // Everything else is drawn in the RDS colour that is passed in.
 static void drawRTString(TFT_eSprite &spr, const String &text, int x, int y, int color, int smooth) {
   spr.setTextDatum(TL_DATUM);
