@@ -2193,6 +2193,11 @@ void TEF6686::toneStop() {
   devTEF_Radio_Set_Wavegen(0, 0, 0);
 }
 
+// Retunes a running tone without a click in the audio path; a second voice is optional
+void TEF6686::toneSet(int16_t amplitude1, uint16_t frequency1, int16_t amplitude2, uint16_t frequency2) {
+  devTEF_Radio_Set_Wavegen_Voices(amplitude1, frequency1, amplitude2, frequency2);
+}
+
 String TEF6686::convertToUTF8(const wchar_t* input) {
   String output;
   while (*input) {
