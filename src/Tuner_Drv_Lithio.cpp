@@ -313,6 +313,13 @@ void devTEF_Radio_Set_Wavegen(bool mode, int16_t amplitude, uint16_t freq) {
   }
 }
 
+// Two sine voices at once (mode 7 sums them on both channels); a second frequency of 0
+// leaves only the first voice (mode 5). Amplitudes in dB, -30 to 0 dB full scale.
+void devTEF_Radio_Set_Wavegen_Voices(int16_t amplitude1, uint16_t freq1, int16_t amplitude2, uint16_t freq2) {
+  if (freq2) devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_WaveGen, 15, 7, 0, amplitude1 * 10, freq1, amplitude2 * 10, freq2);
+  else devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_WaveGen, 15, 5, 0, amplitude1 * 10, freq1, amplitude1 * 10, freq1);
+}
+
 void devTEF_Radio_Set_I2S_Input(bool mode) {
   if (mode) {
     devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_Input, 5, 32);
