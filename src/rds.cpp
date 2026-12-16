@@ -1477,7 +1477,8 @@ void ShowAFEON() {
 // the 32 group labels; with a group selected the raw data row at the bottom shows only that
 // group, and a press on the encoder opens a popup with the last group of that type in hex,
 // binary, decimal and ASCII. Block A is just the PI and the first five bits of block B are the
-// group type, so the binary and decimal rows leave those out.
+// group type, so the binary and decimal rows leave those out. Blocks C and D are split into
+// their two bytes, as RDS Spy does, and the ASCII row uses the RDS character table.
 byte statgroup = STAT_NONE;
 bool statpopup;
 static uint16_t statA, statB, statC, statD;
@@ -1512,12 +1513,6 @@ static String StatBits(uint16_t v, byte bits) {
   return s;
 }
 
-static String StatAscii(uint16_t v) {
-  String s;
-  for (byte c : {byte(v >> 8), byte(v & 0xFF)}) s += c >= 32 && c < 127 ? char(c) : '.';
-  return s;
-}
-
 // The live rows of the popup: count, hex, the three blocks in binary, decimal and ASCII.
 static void StatPopupRows() {
   String row[7];
@@ -1525,10 +1520,11 @@ static void StatPopupRows() {
   if (statcountold) {
     row[1] = StatHex(statA) + " " + StatHex(statB) + " " + StatHex(statC) + " " + StatHex(statD);
     row[2] = "TP " + String((statB >> 10) & 1) + "  PTY " + StatBits((statB >> 5) & 31, 5) + "  " + StatBits(statB & 31, 5);
-    row[3] = StatBits(statC, 16);
-    row[4] = StatBits(statD, 16);
-    row[5] = String(statB & 31) + "  " + String(statC) + "  " + String(statD);
-    row[6] = StatAscii(statC) + StatAscii(statD);
+    row[3] = StatBits(statC >> 8, 8) + " " + StatBits(statC & 0xFF, 8);
+    row[4] = StatBits(statD >> 8, 8) + " " + StatBits(statD & 0xFF, 8);
+    row[5] = String(statB & 31) + "  " + String(statC >> 8) + " " + String(statC & 0xFF) + "  " + String(statD >> 8) + " " + String(statD & 0xFF);
+    char raw[4] = {char(statC >> 8), char(statC & 0xFF), char(statD >> 8), char(statD & 0xFF)};
+    row[6] = radio.rdsBytesToUTF8(raw, 4);
   }
   tftReplace(ARIGHT, statrowold[0], row[0], 302, 50, ActiveColor, ActiveColorSmooth, BackgroundColor, 16);
   for (byte i = 1; i < 7; i++) tftReplace(ALEFT, statrowold[i], row[i], 70, 54 + 18 * i, PrimaryColor, PrimaryColorSmooth, BackgroundColor, 16);

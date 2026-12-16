@@ -786,6 +786,7 @@ class TEF6686 {
     void extendBW(bool yesno);
     uint16_t getBlockA(void);
     String trimTrailingSpaces(String str);
+    String rdsBytesToUTF8(const char* buf, byte len);
     uint8_t af_counter;
     uint8_t eon_counter;
     afb_ afb[AFB_LISTS];

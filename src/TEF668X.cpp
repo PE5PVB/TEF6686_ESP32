@@ -2286,6 +2286,18 @@ String TEF6686::lpsWithCodes(const char* buf) {
   return String(expanded);
 }
 
+// Up to eight raw RDS bytes as text, through the same character table as PS and RT, so the
+// accented characters of the RDS character set show up. Control codes become a dot.
+String TEF6686::rdsBytesToUTF8(const char* buf, byte len) {
+  if (len > 8) len = 8;
+  char clean[9];
+  for (byte i = 0; i < len; i++) clean[i] = (uint8_t)buf[i] < 0x20 ? '.' : buf[i];
+  clean[len] = '\0';
+  wchar_t text[9] = L"";
+  RDScharConverter(clean, text, len + 1, false);
+  return convertToUTF8(text);
+}
+
 void TEF6686::RDScharConverter(const char* input, wchar_t* output, size_t size, bool under) {
   for (size_t i = 0; i < size - 1; i++) {
     char currentChar = input[i];
