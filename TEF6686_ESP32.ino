@@ -1075,8 +1075,7 @@ static void AttakyVolumePopupHide() {
 void AttakyVolumeStep(int8_t dir) {
   tottimer = millis();
   if (batteryWarningActive) {
-    batteryWarningActive = false;
-    BuildDisplay();
+    BatteryWarningDismiss();
     return;
   }
   if (screensavertriggered) {
@@ -1111,8 +1110,7 @@ void AttakyKeyEvents() {
   if (bitRead(pressed, ATTAKY_KEY_POWER)) {                                                     // Short press: screen off and on, long press cuts the power in hardware
     tottimer = millis();
     if (batteryWarningActive) {
-      batteryWarningActive = false;
-      BuildDisplay();
+      BatteryWarningDismiss();
     } else if (screensavertriggered) {
       WakeToSleep(REVERSE);
     } else if (!menu && !BWtune && !freqkeypadtune && !freqBandPicker) {
@@ -1570,8 +1568,7 @@ void loop() {
   if (rotary == -1 && !keylock) {
     tottimer = millis();
     if (batteryWarningActive) {
-      batteryWarningActive = false;
-      BuildDisplay();
+      BatteryWarningDismiss();
     } else if (screensavertriggered) {
       if (!touchrotating) {
         rotary = 0;
@@ -1592,8 +1589,7 @@ void loop() {
   if (rotary == 1 && !keylock) {
     tottimer = millis();
     if (batteryWarningActive) {
-      batteryWarningActive = false;
-      BuildDisplay();
+      BatteryWarningDismiss();
     } else if (screensavertriggered) {
       if (!touchrotating) {
         rotary = 0;
@@ -1614,8 +1610,7 @@ void loop() {
   if (ReadButton(BANDBUTTON) == LOW) {
     tottimer = millis();
     if (batteryWarningActive) {
-      batteryWarningActive = false;
-      BuildDisplay();
+      BatteryWarningDismiss();
       while (ReadButton(BANDBUTTON) == LOW);
     } else if (screensavertriggered) {
       WakeToSleep(REVERSE);
@@ -1633,8 +1628,7 @@ void loop() {
   if (ReadButton(ROTARY_BUTTON) == LOW) {
     tottimer = millis();
     if (batteryWarningActive) {
-      batteryWarningActive = false;
-      BuildDisplay();
+      BatteryWarningDismiss();
       while (ReadButton(ROTARY_BUTTON) == LOW);
     } else if (screensavertriggered) {
       WakeToSleep(REVERSE);
@@ -1663,8 +1657,7 @@ void loop() {
   if (ReadButton(MODEBUTTON) == LOW) {
     tottimer = millis();
     if (batteryWarningActive) {
-      batteryWarningActive = false;
-      BuildDisplay();
+      BatteryWarningDismiss();
       while (ReadButton(MODEBUTTON) == LOW);
     } else if (screensavertriggered) {
       WakeToSleep(REVERSE);
@@ -1689,8 +1682,7 @@ void loop() {
   if (ReadButton(BWBUTTON) == LOW && !BWtune && !freqkeypadtune && !freqBandPicker) {
     tottimer = millis();
     if (batteryWarningActive) {
-      batteryWarningActive = false;
-      BuildDisplay();
+      BatteryWarningDismiss();
       while (ReadButton(BWBUTTON) == LOW);
     } else if (screensavertriggered) {
       WakeToSleep(REVERSE);
@@ -4104,8 +4096,7 @@ void KeyLockInput() {
   rotary = 0;
   tottimer = millis();
   if (batteryWarningActive) {
-    batteryWarningActive = false;
-    BuildDisplay();
+    BatteryWarningDismiss();
   } else if (screensavertriggered) {
     WakeToSleep(REVERSE);
   } else {
@@ -4929,9 +4920,20 @@ void ShowBattery() {
   }
 }
 
+// Close the battery warning and bring the main screen back. BuildDisplay() leaves the
+// frequency and the band labels to SelectBand(), which with leave set does not retune.
+void BatteryWarningDismiss() {
+  batteryWarningActive = false;
+  rotary = 0;                                                                                   // The pulse that closed the popup must not tune
+  leave = true;
+  BuildDisplay();
+  freq_in = 0;
+  SelectBand();
+}
+
 void CheckBatteryWarning() {
   if (!batterydetect || wifi || screenmute || batteryWarningActive || !BatteryReadable()) return;
-  if (menu || BWtune || freqkeypadtune || freqBandPicker || afscreen || rdsstatscreen || scandxmode) return;
+  if (menu || BWtune || freqkeypadtune || freqBandPicker || afscreen || rdsstatscreen || scandxmode || spectrumvisible) return;
   if (batteryWarningTimer != 0 && millis() - batteryWarningTimer < TIMER_BATTERY_WARNING_REPEAT) return;
 
   float v = BatteryMilliVolts() / 1000.0;
