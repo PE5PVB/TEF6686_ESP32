@@ -1169,12 +1169,14 @@ void AFCursorMove(bool up) {
 }
 
 // Full EON mapping of one network (discussion #779): every HF > MF pair received in group 14A
-// variants 5 to 8, not only the pairs of the tuned transmitter. Opened with a press on the PI
-// cell, closed with any press on the encoder or by leaving the page. The pairs of the tuned
-// transmitter are drawn in the active colour.
+// variants 5 to 8, not only the pairs of the tuned transmitter, followed by the AF method A
+// list of variant 4 when the network sends one. Opened with a press on the PI cell, closed
+// with any press on the encoder or by leaving the page. The pairs of the tuned transmitter
+// are drawn in the active colour.
 bool eonmapshown;
 static uint16_t eonmappi;
 static uint8_t eonmapcountold;
+static uint16_t eonafaold;
 
 static int EONMapIndex() {
   for (byte i = 0; i < radio.eon_counter; i++) if (radio.eon[i].pi == eonmappi) return i;
@@ -1226,24 +1228,40 @@ void AFBListOpen() {
   AFBListDraw();
 }
 
-// Two pairs per row in HF order, six rows visible; the encoder scrolls when there are more.
+// Two pairs per row in HF order, then the AF method A list five per row with the announced
+// count in front; six rows visible, the encoder scrolls when there are more.
 static void EONMapDraw() {
   int i = EONMapIndex();
   if (i < 0 || screenmute) return;
   unsigned int tuned = ((frequency + 5) / 10) * 10;
-  const byte perrow = 2, visible = 6;
-  byte rows = (radio.eon[i].mapcount + perrow - 1) / perrow;
+  const byte perrow = 2, perrowaf = 5, visible = 6;
+  byte pairrows = (radio.eon[i].mapcount + perrow - 1) / perrow;
+  byte afrows = (radio.eon[i].afan + perrowaf - 1) / perrowaf;
+  if (afrows == 0 && radio.eon[i].afacount) afrows = 1;                                         // Count code received, frequencies still to come
+  byte rows = pairrows + afrows;
   if (rows > visible && eonmapscroll > rows - visible) eonmapscroll = rows - visible;
   if (rows <= visible) eonmapscroll = 0;
   tft.fillRoundRect(10, 44, 300, 152, 5, BackgroundColor);
   tft.drawRoundRect(10, 44, 300, 152, 5, ActiveColor);
   tftPrint(ALEFT, String(radio.eon[i].picode) + " " + radio.eon[i].ps, 18, 50, RDSColor, RDSColorSmooth, 16);
   tftPrint(ARIGHT, String(radio.eon[i].mapcount) + "x HF > MF", 302, 50, ActiveColor, ActiveColorSmooth, 16);
-  for (byte k = eonmapscroll * perrow; k < radio.eon[i].mapcount && k < (eonmapscroll + visible) * perrow; k++) {
-    bool own = radio.eon[i].maphf[k] == tuned;
-    tftPrint(ALEFT, EONMapFreq(radio.eon[i].maphf[k]) + " > " + EONMapFreq(radio.eon[i].mapmf[k]), 18 + 150 * (k % perrow), 72 + 18 * (k / perrow - eonmapscroll), own ? ActiveColor : RDSColor, own ? ActiveColorSmooth : RDSColorSmooth, 16);
+  for (byte row = eonmapscroll, drawn = 0; row < rows && drawn < visible; row++, drawn++) {
+    int y = 72 + 18 * drawn;
+    if (row < pairrows) {
+      for (byte k = row * perrow; k < radio.eon[i].mapcount && k < (row + 1) * perrow; k++) {
+        bool own = radio.eon[i].maphf[k] == tuned;
+        tftPrint(ALEFT, EONMapFreq(radio.eon[i].maphf[k]) + " > " + EONMapFreq(radio.eon[i].mapmf[k]), 18 + 150 * (k % perrow), y, own ? ActiveColor : RDSColor, own ? ActiveColorSmooth : RDSColorSmooth, 16);
+      }
+    } else {
+      byte r = row - pairrows;
+      if (r == 0) tftPrint(ALEFT, String(radio.eon[i].afacount) + " AF:", 18, y, ActiveColor, ActiveColorSmooth, 16);
+      for (byte k = r * perrowaf; k < radio.eon[i].afan && k < (r + 1) * perrowaf; k++) {
+        tftPrint(ALEFT, EONMapFreq(radio.eon[i].afa[k]), 72 + 46 * (k % perrowaf), y, RDSColor, RDSColorSmooth, 16);
+      }
+    }
   }
   eonmapcountold = radio.eon[i].mapcount;
+  eonafaold = radio.eon[i].afan * 32 + radio.eon[i].afacount;
 }
 
 void EONMapOpen() {
@@ -1271,7 +1289,7 @@ static void EONMapRefresh() {
     EONMapClose();
     return;
   }
-  if (radio.eon[i].mapcount != eonmapcountold) EONMapDraw();
+  if (radio.eon[i].mapcount != eonmapcountold || radio.eon[i].afan * 32 + radio.eon[i].afacount != eonafaold) EONMapDraw();
 }
 
 void ShowAFEON() {
