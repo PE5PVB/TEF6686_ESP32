@@ -685,6 +685,7 @@ void showPS() {
       if (radio.rds.hasLongPS && showlongps) {
         // With RT buffering off the long PS is shown raw, control codes included (discussion #993)
         String longPS = radio.rds.rtbuffer ? radio.rds.stationNameLong : radio.rds.stationNameLongCodes;
+        if (showlongps == 2 && radio.rds.stationName.length() > 0) longPS = radio.trimTrailingSpaces(radio.rds.stationName) + " | " + longPS;   // PS and long PS together
         String stationNameLongString = longPS + "     "; // Add trailing spaces for scrolling
         if (stationNameLongString != stationNameLongOld) {
           PSLongWidth = PSSprite.textWidth(stationNameLongString); // Measure new width

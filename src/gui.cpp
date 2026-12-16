@@ -801,6 +801,12 @@ void MenuLineBackground(byte position, bool selected) {
   }
 }
 
+// Label of the "Show long PS" option: Off, On, or the long PS together with the PS (discussion #993)
+static const char* LongPSLabel() {
+  if (showlongps == 2) return "PS + LPS";
+  return showlongps ? textUI(31) : textUI(30);
+}
+
 void ShowOneLine(byte position, byte item, bool selected) {
   MenuLineBackground(position, selected);
 
@@ -1866,7 +1872,7 @@ void ShowOneLine(byte position, byte item, bool selected) {
           FullLineSprite.drawString(removeNewline(textUI(263)), 6, 2);
           FullLineSprite.setTextDatum(TR_DATUM);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          FullLineSprite.drawString((showlongps ? textUI(31) : textUI(30)), 298, 2);
+          FullLineSprite.drawString(LongPSLabel(), 298, 2);
           break;
 
         case FMSETTINGS:
@@ -2986,7 +2992,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString(shortLine(removeNewline(textUI(263))), 75, 1);
 
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          PSSprite.drawString((showlongps ? textUI(31) : textUI(30)), 75, 15);
+          PSSprite.drawString(LongPSLabel(), 75, 15);
           break;
 
         case FMSETTINGS:
@@ -3631,7 +3637,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
         case ITEM7: return CueMenuToggle(!radio.rds.rtbuffer);
         case ITEM8: return CueMenuToggle(radio.rds.sortaf);
         case ITEM9: return CueMenuChoice(radio.rds.fastps, 3);
-        case ITEM10: return CueMenuToggle(showlongps);
+        case ITEM10: return CueMenuChoice(showlongps, 3);
       }
       break;
     case FMSETTINGS:
@@ -4323,9 +4329,15 @@ void MenuUpDown(bool dir) {
             break;
 
           case ITEM10:
-            showlongps = !showlongps;
+            if (dir) {
+              showlongps++;
+              if (showlongps > 2) showlongps = 0;
+            } else {
+              showlongps--;
+              if (showlongps > 2) showlongps = 2;
+            }
 
-            OneBigLineSprite.drawString((showlongps ? textUI(31) : textUI(30)), 135, 0);
+            OneBigLineSprite.drawString(LongPSLabel(), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
         }
@@ -5555,7 +5567,7 @@ void DoMenu() {
           case ITEM10:
             Infoboxprint(textUI(263));
 
-            OneBigLineSprite.drawString((showlongps ? textUI(31) : textUI(30)), 135, 0);
+            OneBigLineSprite.drawString(LongPSLabel(), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
         }

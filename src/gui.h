@@ -68,7 +68,7 @@ extern bool scanmem;
 extern bool scanmute;
 extern bool setupmode;
 extern bool showclock;
-extern bool showlongps;
+extern byte showlongps;
 extern bool softmuteam;
 extern bool softmutefm;
 extern bool Stereostatusold;

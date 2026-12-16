@@ -134,7 +134,7 @@ bool seekinit;
 bool setextendbw;
 bool setupmode;
 bool showclock;
-bool showlongps;
+byte showlongps;
 bool usesquelch;
 bool pisquelch;
 bool fixedsquelch;                                                                              // Squelch at a fixed level instead of the potmeter (discussion #437)
