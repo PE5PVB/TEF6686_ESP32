@@ -1876,6 +1876,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             pslong_buffer[offset + 2] = rds.rdsD >> 8;                                                    // Thirth character of segment
             pslong_buffer[offset + 3] = rds.rdsD & 0xff;                                                  // Fourth character of segment
             pslong_buffer[32] = '\0';
+            rds.stationNameLongCodes = rds.rtbuffer ? "" : lpsWithCodes(pslong_buffer);                   // Raw long PS for the screen (discussion #993)
 
             byte endmarkerLPS = 32;
             bool foundendmarker = false;
@@ -2004,6 +2005,7 @@ void TEF6686::clearRDS (bool fullsearchrds) {
   rds.stationName = "";
   rds.stationText = "";
   rds.stationNameLong = "";
+  rds.stationNameLongCodes = "";
   rds.stationText32 = "";
   rds.stationTextCodes = "";
   rds.stationText32Codes = "";
@@ -2255,6 +2257,30 @@ String TEF6686::rtWithCodes(const char* buf, byte len, bool under) {
   wchar_t text[64 * 4 + 1] = L"";
   RDScharConverter(expanded, text, n + 1, under);
   return convertToUTF8(text);
+}
+
+// Long PS with the control codes left visible, the same way as rtWithCodes. The long PS is
+// sent as UTF-8, so its bytes are passed on as they are; only the trailing spaces are dropped.
+String TEF6686::lpsWithCodes(const char* buf) {
+  byte end = 32;
+  while (end > 0 && buf[end - 1] == 0x20) end--;
+
+  char expanded[32 * 4 + 1];                                                                    // Worst case: every position is a control code
+  size_t n = 0;
+  for (byte i = 0; i < end; i++) {
+    uint8_t c = buf[i];
+    if (c < 0x20) {
+      const char hex[] = "0123456789ABCDEF";
+      expanded[n++] = '<';
+      expanded[n++] = hex[c >> 4];
+      expanded[n++] = hex[c & 0x0F];
+      expanded[n++] = '>';
+    } else {
+      expanded[n++] = c;
+    }
+  }
+  expanded[n] = '\0';
+  return String(expanded);
 }
 
 void TEF6686::RDScharConverter(const char* input, wchar_t* output, size_t size, bool under) {
