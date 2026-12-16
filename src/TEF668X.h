@@ -724,6 +724,9 @@ typedef struct _eon_ {
   uint16_t  maphf[EON_MAP_MAX];                                                                 // Every transmitter frequency (HF) with its mapped frequency (MF), sorted by HF
   uint16_t  mapmf[EON_MAP_MAX];
   uint8_t   mapcount;
+  uint16_t  afa[25];                                                                            // AF method A list of the network (group 14A variant 4), sorted; 25 is the most the count code allows
+  uint8_t   afan;                                                                               // Frequencies received so far
+  uint8_t   afacount;                                                                           // Number of AFs announced by the count code, 0 when not received yet
   uint16_t  pi;
   char picode[6];
   String ps;

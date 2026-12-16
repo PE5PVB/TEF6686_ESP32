@@ -1777,6 +1777,25 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               }
             }
 
+            if (offset == 4 && eonclean && eon[eonIndex].pi == rds.rdsD) {                                                         // AF method A of the other network: count code and AFs, coded as in group 0A (discussion #779)
+              for (uint8_t code : {uint8_t(rds.rdsC >> 8), uint8_t(rds.rdsC & 0xFF)}) {
+                if (code >= 224 && code < 250) {
+                  eon[eonIndex].afacount = code - 224;
+                  eon_mapupdate++;
+                } else if (code > 0 && code < 205 && eon[eonIndex].afan < 25) {
+                  uint16_t f = code * 10 + 8750;
+                  uint8_t pos = 0;
+                  while (pos < eon[eonIndex].afan && eon[eonIndex].afa[pos] < f) pos++;
+                  if (pos == eon[eonIndex].afan || eon[eonIndex].afa[pos] != f) {
+                    for (uint8_t k = eon[eonIndex].afan; k > pos; k--) eon[eonIndex].afa[k] = eon[eonIndex].afa[k - 1];
+                    eon[eonIndex].afa[pos] = f;
+                    eon[eonIndex].afan++;
+                    eon_mapupdate++;
+                  }
+                }
+              }
+            }
+
             if (offset > 4 && offset < 9 && eonclean && eon[eonIndex].pi == rds.rdsD) {                                           // Keep every HF > MF pair as well, for the full mapping view (discussion #779)
               uint8_t hfcode = rds.rdsC >> 8;
               uint8_t mfcode = rds.rdsC & 0xFF;
@@ -1830,6 +1849,9 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                   std::swap(eon[j].maphf, eon[j + 1].maphf);
                   std::swap(eon[j].mapmf, eon[j + 1].mapmf);
                   std::swap(eon[j].mapcount, eon[j + 1].mapcount);
+                  std::swap(eon[j].afa, eon[j + 1].afa);
+                  std::swap(eon[j].afan, eon[j + 1].afan);
+                  std::swap(eon[j].afacount, eon[j + 1].afacount);
                   std::swap(eon_buffer[j], eon_buffer[j + 1]);
                   std::swap(EONPStext[j], EONPStext[j + 1]);
                 }
@@ -1938,6 +1960,8 @@ void TEF6686::clearAFEON() {
     eon[i].mappedfreq2 = 0;
     eon[i].mappedfreq3 = 0;
     eon[i].mapcount = 0;
+    eon[i].afan = 0;
+    eon[i].afacount = 0;
     eon[i].ta = false;
     eon[i].tp = false;
     eon[i].ptyset = false;
