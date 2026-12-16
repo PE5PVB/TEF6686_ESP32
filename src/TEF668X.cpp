@@ -2211,6 +2211,9 @@ String TEF6686::extractUTF8Substring(const String & utf8String, size_t start, si
       numBytes = 3;
     } else if ((currentByte >> 3) == 0x1E) {
       numBytes = 4;
+    } else {
+      utf8Index++;                                                                              // Stray continuation byte or invalid lead byte (corrupt RDS data): drop it, do not hang
+      continue;
     }
 
     if (charIndex >= start) {
