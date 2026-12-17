@@ -2193,6 +2193,11 @@ void TEF6686::toneStop() {
   devTEF_Radio_Set_Wavegen(0, 0, 0);
 }
 
+// Silence: the tone generator stays the audio source, so the radio is not heard
+void TEF6686::toneSilence() {
+  devTEF_Radio_Set_Wavegen_Silent();
+}
+
 // Retunes a running tone without a click in the audio path; a second voice is optional
 void TEF6686::toneSet(int16_t amplitude1, uint16_t frequency1, int16_t amplitude2, uint16_t frequency2) {
   devTEF_Radio_Set_Wavegen_Voices(amplitude1, frequency1, amplitude2, frequency2);
