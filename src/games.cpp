@@ -13,19 +13,6 @@ static byte knobPin, modePin, bwPin, bandPin;
 static const byte SOUND_LEVEL = 5;  // -5 dB, like the beeps of the radio
 static uint16_t frameInner;         // the inner line of the frames, from the theme
 
-namespace sound {
-static void interrupt();
-}
-
-// A blocking beep, as the older games use it; it cuts a running sound of the engine below
-static void sfx(uint16_t ms, uint16_t hz) {
-  sound::interrupt();
-  radio.tone(ms, -SOUND_LEVEL, hz);
-  if (radio.mute) radio.setMute();
-}
-
-static void sfxFame() { sfx(60, 784); sfx(60, 988); sfx(60, 1175); sfx(60, 1568); sfx(150, 2093); }
-
 // ---------------------------------------------------------------------------- sound
 // A sound engine on the tone generator of the tuner that does not stop the game. A sound
 // effect is a row of segments, each sliding the lead voice from a to b in ms milliseconds
@@ -45,6 +32,7 @@ static const Tune *tune = nullptr;
 static byte pos;
 static uint32_t tuneT0;
 static bool musicOn = true, genOn = false;
+static bool passRadio = false;         // between the sounds: the radio (true) or silence
 static uint16_t lastA, lastH;
 static int8_t lastLa, lastLh;
 static const int8_t MUSIC_LEVEL = -(SOUND_LEVEL + 7), BASS_LEVEL = -(SOUND_LEVEL + 9), SILENT = -30;
@@ -58,8 +46,17 @@ static uint16_t hz(uint8_t note) {
 static void generatorOff() {
   if (!genOn) return;
   genOn = false;
-  radio.toneStop();
+  if (passRadio) radio.toneStop(); else radio.toneSilence();
   if (radio.mute) radio.setMute();
+}
+
+// Whether the radio is heard between the sounds; the games are silent, the RDS quiz is not
+static void setPassRadio(bool on) {
+  passRadio = on;
+  if (!genOn) {
+    if (on) radio.toneStop(); else radio.toneSilence();
+    if (radio.mute) radio.setMute();
+  }
 }
 
 static void generatorOn(uint16_t f) {
@@ -87,12 +84,6 @@ static void stop() {
   generatorOff();
 }
 
-// Before a blocking beep: the effect is dropped, the tune resumes afterwards
-static void interrupt() {
-  seq = nullptr;
-  genOn = false;
-}
-
 static void applyEffect(uint32_t t) {
   const Seg &g = seq[idx];
   uint16_t a = g.a + (int32_t)(g.b - g.a) * (int32_t)t / g.ms;
@@ -118,6 +109,7 @@ static void music(const Tune *t) {
   tune = t;
   pos = 0;
   tuneT0 = millis();
+  if (!t && !seq) generatorOff();  // no tune and no effect: the last note must not hang on
 }
 
 static void setMusic(bool on) {
@@ -168,6 +160,32 @@ static void finish(uint16_t ms = 3000) {
 }
 }  // namespace sound
 #define PLAY(name, prio) sound::play(name, sizeof(name) / sizeof(name[0]), prio)
+
+// A delay that keeps the sound going
+static void wait(uint16_t ms) {
+  uint32_t end = millis() + ms;
+  while (millis() < end) {
+    sound::update();
+    delay(1);
+  }
+}
+
+// A single sliding tone with values decided at run time
+static Seg oneSeg[1];
+static void blip(uint16_t ms, uint16_t from, uint16_t to, byte prio) {
+  oneSeg[0] = {ms, from, to, 0};
+  sound::play(oneSeg, 1, prio);
+}
+
+// The sounds the games share
+static const Seg SND_TICK[] = {{15, 1200, 1200, 0}};
+static const Seg SND_OK[] = {{30, 1500, 1500, 0}};
+static const Seg SND_PAUSE[] = {{30, 600, 600, 0}};
+static const Seg SND_START[] = {{60, 523, 523, 0}, {60, 659, 659, 0}, {110, 784, 784, 392}};
+static const Seg SND_LEVEL[] = {{50, 1047, 1047, 523}, {90, 1568, 1568, 784}};
+static const Seg SND_FANFARE[] = {{50, 1047, 1047, 523}, {50, 1319, 1319, 659}, {50, 1568, 1568, 784}, {130, 2093, 2093, 1047}};
+static const Seg SND_FAME[] = {{60, 784, 784, 392}, {60, 988, 988, 494}, {60, 1175, 1175, 587}, {60, 1568, 1568, 784}, {180, 2093, 2093, 1047}};
+static const Seg SND_LOSE[] = {{600, 800, 150, 0}, {300, 120, 100, 0}};
 
 // The scores are 16 bits in the EEPROM, so they stop at 65000
 static uint16_t addPoints(uint16_t score, uint32_t points) {
@@ -284,14 +302,15 @@ struct HallOfFame {
       uint32_t until = millis() + 250;
       bool changed = false;
       while (millis() < until && !changed) {
+        sound::update();
         if (rotary) {
           idx[slot] = (idx[slot] + (rotary < 0 ? 1 : count - 1)) % count;
           rotary = 0;
-          sfx(12, 1200);
+          PLAY(SND_TICK, 1);
           cursor = true;
           changed = true;
         } else if (pressed(knobPin)) {
-          sfx(30, 1500);
+          PLAY(SND_OK, 1);
           slot++;
           cursor = true;
           changed = true;
@@ -313,7 +332,7 @@ struct HallOfFame {
   int enter(uint16_t score) {
     int rank = rankOf(score);
     if (rank < 0) return -1;
-    sfxFame();
+    PLAY(SND_FAME, 3);
     char name[NAME_LEN + 1];
     enterName(name);
     for (int i = SCORES - 1; i > rank; i--) entry[i] = entry[i - 1];
@@ -367,14 +386,20 @@ static uint16_t bgA, bgB, scaleA, scaleB, headRim, wallDark, leafGreen, stemBrow
 static uint16_t scoreShown, bestShown;
 static byte levelShown;
 
-static void sfxStart()    { sfx(40, 523); sfx(40, 659); sfx(60, 784); }
-static void sfxEat()      { sfx(25, min(2000, 700 + 15 * length)); }
-static void sfxBonusIn()  { sfx(20, 1500); sfx(20, 1900); }
-static void sfxBonusEat() { sfx(30, 784); sfx(30, 988); sfx(30, 1175); sfx(50, 1568); }
-static void sfxLevel()    { sfx(40, 1047); sfx(60, 1568); }
-static void sfxWalls()    { sfx(60, 180); sfx(60, 150); }
-static void sfxPause()    { sfx(30, 600); }
-static void sfxDead()     { sfx(250, 120); }
+static const uint8_t MEL_SNAKE[64] = {77, 0, 81, 0, 84, 212, 81, 77, 79, 0, 82, 0, 79, 207, 207, 0, 81, 0, 84, 0, 89, 217, 88, 84, 86, 214, 84, 82, 81, 209, 209, 0, 82, 0, 86, 0, 89, 217, 86, 82, 81, 0, 84, 0, 81, 209, 209, 0, 79, 81, 82, 84, 86, 84, 82, 79, 77, 205, 205, 205, 0, 0, 0, 0};
+static const uint8_t BAS_SNAKE[64] = {53, 181, 181, 181, 60, 188, 188, 188, 55, 183, 183, 183, 60, 188, 188, 188, 53, 181, 181, 181, 57, 185, 185, 185, 58, 186, 186, 186, 60, 188, 188, 188, 58, 186, 186, 186, 53, 181, 181, 181, 53, 181, 181, 181, 60, 188, 188, 188, 60, 188, 188, 188, 60, 188, 188, 188, 53, 181, 181, 181, 181, 181, 181, 181};
+static const Tune TUNE_SNAKE = {MEL_SNAKE, BAS_SNAKE, 64, 170};
+static const Seg SND_BONUS_IN[] = {{30, 1500, 1900, 0}, {30, 1900, 1500, 0}};
+static const Seg SND_BONUS_EAT[] = {{40, 784, 784, 0}, {40, 988, 988, 0}, {40, 1175, 1175, 0}, {90, 1568, 1568, 784}};
+static const Seg SND_WALLS[] = {{80, 180, 150, 0}, {80, 150, 120, 0}};
+static void sfxStart()    { PLAY(SND_START, 3); }
+static void sfxEat()      { blip(30, min(2000, 700 + 15 * length), min(2000, 900 + 15 * length), 1); }
+static void sfxBonusIn()  { PLAY(SND_BONUS_IN, 1); }
+static void sfxBonusEat() { PLAY(SND_BONUS_EAT, 2); }
+static void sfxLevel()    { PLAY(SND_LEVEL, 2); }
+static void sfxWalls()    { PLAY(SND_WALLS, 2); }
+static void sfxPause()    { PLAY(SND_PAUSE, 3); }
+static void sfxDead()     { PLAY(SND_LOSE, 3); }
 
 // Steering is relative to the snake: clockwise turns right. Two turns can be queued,
 // so a quick left-left U-turn works at any speed.
@@ -527,9 +552,9 @@ static void redrawAll() {
 static void flashFrame() {
   for (byte n = 0; n < 2; n++) {
     drawFrame(PrimaryColor);
-    delay(70);
+    wait(70);
     drawFrame(FrameColor);
-    delay(70);
+    wait(70);
   }
 }
 
@@ -589,15 +614,14 @@ static void newGame() {
 // The snake dissolves from the tail to the head, with falling tones
 static void dissolve() {
   int tail = (head - length + 1 + CELLS) % CELLS;
-  uint16_t wait = constrain(1200 / length, 3, 40);
-  byte every = length / 10 + 1;
+  uint16_t pause = constrain(1200 / length, 3, 40);
+  sound::music(nullptr);
+  sfxDead();
   for (int i = 0, k = tail; i < length; i++, k = (k + 1) % CELLS) {
     tft.fillRoundRect(px(bodyX[k]), py(bodyY[k]), CELL, CELL, 3, SignificantColor);
-    delay(wait);
+    wait(pause);
     clearCell(bodyX[k], bodyY[k]);
-    if (i % every == 0) sfx(15, 900 - 700L * i / length);
   }
-  sfxDead();
 }
 
 // One step; false when the snake dies
@@ -685,13 +709,16 @@ static bool step() {
 // Plays until the snake dies (true) or MODE is pressed (false)
 static bool play() {
   uint32_t next = millis() + stepInterval;
+  sound::music(&TUNE_SNAKE);
   for (;;) {
+    sound::update();
     readKnob();
     if (pressed(modePin)) return false;
     if (pressed(knobPin)) {
       sfxPause();
       box("PAUSED", "Push the knob", "to go on");
       while (!pressed(knobPin)) {
+        sound::update();
         if (pressed(modePin)) return false;
         delay(10);
       }
@@ -724,7 +751,9 @@ static bool startScreen() {
   dir = RIGHT;
   for (byte x = 0; x < COLS; x++) clearCell(x, row);
   uint32_t next = millis();
+  sound::music(&TUNE_SNAKE);
   for (;;) {
+    sound::update();
     if (pressed(modePin)) return false;
     if (pressed(knobPin)) return true;
     if (millis() >= next) {
@@ -733,7 +762,7 @@ static bool startScreen() {
       tft.fillRoundRect(px(demoHead), py(row), CELL, CELL, 3, demoHead & 1 ? scaleA : scaleB);
       demoHead = (demoHead + 1) % COLS;
       if (demoHead == apple) {
-        sfx(15, 1200);
+        PLAY(SND_TICK, 0);
         apple = (apple + 7 + random(10)) % COLS;
         if (apple == demoHead) apple = (apple + 3) % COLS;
       }
@@ -804,17 +833,25 @@ static uint16_t scoreShown, bestShown, linesShown;
 static byte levelShown;
 static uint16_t ghostColor;
 
-static void sfxMove()   { sfx(8, 500); }
-static void sfxRotate() { sfx(12, 900); }
-static void sfxLock()   { sfx(20, 220); }
-static void sfxDrop()   { sfx(30, 160); }
+static const uint8_t MEL_TEFRIS[64] = {76, 0, 71, 72, 74, 0, 72, 71, 69, 0, 69, 72, 76, 204, 74, 72, 71, 199, 199, 72, 74, 202, 76, 204, 72, 200, 69, 197, 69, 197, 0, 0, 0, 74, 202, 77, 81, 209, 79, 77, 76, 204, 204, 72, 76, 204, 74, 72, 71, 199, 199, 72, 74, 202, 76, 204, 72, 200, 69, 197, 69, 197, 0, 0};
+static const uint8_t BAS_TEFRIS[64] = {57, 0, 64, 0, 57, 0, 64, 0, 57, 0, 64, 0, 57, 0, 64, 0, 52, 0, 59, 0, 55, 0, 62, 0, 57, 0, 64, 0, 57, 0, 64, 0, 62, 0, 57, 0, 62, 0, 57, 0, 60, 0, 55, 0, 60, 0, 55, 0, 52, 0, 59, 0, 52, 0, 59, 0, 57, 0, 64, 0, 57, 0, 64, 0};
+static const Tune TUNE_TEFRIS = {MEL_TEFRIS, BAS_TEFRIS, 64, 150};
+static const Seg SND_LINES1[] = {{60, 1000, 1000, 0}};
+static const Seg SND_LINES2[] = {{50, 1000, 1000, 0}, {60, 1200, 1200, 0}};
+static const Seg SND_LINES3[] = {{50, 1000, 1000, 0}, {50, 1200, 1200, 0}, {70, 1400, 1400, 0}};
+static void sfxMove()   { blip(10, 500, 500, 0); }
+static void sfxRotate() { blip(15, 900, 1100, 0); }
+static void sfxLock()   { blip(25, 220, 180, 1); }
+static void sfxDrop()   { blip(40, 160, 100, 1); }
 static void sfxLines(byte n) {
-  if (n == 4) { sfx(40, 1047); sfx(40, 1319); sfx(40, 1568); sfx(80, 2093); }
-  else for (byte i = 0; i < n; i++) sfx(40, 1000 + 200 * i);
+  if (n == 4) PLAY(SND_FANFARE, 2);  // a TEFris
+  else if (n == 3) PLAY(SND_LINES3, 2);
+  else if (n == 2) PLAY(SND_LINES2, 2);
+  else PLAY(SND_LINES1, 2);
 }
-static void sfxLevel()  { sfx(40, 1047); sfx(60, 1568); }
-static void sfxStart()  { sfx(40, 523); sfx(40, 659); sfx(60, 784); }
-static void sfxPause()  { sfx(30, 600); }
+static void sfxLevel()  { PLAY(SND_LEVEL, 2); }
+static void sfxStart()  { PLAY(SND_START, 3); }
+static void sfxPause()  { PLAY(SND_PAUSE, 3); }
 
 static bool cellBit(byte piece, byte r, byte row, byte col) {
   return (shapes[piece][r] >> (15 - (row * 4 + col))) & 1;
@@ -1012,7 +1049,7 @@ static void clearLines() {
   if (!n) return;
   for (byte f = 0; f < 3; f++) {
     for (byte i = 0; i < n; i++) tft.fillRect(px(0), py(full[i]), COLS * CELL, CELL, f & 1 ? BackgroundColor : White);
-    delay(60);
+    wait(60);
   }
   for (byte i = 0; i < n; i++) {
     for (int y = full[i]; y > 0; y--) {
@@ -1076,7 +1113,9 @@ static void newGame() {
 // Plays until the field is full (true) or MODE is pressed (false)
 static bool play() {
   uint32_t next = millis() + interval;
+  sound::music(&TUNE_TEFRIS);
   for (;;) {
+    sound::update();
     if (rotary) {
       move(rotary < 0 ? 1 : -1);
       rotary = 0;
@@ -1092,6 +1131,7 @@ static bool play() {
       sfxPause();
       box("PAUSED", "Push BAND or the knob", "to go on");
       while (!pressed(bandPin) && !pressed(knobPin)) {
+        sound::update();
         if (pressed(modePin)) return false;
         delay(10);
       }
@@ -1115,21 +1155,22 @@ static bool play() {
 
 // The field fills up with grey from the bottom, with falling tones
 static void fillUp() {
+  sound::music(nullptr);
+  PLAY(SND_LOSE, 3);
   for (int y = ROWS - 1; y >= 0; y--) {
     for (byte x = 0; x < COLS; x++) bevel(px(x), py(y), CELL, GreyoutColor);
-    if (y % 3 == 0) sfx(15, 200 + 40 * y);
-    delay(30);
+    wait(30);
   }
-  sfx(250, 120);
 }
 
 static bool startScreen() {
   tft.fillScreen(BackgroundColor);
   tft.drawRect(7, 7, 306, 226, FrameColor);
   tft.drawRect(9, 9, 302, 222, frameInner);
-  tftPrint(ACENTER, "TETRIS", 160, 22, PrimaryColor, PrimaryColorSmooth, 28);
+  tftPrint(ACENTER, "TEFRIS", 160, 22, PrimaryColor, PrimaryColorSmooth, 28);
   tftPrint(ACENTER, "HALL OF FAME", 160, 56, SecondaryColor, SecondaryColorSmooth, 16);
   tetrisFame.draw(104, 76, 16);
+  sound::music(&TUNE_TEFRIS);
   tftPrint(ACENTER, "Turn: move   Push: rotate   BW: drop", 160, 160, ActiveColor, ActiveColorSmooth, 16);
   tftPrint(ACENTER, "BAND: pause   Knob: start   MODE: back", 160, 178, ActiveColor, ActiveColorSmooth, 16);
   for (byte p = 0; p < 7; p++) {  // the seven pieces in a row
@@ -1222,13 +1263,21 @@ static const uint16_t WALL_COLOR = 0x2B7F, PELLET_COLOR = 0xFEB4, PAC_COLOR = 0x
 static const uint16_t ghostColor[4] = {0xF800, 0xFC1F, 0x07FF, 0xFD20};
 static const uint16_t FRIGHT_COLOR = 0x001F;
 
-static void sfxWaka(bool a)  { sfx(10, a ? 420 : 300); }
-static void sfxPower()       { sfx(25, 600); sfx(25, 800); sfx(25, 1000); }
-static void sfxGhost()       { sfx(40, 1200); sfx(40, 1600); }
-static void sfxFruit()       { sfx(30, 1500); sfx(30, 1800); }
-static void sfxDeath()       { for (uint16_t hz = 600; hz >= 120; hz -= 60) sfx(40, hz); sfx(200, 100); }
-static void sfxStart()       { sfx(60, 523); sfx(60, 659); sfx(60, 784); sfx(60, 1047); sfx(120, 784); }
-static void sfxLevel()       { sfx(40, 1047); sfx(40, 1319); sfx(40, 1568); sfx(80, 2093); }
+static const uint8_t MEL_TEFMAN[64] = {70, 82, 77, 74, 82, 77, 74, 202, 71, 83, 78, 75, 83, 78, 75, 203, 70, 82, 77, 74, 82, 77, 74, 202, 75, 76, 77, 0, 77, 78, 79, 0, 79, 80, 81, 0, 82, 210, 210, 0, 77, 0, 74, 0, 70, 198, 198, 0, 79, 81, 82, 84, 86, 84, 82, 81, 82, 210, 210, 210, 0, 0, 0, 0};
+static const uint8_t BAS_TEFMAN[64] = {58, 0, 65, 0, 58, 0, 65, 0, 59, 0, 66, 0, 59, 0, 66, 0, 58, 0, 65, 0, 58, 0, 65, 0, 63, 0, 65, 0, 55, 0, 57, 0, 58, 0, 65, 0, 58, 0, 65, 0, 58, 0, 65, 0, 58, 0, 65, 0, 63, 0, 65, 0, 65, 0, 65, 0, 58, 0, 65, 0, 58, 186, 186, 186};
+static const Tune TUNE_TEFMAN = {MEL_TEFMAN, BAS_TEFMAN, 64, 140};
+static const Seg SND_POWER[] = {{30, 600, 800, 0}, {30, 800, 1000, 0}, {50, 1000, 1200, 600}};
+static const Seg SND_GHOST[] = {{50, 1200, 1600, 0}, {70, 1600, 2000, 800}};
+static const Seg SND_FRUIT[] = {{40, 1500, 1800, 0}, {60, 1800, 1800, 900}};
+static const Seg SND_DEATH[] = {{500, 600, 120, 0}, {250, 100, 100, 0}};
+static const Seg SND_INTRO[] = {{60, 523, 523, 0}, {60, 659, 659, 0}, {60, 784, 784, 0}, {60, 1047, 1047, 523}, {150, 784, 784, 392}};
+static void sfxWaka(bool a)  { blip(14, a ? 420 : 300, a ? 300 : 420, 0); }
+static void sfxPower()       { PLAY(SND_POWER, 2); }
+static void sfxGhost()       { PLAY(SND_GHOST, 2); }
+static void sfxFruit()       { PLAY(SND_FRUIT, 2); }
+static void sfxDeath()       { PLAY(SND_DEATH, 3); }
+static void sfxStart()       { PLAY(SND_INTRO, 3); }
+static void sfxLevel()       { PLAY(SND_FANFARE, 3); }
 
 // ---------------------------------------------------------------- maze
 static char cellAt(int cx, int cy) {
@@ -1525,7 +1574,7 @@ static void loadLevel() {
 // The points for a ghost or the fruit, shown a moment where it was
 static void showScoreAt(int x, int y, uint16_t points) {
   tftPrint(ACENTER, String(points), px(x + 5), py(y - 4), White, tft.alphaBlend(128, White, BackgroundColor), 16);
-  delay(500);
+  wait(500);
   restoreRect(x - 18, y - 6, 46, 22, true);
 }
 
@@ -1535,9 +1584,9 @@ static void die() {
   for (int r = 5; r >= 0; r--) {
     tft.fillCircle(cx, cy, 5, BackgroundColor);
     if (r) tft.fillCircle(cx, cy, r, PAC_COLOR);
-    delay(90);
+    wait(90);
   }
-  delay(300);
+  wait(300);
   lives--;
   updateStatus();
 }
@@ -1550,6 +1599,7 @@ static byte play() {
   uint32_t next = millis();
   rotary = 0;
   for (;;) {
+    sound::update();
     if (rotary) {
       pacTurn = rotary < 0 ? TURN_RIGHT : TURN_LEFT;
       rotary = 0;
@@ -1561,10 +1611,11 @@ static byte play() {
     }
     if (pressed(modePin)) return 2;
     if (pressed(bandPin)) {
-      sfx(30, 600);
+      PLAY(SND_PAUSE, 3);
       uint32_t pausedAt = millis();
       box("PAUSED", "Push BAND or the knob", "to go on");
       while (!pressed(bandPin) && !pressed(knobPin)) {
+        sound::update();
         if (pressed(modePin)) return 2;
         delay(10);
       }
@@ -1656,9 +1707,9 @@ static void levelClear() {
   sfxLevel();
   for (byte n = 0; n < 3; n++) {
     drawWalls(White);
-    delay(150);
+    wait(150);
     drawWalls(WALL_COLOR);
-    delay(150);
+    wait(150);
   }
 }
 
@@ -1679,6 +1730,7 @@ static bool startScreen() {
     drawGhost(g);
   }
   for (byte i = 0; i < 6; i++) tft.fillRect(px(190 + i * 12), py(184), 2, 2, PELLET_COLOR);
+  sound::music(&TUNE_TEFMAN);
   return waitForKnob();
 }
 
@@ -1689,6 +1741,7 @@ static void run() {
     lives = 3;
     level = 1;
     loadLevel();
+    sound::music(nullptr);  // in the maze only the sounds of the game are heard
     sfxStart();
     bool leave = false;
     for (;;) {
@@ -1703,6 +1756,7 @@ static void run() {
       if (!lives) break;
     }
     if (leave) break;
+    sound::music(&TUNE_TEFMAN);
     int rank = tefmanFame.enter(score);
     if (rank >= 0) box("GAME OVER", "Score " + String(score) + ", place " + String(rank + 1), "Push the knob to play again");
     else box("GAME OVER", "Score " + String(score), "Push the knob to play again");
@@ -1747,13 +1801,21 @@ static uint16_t shields[4][8];
 static uint16_t score, scoreShown;
 static byte livesShown, bass;
 
-static void sfxShot()    { sfx(15, 1800); sfx(10, 1200); }
-static void sfxKill()    { sfx(20, 700); sfx(20, 400); }
-static void sfxUfo()     { sfx(6, 900); }
-static void sfxUfoHit()  { sfx(30, 1500); sfx(30, 1900); sfx(30, 2300); }
-static void sfxDeath()   { for (uint16_t hz = 500; hz >= 100; hz -= 50) sfx(35, hz); }
-static void sfxLevel()   { sfx(40, 1047); sfx(40, 1319); sfx(40, 1568); sfx(80, 2093); }
-static void sfxStart()   { sfx(40, 523); sfx(40, 659); sfx(60, 784); }
+static const uint8_t MEL_INVADERS[64] = {74, 0, 74, 0, 77, 0, 74, 0, 69, 197, 197, 197, 0, 0, 0, 0, 74, 0, 74, 0, 77, 0, 79, 0, 81, 209, 209, 209, 0, 0, 0, 0, 82, 0, 81, 0, 79, 0, 77, 0, 76, 204, 204, 204, 73, 201, 201, 0, 74, 0, 77, 0, 81, 0, 86, 0, 85, 213, 86, 214, 214, 214, 0, 0};
+static const uint8_t BAS_INVADERS[64] = {62, 190, 0, 62, 0, 57, 185, 0, 62, 190, 0, 62, 0, 57, 185, 0, 62, 190, 0, 62, 0, 57, 185, 0, 53, 181, 0, 53, 0, 57, 185, 0, 58, 186, 0, 58, 0, 57, 185, 0, 57, 185, 0, 57, 0, 57, 185, 0, 62, 190, 0, 62, 0, 65, 193, 0, 57, 185, 0, 57, 0, 62, 190, 0};
+static const Tune TUNE_INVADERS = {MEL_INVADERS, BAS_INVADERS, 64, 160};
+static const Seg SND_SHOT[] = {{20, 1800, 1200, 0}, {15, 1200, 600, 0}};
+static const Seg SND_KILL[] = {{30, 700, 400, 0}, {30, 400, 200, 0}};
+static const Seg SND_UFO[] = {{70, 800, 1200, 0}, {70, 1200, 800, 0}};
+static const Seg SND_UFO_HIT[] = {{40, 1500, 1900, 0}, {40, 1900, 2300, 0}, {90, 2300, 2300, 1150}};
+static const Seg SND_DEATH[] = {{500, 500, 100, 0}, {200, 80, 80, 0}};
+static void sfxShot()    { PLAY(SND_SHOT, 1); }
+static void sfxKill()    { PLAY(SND_KILL, 1); }
+static void sfxUfo()     { if (!sound::seq) PLAY(SND_UFO, 0); }
+static void sfxUfoHit()  { PLAY(SND_UFO_HIT, 2); }
+static void sfxDeath()   { PLAY(SND_DEATH, 3); }
+static void sfxLevel()   { PLAY(SND_FANFARE, 3); }
+static void sfxStart()   { PLAY(SND_START, 3); }
 
 // ---------------------------------------------------------------- drawing
 static void drawSprite(int x, int y, const uint16_t *rows, uint16_t color) {
@@ -1922,8 +1984,8 @@ static void stepInvaders() {
   }
   frame ^= 1;
   drawInvaders();
-  static const uint16_t notes[] = {110, 98, 87, 78};
-  sfx(aliveCount > 20 ? 25 : 15, notes[bass]);
+  static const uint16_t notes[] = {110, 98, 87, 78};  // the march, the only music of the battle
+  if (!sound::seq) blip(aliveCount > 20 ? 30 : 20, notes[bass], notes[bass], 0);
   bass = (bass + 1) & 3;
 }
 
@@ -1949,7 +2011,7 @@ static void loseLife() {
   sfxDeath();
   for (byte n = 0; n < 4; n++) {
     drawSprite(cannonX, CANNON_Y, burstSprite, n & 1 ? 0xF800 : White);
-    delay(120);
+    wait(120);
   }
   eraseSprite(cannonX, CANNON_Y);
   lives--;
@@ -1960,7 +2022,7 @@ static void loseLife() {
   }
   if (shotOn) tft.fillRect(shotX, shotY, 2, 6, BackgroundColor);
   shotOn = false;
-  delay(600);
+  wait(600);
 }
 
 // After a pause or a lost life the game clocks start afresh instead of catching up
@@ -1979,11 +2041,13 @@ static byte play() {
   uint32_t next = millis();
   bool knobWasDown = true;
   for (;;) {
+    sound::update();
     if (pressed(modePin)) return 2;
     if (pressed(bandPin)) {
-      sfx(30, 600);
+      PLAY(SND_PAUSE, 3);
       box("PAUSED", "Push BAND or the knob", "to go on");
       while (!pressed(bandPin) && !pressed(knobPin)) {
+        sound::update();
         if (pressed(modePin)) return 2;
         delay(10);
       }
@@ -2132,6 +2196,7 @@ static bool startScreen() {
   drawUfoAt(40, 204);
   tftPrint(ALEFT, "?", 60, 202, ActiveColor, ActiveColorSmooth, 16);
   drawSprite(240, 204, cannonSprite, CANNON_COLOR);
+  sound::music(&TUNE_INVADERS);
   return waitForKnob();
 }
 
@@ -2145,6 +2210,7 @@ static void run() {
       level = 1;
       newShields();
       newFormation();
+      sound::music(nullptr);  // the march of the invaders sets the pace, no tune under it
       sfxStart();
       bool leave = false;
       for (;;) {
@@ -2152,7 +2218,7 @@ static void run() {
         if (result == 2) { leave = true; break; }
         if (result == 1) {
           sfxLevel();
-          delay(800);
+          wait(800);
           level++;
           newShields();
           newFormation();
@@ -2163,6 +2229,7 @@ static void run() {
         if (!lives) break;  // after a lost life the wave simply goes on
       }
       if (leave) break;
+      sound::music(&TUNE_INVADERS);
       int rank = invadersFame.enter(score);
       if (rank >= 0) box("GAME OVER", "Score " + String(score) + ", place " + String(rank + 1), "Push the knob to play again");
       else box("GAME OVER", "Score " + String(score), "Push the knob to play again");
@@ -2677,11 +2744,6 @@ static byte play() {
   }
 }
 
-static void drawMusicLine() {
-  tft.fillRect(12, 206, 296, 18, BackgroundColor);
-  tftPrint(ACENTER, String("Knob: start  BW: music ") + (sound::musicOn ? "ON" : "OFF") + "  MODE: back", 160, 206, ActiveColor, ActiveColorSmooth, 16);
-}
-
 static bool startScreen() {
   tft.fillScreen(BackgroundColor);
   tft.drawRect(7, 7, 306, 226, FrameColor);
@@ -2693,25 +2755,13 @@ static bool startScreen() {
   blit(tft, 240, 110, QRM[0], 16, 0, 12, QRM_COLOR, false, 3);
   tftPrint(ACENTER, "Turn: run or stop   Push or BW: jump", 160, 164, ActiveColor, ActiveColorSmooth, 16);
   tftPrint(ACENTER, "Hold jump to go higher   BAND: pause", 160, 182, ActiveColor, ActiveColorSmooth, 16);
-  drawMusicLine();
+  tftPrint(ACENTER, "Knob: start   MODE: back", 160, 206, ActiveColor, ActiveColorSmooth, 16);
   sound::music(&tunes[0]);
-  for (;;) {
-    sound::update();
-    if (pressed(modePin)) return false;
-    if (pressed(knobPin)) return true;
-    if (pressed(bwPin)) {
-      sound::setMusic(!sound::musicOn);
-      EEPROM.writeByte(EE_BYTE_TEFBROS_MUSIC, sound::musicOn ? 1 : 0);
-      EEPROM.commit();
-      drawMusicLine();
-    }
-    delay(10);
-  }
+  return waitForKnob();
 }
 
 static void run() {
   band.setColorDepth(16);
-  sound::setMusic(EEPROM.readByte(EE_BYTE_TEFBROS_MUSIC) != 0);  // a fresh EEPROM (0xFF) plays
   // The sprites of the main screen hold some 56 kB of heap; the view here needs 20 kB of it
   ReleaseMainSprites();
   if (!band.createSprite(VIEW_W, BAND_H)) {
@@ -3062,7 +3112,7 @@ static byte play() {
       drawGuess();
     }
     if (pressed(bwPin) && hint()) {  // everything revealed: on to the next station, no points
-      delay(600);
+      wait(600);
       box("ALL REVEALED", stationText(), "No points   Push the knob");
       if (!waitForKnob()) return 2;
       return 1;
@@ -3123,6 +3173,8 @@ static void run() {
   randomSeed(micros());
   lastPI = 0;
   if (startScreen()) {
+    sound::music(nullptr);  // the station is what you listen to here
+    sound::setPassRadio(true);
     for (;;) {
       score = 0;
       round = 0;
@@ -3159,6 +3211,7 @@ static void run() {
     }
   }
   sound::stop();
+  sound::setPassRadio(false);
   radio.SetFreq(homeFreq);
   radio.clearRDS(fullsearchrds);
 }
@@ -3193,7 +3246,7 @@ static void drawCard(byte i, bool selected) {
       for (byte k = 0; k < 4; k++) bevel(x + 10 + tx[k] * 6, y + 36 + ty[k] * 6, 6, tetris::colors[2]);
       static const int8_t lx[] = {4, 4, 4, 5}, ly[] = {0, 1, 2, 2};
       for (byte k = 0; k < 4; k++) bevel(x + 10 + lx[k] * 6, y + 34 + ly[k] * 6, 6, tetris::colors[6]);
-      name = "TETRIS";
+      name = "TEFRIS";
       best = tetrisFame.entry[0].score;
     } break;
     case 2: {  // TEFman chasing a pellet, a ghost behind him
@@ -3230,11 +3283,21 @@ static void drawCard(byte i, bool selected) {
   tftPrint(ALEFT, "BEST " + String(best), x + 62, y + 36, ActiveColor, ActiveColorSmooth, 16);
 }
 
+static const uint8_t MEL_MENU[64] = {72, 76, 79, 76, 84, 0, 79, 0, 81, 79, 76, 0, 77, 76, 74, 0, 72, 76, 79, 76, 84, 0, 79, 0, 81, 83, 84, 0, 86, 214, 84, 0, 88, 86, 84, 79, 81, 0, 77, 0, 79, 77, 76, 72, 74, 202, 76, 0, 77, 79, 81, 83, 84, 83, 81, 79, 84, 212, 212, 212, 0, 0, 67, 71};
+static const uint8_t BAS_MENU[64] = {60, 0, 67, 0, 60, 0, 67, 0, 57, 0, 64, 0, 53, 0, 55, 0, 60, 0, 67, 0, 60, 0, 67, 0, 53, 0, 60, 0, 55, 0, 55, 0, 60, 0, 67, 0, 53, 0, 53, 0, 60, 0, 67, 0, 55, 0, 55, 0, 53, 0, 55, 0, 57, 0, 55, 0, 60, 0, 67, 0, 60, 188, 188, 188};
+static const Tune TUNE_MENU = {MEL_MENU, BAS_MENU, 64, 130};
+
+static void drawMenuHelp() {
+  tft.fillRect(0, 220, 320, 18, BackgroundColor);
+  tftPrint(ACENTER, String("Push: play   BW: music ") + (sound::musicOn ? "ON" : "OFF") + "   MODE: back", 160, 220, ActiveColor, ActiveColorSmooth, 16);
+}
+
 static void drawMenu(byte sel) {
   tft.fillScreen(BackgroundColor);
   tftPrint(ACENTER, "GAMES", 160, 6, PrimaryColor, PrimaryColorSmooth, 28);
   for (byte i = 0; i < 6; i++) drawCard(i, sel == i);
-  tftPrint(ACENTER, "Turn: choose   Push: play   MODE: back", 160, 220, ActiveColor, ActiveColorSmooth, 16);
+  drawMenuHelp();
+  sound::music(&TUNE_MENU);
 }
 
 void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
@@ -3251,11 +3314,14 @@ void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
   invadersFame.load();
   tefbrosFame.load();
   rdsquizFame.load();
+  sound::setMusic(EEPROM.readByte(EE_BYTE_GAMES_MUSIC) != 0);  // a fresh EEPROM (0xFF) plays
+  sound::setPassRadio(false);
   byte sel = 0;
   drawMenu(sel);
   bool modeHeld = ReadButton(modePin) == LOW;  // still held from the long press that opened the menu
   rotary = 0;
   for (;;) {
+    sound::update();
     if (modeHeld) {
       if (ReadButton(modePin) == HIGH) modeHeld = false;
     } else if (pressed(modePin)) {
@@ -3265,9 +3331,15 @@ void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
       byte old = sel;
       sel = (sel + (rotary < 0 ? 1 : 5)) % 6;
       rotary = 0;
-      sfx(12, 1200);
+      PLAY(SND_TICK, 1);
       drawCard(old, false);
       drawCard(sel, true);
+    }
+    if (pressed(bwPin)) {
+      sound::setMusic(!sound::musicOn);
+      EEPROM.writeByte(EE_BYTE_GAMES_MUSIC, sound::musicOn ? 1 : 0);
+      EEPROM.commit();
+      drawMenuHelp();
     }
     if (pressed(knobPin)) {
       switch (sel) {
@@ -3283,5 +3355,7 @@ void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
     }
     delay(5);
   }
+  sound::stop();
+  sound::setPassRadio(true);  // the radio again
   rotary = 0;
 }
