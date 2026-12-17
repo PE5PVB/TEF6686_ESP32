@@ -5342,6 +5342,7 @@ void DefaultSettings() {
     EEPROM.writeByte(EE_TEFMAN_SCORES + i, 0xFF);
     EEPROM.writeByte(EE_INVADERS_SCORES + i, 0xFF);
     EEPROM.writeByte(EE_TEFBROS_SCORES + i, 0xFF);
+    EEPROM.writeByte(EE_RDSQUIZ_SCORES + i, 0xFF);
   }
   EEPROM.writeByte(EE_BYTE_TEFBROS_MUSIC, 1);
   EEPROM.writeByte(EE_BYTE_CHECKBYTE, EE_CHECKBYTE_VALUE);

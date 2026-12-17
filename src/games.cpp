@@ -5,6 +5,7 @@
 #include <EEPROM.h>
 
 extern volatile int rotary;
+extern unsigned int frequency;
 extern void tftReplace(int8_t offset, const String & textold, const String & text, int16_t x, int16_t y, int color, int smoothcolor, int background, uint8_t fontsize);
 
 // ============================================================================ shared
@@ -337,6 +338,7 @@ static HallOfFame tetrisFame = {EE_TETRIS_SCORES, {}};
 static HallOfFame tefmanFame = {EE_TEFMAN_SCORES, {}};
 static HallOfFame invadersFame = {EE_INVADERS_SCORES, {}};
 static HallOfFame tefbrosFame = {EE_TEFBROS_SCORES, {}};
+static HallOfFame rdsquizFame = {EE_RDSQUIZ_SCORES, {}};
 
 // ============================================================================ snake
 namespace snake {
@@ -2677,7 +2679,7 @@ static byte play() {
 
 static void drawMusicLine() {
   tft.fillRect(12, 206, 296, 18, BackgroundColor);
-  tftPrint(ACENTER, String("Knob: start   BW: music ") + (sound::musicOn ? "ON" : "OFF") + "   MODE: back", 160, 206, ActiveColor, ActiveColorSmooth, 16);
+  tftPrint(ACENTER, String("Knob: start  BW: music ") + (sound::musicOn ? "ON" : "OFF") + "  MODE: back", 160, 206, ActiveColor, ActiveColorSmooth, 16);
 }
 
 static bool startScreen() {
@@ -2690,7 +2692,7 @@ static bool startScreen() {
   drawHero(tft, 30, 90, 0, false, 3);
   blit(tft, 240, 110, QRM[0], 16, 0, 12, QRM_COLOR, false, 3);
   tftPrint(ACENTER, "Turn: run or stop   Push or BW: jump", 160, 164, ActiveColor, ActiveColorSmooth, 16);
-  tftPrint(ACENTER, "Hold the jump to go higher   BAND: pause", 160, 182, ActiveColor, ActiveColorSmooth, 16);
+  tftPrint(ACENTER, "Hold jump to go higher   BAND: pause", 160, 182, ActiveColor, ActiveColorSmooth, 16);
   drawMusicLine();
   sound::music(&tunes[0]);
   for (;;) {
@@ -2765,8 +2767,406 @@ static void run() {
 
 }  // namespace tefbros
 
+// ============================================================================ rdsquiz
+namespace rdsquiz {
+
+// RDS Quiz: the radio tunes to a random FM station with RDS and shows either its PI code or
+// its frequency; the player guesses the other one while the station plays. BW gives a hint:
+// the first shows the live PS, every next one reveals a character of the answer. Hints and
+// wrong guesses cost points, five wrong guesses end the game. A frequency also counts when
+// it is one of the alternative frequencies of the station that can be received here: they
+// are tried one by one before the round starts.
+static const uint16_t ROUND_POINTS = 1000, HINT_COST = 150, MISS_COST = 100, MIN_POINTS = 50;
+static const byte MAX_MISSES = 5, MAX_HINTS = 5;
+static const int Y_CLUE = 58, Y_PS = 112, Y_MASK = 146, Y_GUESS = 176;
+
+static uint16_t score, scoreShown;
+static uint16_t stationFreq, stationPI, lastPI;
+static bool askFreq;                    // the PI is shown and the frequency is asked
+static byte hints, misses, missesShown, round;
+static char answer[5];                  // the digits of the frequency or the PI code
+static byte answerLen;
+static bool revealed[4];
+static uint16_t guessFreq;
+static byte digit[4], cursor;
+static String psShown;
+static const byte MAX_AFS = 25;
+static uint16_t afs[MAX_AFS];           // the alternative frequencies that carry the same PI here
+static byte afCount;
+
+static const Seg SND_TICK[] = {{20, 1200, 1200, 0}};
+static const Seg SND_HINT[] = {{50, 880, 1320, 0}, {60, 1320, 1320, 660}};
+static const Seg SND_WRONG[] = {{120, 220, 180, 0}, {200, 180, 120, 0}};
+static const Seg SND_RIGHT[] = {{70, 659, 659, 330}, {70, 784, 784, 392}, {70, 988, 988, 494}, {250, 1319, 1319, 659}};
+static const Seg SND_OVER[] = {{140, 523, 523, 262}, {140, 494, 494, 247}, {140, 466, 466, 233}, {480, 440, 440, 220}};
+
+static String freqText(uint16_t f) { return String(f / 100) + "." + String((f / 10) % 10); }
+
+static String piText(uint16_t pi) {
+  char buf[5];
+  snprintf(buf, sizeof(buf), "%04X", pi);
+  return String(buf);
+}
+
+static void poll() { radio.readRDS(showrdserrors); }
+
+static void frame() {
+  tft.fillScreen(BackgroundColor);
+  tft.drawRect(0, 0, 320, 240, FrameColor);
+  tft.drawRect(1, 1, 318, 238, frameInner);
+  tft.drawFastHLine(2, 24, 316, FrameColor);
+}
+
+static void drawHud() {
+  tft.fillRect(2, 2, 316, 22, BackgroundColor);
+  tftPrint(ALEFT, "SCORE " + String(score), 8, 4, PrimaryColor, PrimaryColorSmooth, 16);
+  tftPrint(ACENTER, "ROUND " + String(round), 160, 4, ActiveColor, ActiveColorSmooth, 16);
+  tftPrint(ARIGHT, "MISSES " + String(misses) + "/" + String(MAX_MISSES), 312, 4, misses ? SignificantColor : ActiveColor, misses ? smoothOf(SignificantColor) : ActiveColorSmooth, 16);
+  scoreShown = score;
+  missesShown = misses;
+}
+
+static void updateHud() {
+  if (score != scoreShown || misses != missesShown) drawHud();
+}
+
+// Steps up the band from a random channel until a station with a PI is found
+static bool findStation() {
+  uint16_t low = LowEdgeSet * 10, high = HighEdgeSet * 10;
+  uint16_t channels = (high - low) / FREQ_FM_STEP_100K + 1;
+  uint16_t f = low + random(channels) * FREQ_FM_STEP_100K;
+  frame();
+  drawHud();
+  tftPrint(ACENTER, "Searching the band...", 160, 90, PrimaryColor, PrimaryColorSmooth, 28);
+  tftPrint(ACENTER, "MODE: stop", 160, 200, ActiveColor, ActiveColorSmooth, 16);
+  for (uint16_t n = 0; n < channels; n++) {
+    if (ReadButton(modePin) == LOW) return false;
+    tft.fillRect(100, 136, 120, 8, BackgroundColor);
+    tft.fillCircle(104 + (n % 14) * 8 + 4, 140, 3, PrimaryColor);  // a dot on its way, not the frequency
+    radio.SetFreq(f);
+    radio.clearRDS(fullsearchrds);
+    delay(50);
+    int16_t level, offset;
+    uint16_t usn, wam, bw, mod;
+    int8_t snr;
+    radio.getStatus(level, usn, wam, offset, bw, mod, snr);
+    if (usn < fmscansens * 30 && wam < 230 && offset < 80 && offset > -80) {
+      for (byte y = 0; y < 30 && !radio.rds.piLocked; y++) {
+        delay(50);
+        poll();
+      }
+      if (radio.rds.piLocked && radio.rds.correctPI != lastPI) {
+        stationFreq = f;
+        stationPI = radio.rds.correctPI;
+        lastPI = stationPI;
+        return true;
+      }
+    }
+    f += FREQ_FM_STEP_100K;
+    if (f > high) f = low;
+  }
+  return false;
+}
+
+// Tuned to f: does the signal pass and does the same PI come in within a second and a half?
+static bool carriesStation(uint16_t f) {
+  radio.SetFreq(f);
+  radio.clearRDS(fullsearchrds);
+  delay(50);
+  int16_t level, offset;
+  uint16_t usn, wam, bw, mod;
+  int8_t snr;
+  radio.getStatus(level, usn, wam, offset, bw, mod, snr);
+  if (!(usn < fmscansens * 30 && wam < 230 && offset < 80 && offset > -80)) return false;
+  for (byte y = 0; y < 30 && !radio.rds.piLocked; y++) {
+    delay(50);
+    poll();
+  }
+  return radio.rds.piLocked && radio.rds.correctPI == stationPI;
+}
+
+// Listens for the AF list of the station, then tries every alternative on the air; the ones
+// that carry the same PI here count as a right answer too
+static void checkAFs() {
+  afCount = 0;
+  tft.fillRect(10, 130, 300, 90, BackgroundColor);
+  tftPrint(ACENTER, "Listening for alternatives...", 160, 130, ActiveColor, ActiveColorSmooth, 16);
+  uint32_t until = millis() + 3000;
+  while (millis() < until && ReadButton(modePin) == HIGH) {
+    poll();
+    delay(5);
+  }
+  uint16_t list[MAX_AFS];
+  byte n = 0;
+  for (byte i = 0; i < radio.af_counter && n < MAX_AFS; i++) {
+    uint16_t f = radio.af[i].frequency;
+    if (f && f != stationFreq) list[n++] = f;
+  }
+  if (n == 0 || ReadButton(modePin) == LOW) return;
+  bool wasMuted = radio.mute;
+  if (!wasMuted) radio.setMute();
+  for (byte i = 0; i < n && ReadButton(modePin) == HIGH; i++) {
+    tft.fillRect(10, 150, 300, 20, BackgroundColor);
+    tftPrint(ACENTER, "Trying alternative " + String(i + 1) + " of " + String(n), 160, 150, ActiveColor, ActiveColorSmooth, 16);
+    if (carriesStation(list[i])) afs[afCount++] = list[i];
+  }
+  radio.SetFreq(stationFreq);
+  radio.clearRDS(fullsearchrds);
+  if (!wasMuted) radio.setUnMute();
+}
+
+// The answer with its revealed characters, the frequency with its decimal point
+static String maskText() {
+  String s;
+  for (byte i = 0; i < answerLen; i++) {
+    if (askFreq && i == answerLen - 1) s += ". ";
+    s += revealed[i] ? String(answer[i]) : "_";
+    s += " ";
+  }
+  return s;
+}
+
+static void drawMask() {
+  tft.fillRect(10, Y_MASK, 300, 28, BackgroundColor);
+  tftPrint(ACENTER, maskText(), 160, Y_MASK, SecondaryColor, SecondaryColorSmooth, 28);
+}
+
+static void drawPS() {
+  tft.fillRect(10, Y_PS, 300, 30, BackgroundColor);
+  if (hints == 0) {
+    tftPrint(ACENTER, "BW: hint", 160, Y_PS + 6, GreyoutColor, smoothOf(GreyoutColor), 16);
+  } else {
+    tftPrint(ACENTER, psShown.length() ? psShown : "PS ...", 160, Y_PS, ActiveColor, ActiveColorSmooth, 28);
+  }
+}
+
+// The guess: a frequency as one number, a PI code as four digits with the cursor under one
+static void drawGuess() {
+  tft.fillRect(10, Y_GUESS, 300, 44, BackgroundColor);
+  if (askFreq) {
+    tftPrint(ACENTER, freqText(guessFreq) + " MHz", 160, Y_GUESS, PrimaryColor, PrimaryColorSmooth, 28);
+  } else {
+    for (byte i = 0; i < 4; i++) {
+      int x = 160 - 54 + i * 36;
+      tftPrint(ACENTER, String("0123456789ABCDEF"[digit[i]]), x, Y_GUESS, i == cursor ? PrimaryColor : ActiveColor, i == cursor ? PrimaryColorSmooth : ActiveColorSmooth, 28);
+      if (i == cursor) tft.fillRect(x - 10, Y_GUESS + 32, 20, 3, PrimaryColor);
+    }
+  }
+}
+
+static void drawRound() {
+  frame();
+  drawHud();
+  if (askFreq) {
+    tftPrint(ACENTER, "Which frequency carries PI code", 160, 34, ActiveColor, ActiveColorSmooth, 16);
+    tftPrint(ACENTER, piText(stationPI), 160, Y_CLUE + 10, PrimaryColor, PrimaryColorSmooth, 28);  // the 48 px font has no letters
+  } else {
+    tftPrint(ACENTER, "Which PI code is sent on", 160, 34, ActiveColor, ActiveColorSmooth, 16);
+    tftPrint(ACENTER, freqText(stationFreq), 160, Y_CLUE, PrimaryColor, PrimaryColorSmooth, 48);
+    tftPrint(ALEFT, "MHz", 244, Y_CLUE + 28, ActiveColor, ActiveColorSmooth, 16);
+  }
+  drawPS();
+  drawMask();
+  drawGuess();
+  tftPrint(ACENTER, askFreq ? "Turn: tune   Push: answer   MODE: quit" : "Turn: digit   Push: next   BAND: back", 160, 222, GreyoutColor, smoothOf(GreyoutColor), 16);
+}
+
+static void newRound() {
+  round++;
+  hints = 0;
+  misses = 0;
+  psShown = "";
+  askFreq = round & 1;
+  String a = askFreq ? String(stationFreq / 10) : piText(stationPI);
+  answerLen = a.length();
+  for (byte i = 0; i < 4; i++) {
+    answer[i] = i < answerLen ? a[i] : ' ';
+    revealed[i] = false;
+  }
+  answer[4] = 0;
+  guessFreq = (LowEdgeSet * 10 + HighEdgeSet * 10) / 2 / FREQ_FM_STEP_100K * FREQ_FM_STEP_100K;
+  for (byte i = 0; i < 4; i++) digit[i] = 0;
+  cursor = 0;
+  drawRound();
+}
+
+// A hint; true when the last character is out and the round is over without points
+static bool hint() {
+  if (hints >= MAX_HINTS) return false;
+  bool allOut = false;
+  if (hints > 0) {  // a character, a random one that is still hidden
+    byte hidden = 0;
+    for (byte i = 0; i < answerLen; i++) if (!revealed[i]) hidden++;
+    if (hidden == 0) return false;
+    byte pick = random(hidden);
+    for (byte i = 0; i < answerLen; i++) {
+      if (revealed[i]) continue;
+      if (pick-- == 0) {
+        revealed[i] = true;
+        break;
+      }
+    }
+    allOut = hidden == 1;
+    drawMask();
+  }
+  hints++;
+  PLAY(SND_HINT, 2);
+  drawPS();
+  return allOut;
+}
+
+static bool guessIsRight() {
+  if (askFreq) {
+    if (guessFreq == stationFreq) return true;
+    for (byte i = 0; i < afCount; i++) if (afs[i] == guessFreq) return true;
+    return false;
+  }
+  uint16_t pi = 0;
+  for (byte i = 0; i < 4; i++) pi = pi * 16 + digit[i];
+  return pi == stationPI;
+}
+
+static String stationText() {
+  String ps = radio.trimTrailingSpaces(radio.rds.stationName);
+  return (ps.length() ? ps + "  " : "") + freqText(stationFreq) + " MHz  PI " + piText(stationPI);
+}
+
+// One round; 0 = five misses, 1 = guessed, 2 = MODE
+static byte play() {
+  newRound();
+  rotary = 0;
+  uint32_t nextPoll = 0;
+  for (;;) {
+    sound::update();
+    if (pressed(modePin)) return 2;
+    if (millis() >= nextPoll) {
+      nextPoll = millis() + 40;
+      poll();
+      String ps = radio.trimTrailingSpaces(radio.rds.stationName);
+      if (hints > 0 && ps != psShown) {
+        psShown = ps;
+        drawPS();
+      }
+    }
+    if (rotary) {
+      int8_t turn = rotary < 0 ? 1 : -1;
+      rotary = 0;
+      if (askFreq) {
+        guessFreq += turn * FREQ_FM_STEP_100K;
+        if (guessFreq > HighEdgeSet * 10) guessFreq = LowEdgeSet * 10;
+        if (guessFreq < LowEdgeSet * 10) guessFreq = HighEdgeSet * 10;
+      } else {
+        digit[cursor] = (digit[cursor] + 16 + turn) & 15;
+      }
+      PLAY(SND_TICK, 0);
+      drawGuess();
+    }
+    if (pressed(bwPin) && hint()) {  // everything revealed: on to the next station, no points
+      delay(600);
+      box("ALL REVEALED", stationText(), "No points   Push the knob");
+      if (!waitForKnob()) return 2;
+      return 1;
+    }
+    if (!askFreq && pressed(bandPin) && cursor > 0) {
+      cursor--;
+      drawGuess();
+    }
+    if (pressed(knobPin)) {
+      if (!askFreq && cursor < 3) {
+        cursor++;
+        drawGuess();
+        continue;
+      }
+      if (guessIsRight()) {
+        int points = ROUND_POINTS - hints * HINT_COST - misses * MISS_COST;
+        if (points < MIN_POINTS) points = MIN_POINTS;
+        score = addPoints(score, points);
+        PLAY(SND_RIGHT, 3);
+        box(askFreq && guessFreq != stationFreq ? "CORRECT, AN AF" : "CORRECT", stationText(), "+" + String(points) + "   Push the knob");
+        if (!waitForKnob()) return 2;
+        return 1;
+      }
+      misses++;
+      PLAY(SND_WRONG, 3);
+      updateHud();
+      if (misses >= MAX_MISSES) return 0;
+      if (!askFreq) {
+        cursor = 0;
+        drawGuess();
+      }
+    }
+    delay(5);
+  }
+}
+
+static bool startScreen() {
+  tft.fillScreen(BackgroundColor);
+  tft.drawRect(7, 7, 306, 226, FrameColor);
+  tft.drawRect(9, 9, 302, 222, frameInner);
+  tftPrint(ACENTER, "RDS QUIZ", 160, 22, PrimaryColor, PrimaryColorSmooth, 28);
+  tftPrint(ACENTER, "HALL OF FAME", 160, 56, SecondaryColor, SecondaryColorSmooth, 16);
+  rdsquizFame.draw(104, 76, 16);
+  tftPrint(ACENTER, "Guess the frequency from the PI code,", 160, 160, ActiveColor, ActiveColorSmooth, 16);
+  tftPrint(ACENTER, "or the PI code from the frequency", 160, 178, ActiveColor, ActiveColorSmooth, 16);
+  tftPrint(ACENTER, "BW: hint   Five misses: game over", 160, 196, ActiveColor, ActiveColorSmooth, 16);
+  tftPrint(ACENTER, "Knob: start   MODE: back", 160, 214, ActiveColor, ActiveColorSmooth, 16);
+  return waitForKnob();
+}
+
+static void run() {
+  if (band != BAND_FM) {
+    box("RDS QUIZ", "Switch the radio to the FM band first", "Push the knob");
+    waitForKnob();
+    return;
+  }
+  uint16_t homeFreq = frequency;
+  randomSeed(micros());
+  lastPI = 0;
+  if (startScreen()) {
+    for (;;) {
+      score = 0;
+      round = 0;
+      bool leave = false;
+      for (;;) {
+        if (!findStation()) {
+          if (ReadButton(modePin) == LOW) {
+            leave = true;
+          } else {
+            box("RDS QUIZ", "No station with RDS found", "Push the knob");
+            waitForKnob();
+            leave = true;
+          }
+          break;
+        }
+        checkAFs();
+        if (ReadButton(modePin) == LOW) {
+          leave = true;
+          break;
+        }
+        byte result = play();
+        if (result == 2) {
+          leave = true;
+          break;
+        }
+        if (result == 0) break;
+      }
+      if (leave) break;
+      PLAY(SND_OVER, 3);
+      sound::finish();
+      int rank = rdsquizFame.enter(score);
+      box("GAME OVER", stationText(), "Score " + String(score) + (rank >= 0 ? ", place " + String(rank + 1) : "") + "   Knob: again");
+      if (!waitForKnob()) break;
+    }
+  }
+  sound::stop();
+  radio.SetFreq(homeFreq);
+  radio.clearRDS(fullsearchrds);
+}
+
+}  // namespace rdsquiz
+
 // ============================================================================ menu
-// Five cards to choose from; the knob moves, a push starts, MODE goes back to the radio
+// Six cards to choose from; the knob moves, a push starts, MODE goes back to the radio
 static void drawBits(int x, int y, const uint16_t *rows, byte width, byte height, byte scale, uint16_t color) {
   for (byte r = 0; r < height; r++) {
     for (byte c = 0; c < width; c++) if ((rows[r] >> (width - 1 - c)) & 1) tft.fillRect(x + c * scale, y + r * scale, scale, scale, color);
@@ -2813,11 +3213,17 @@ static void drawCard(byte i, bool selected) {
       name = "INVADERS";
       best = invadersFame.entry[0].score;
     } break;
-    default: {  // the technician and a QRM
+    case 4: {  // the technician and a QRM
       tefbros::drawHero(tft, x + 8, y + 34, 0, false);
       tefbros::blit(tft, x + 30, y + 38, tefbros::QRM[0], 16, 0, 12, tefbros::QRM_COLOR);
       name = "TEF BROS";
       best = tefbrosFame.entry[0].score;
+    } break;
+    default: {  // a PI code with a question mark
+      tftPrint(ALEFT, "PI", x + 10, y + 32, SecondaryColor, SecondaryColorSmooth, 16);
+      tftPrint(ALEFT, "?", x + 34, y + 30, SignificantColor, smoothOf(SignificantColor), 28);
+      name = "RDS QUIZ";
+      best = rdsquizFame.entry[0].score;
     }
   }
   tftPrint(ACENTER, name, x + 62, y + 2, PrimaryColor, PrimaryColorSmooth, 28);
@@ -2827,7 +3233,7 @@ static void drawCard(byte i, bool selected) {
 static void drawMenu(byte sel) {
   tft.fillScreen(BackgroundColor);
   tftPrint(ACENTER, "GAMES", 160, 6, PrimaryColor, PrimaryColorSmooth, 28);
-  for (byte i = 0; i < 5; i++) drawCard(i, sel == i);
+  for (byte i = 0; i < 6; i++) drawCard(i, sel == i);
   tftPrint(ACENTER, "Turn: choose   Push: play   MODE: back", 160, 220, ActiveColor, ActiveColorSmooth, 16);
 }
 
@@ -2844,6 +3250,7 @@ void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
   tefmanFame.load();
   invadersFame.load();
   tefbrosFame.load();
+  rdsquizFame.load();
   byte sel = 0;
   drawMenu(sel);
   bool modeHeld = ReadButton(modePin) == LOW;  // still held from the long press that opened the menu
@@ -2856,7 +3263,7 @@ void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
     }
     if (rotary) {
       byte old = sel;
-      sel = (sel + (rotary < 0 ? 1 : 4)) % 5;
+      sel = (sel + (rotary < 0 ? 1 : 5)) % 6;
       rotary = 0;
       sfx(12, 1200);
       drawCard(old, false);
@@ -2868,7 +3275,8 @@ void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
         case 1: tetris::run(); break;
         case 2: tefman::run(); break;
         case 3: invaders::run(); break;
-        default: tefbros::run(); break;
+        case 4: tefbros::run(); break;
+        default: rdsquiz::run(); break;
       }
       drawMenu(sel);
       rotary = 0;
