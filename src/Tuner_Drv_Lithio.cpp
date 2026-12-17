@@ -320,6 +320,12 @@ void devTEF_Radio_Set_Wavegen_Voices(int16_t amplitude1, uint16_t freq1, int16_t
   else devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_WaveGen, 15, 5, 0, amplitude1 * 10, freq1, amplitude1 * 10, freq1);
 }
 
+// The generator off but still selected as the audio source: silence instead of the radio
+void devTEF_Radio_Set_Wavegen_Silent() {
+  devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_Input, 5, 240);
+  devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_WaveGen, 15, 0, 0, 0, 0, 0, 0);
+}
+
 void devTEF_Radio_Set_I2S_Input(bool mode) {
   if (mode) {
     devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_Input, 5, 32);
