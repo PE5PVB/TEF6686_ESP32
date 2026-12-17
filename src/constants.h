@@ -12,7 +12,7 @@
 #define VOL_MAX                     10
 #endif
 
-#define VERSION "v2.20.13"
+#define VERSION "v2.20.14"
 
 #define OFF                         0
 #define REVERSE                     false
