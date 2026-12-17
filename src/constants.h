@@ -386,7 +386,7 @@
 #define EE_BYTE_FIXEDSQUELCH          2438
 #define EE_BYTE_SQUELCHLEVEL          2439
 #define EE_TEFBROS_SCORES             2440  // 5 x 6 bytes
-#define EE_BYTE_TEFBROS_MUSIC         2470
+#define EE_BYTE_GAMES_MUSIC           2470
 #define EE_RDSQUIZ_SCORES             2471  // 5 x 6 bytes
 #else
 #define EE_BYTE_ARS_DISPLAY           2301
@@ -400,7 +400,7 @@
 #define EE_BYTE_FIXEDSQUELCH          2433
 #define EE_BYTE_SQUELCHLEVEL          2434
 #define EE_TEFBROS_SCORES             2435  // 5 x 6 bytes
-#define EE_BYTE_TEFBROS_MUSIC         2465
+#define EE_BYTE_GAMES_MUSIC           2465
 #define EE_RDSQUIZ_SCORES             2466  // 5 x 6 bytes
 #endif
 // End of EEPROM index defines
