@@ -241,6 +241,7 @@ void EibiShow() {
     shownFreq = frequency_AM;
     changeTimer = millis();
     pending = true;
+    EibiClear();                                                    // Belongs to the previous frequency, and a seek may go on for long
   }
   if (pending && millis() - changeTimer < EIBI_SETTLE_MS) return;
 
