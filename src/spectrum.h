@@ -23,7 +23,7 @@ void SpectrumDXSample();                                                        
 
 extern TFTPanel tft;
 extern TEF6686 radio;
-extern TFT_eSprite FullLineSprite;
+extern FontSprite FullLineSprite;
 
 extern bool advancedRDS;
 extern bool afscreen;

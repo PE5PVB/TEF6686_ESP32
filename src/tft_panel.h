@@ -6,9 +6,22 @@
 // subclass exposes what TFT_eSPI only accepts in its constructor. Standard panels are
 // 240 x 320 (landscape at rotation 3 / 1, BGR); the ARS panel is 320 x 240 (landscape
 // at rotation 0 / 2, RGB).
+// Fonts shared by the display and the sprites, see tft_panel.cpp
+void LoadSharedFont(TFT_eSPI &target, const uint8_t *font);
+void UnloadSharedFont(TFT_eSPI &target);
+
+class FontSprite : public TFT_eSprite {
+  public:
+    using TFT_eSprite::TFT_eSprite;
+    void loadFont(const uint8_t *font) { LoadSharedFont(*this, font); }
+    void unloadFont() { UnloadSharedFont(*this); }
+};
+
 class TFTPanel : public TFT_eSPI {
   public:
     using TFT_eSPI::TFT_eSPI;
+    void loadFont(const uint8_t *font) { LoadSharedFont(*this, font); }
+    void unloadFont() { UnloadSharedFont(*this); }
     void setPanelSize(int16_t w, int16_t h) {
       _init_width = _width = w;
       _init_height = _height = h;

@@ -233,10 +233,10 @@ extern const size_t language_totalnumber;
 extern TFTPanel tft;
 extern TEF6686 radio;
 extern WiFiConnect wc;
-extern TFT_eSprite FullLineSprite;
-extern TFT_eSprite OneBigLineSprite;
-extern TFT_eSprite PSSprite;
-extern TFT_eSprite FrequencySprite;
+extern FontSprite FullLineSprite;
+extern FontSprite OneBigLineSprite;
+extern FontSprite PSSprite;
+extern FontSprite FrequencySprite;
 
 void BuildAFScreen();
 void BuildRDSStatScreen();

@@ -465,13 +465,13 @@ mem presets[EE_PRESETS_CNT];
 TEF6686 radio;
 ESP32Time rtc(0);
 
-TFT_eSprite FrequencySprite = TFT_eSprite(&tft);
-TFT_eSprite RDSSprite = TFT_eSprite(&tft);
-TFT_eSprite SquelchSprite = TFT_eSprite(&tft);
-TFT_eSprite FullLineSprite = TFT_eSprite(&tft);
-TFT_eSprite OneBigLineSprite = TFT_eSprite(&tft);
-TFT_eSprite SignalSprite = TFT_eSprite(&tft);
-TFT_eSprite PSSprite = TFT_eSprite(&tft);
+FontSprite FrequencySprite = FontSprite(&tft);
+FontSprite RDSSprite = FontSprite(&tft);
+FontSprite SquelchSprite = FontSprite(&tft);
+FontSprite FullLineSprite = FontSprite(&tft);
+FontSprite OneBigLineSprite = FontSprite(&tft);
+FontSprite SignalSprite = FontSprite(&tft);
+FontSprite PSSprite = FontSprite(&tft);
 
 WiFiConnect wc;
 WiFiServer Server(7373);

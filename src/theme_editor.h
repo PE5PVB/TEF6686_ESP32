@@ -28,9 +28,9 @@ bool ThemeMenuClose();
 void ThemeMenuLeave();                                                                         // The theme item was left on the editor entry without opening it: back to the theme shown                                                                          // Theme item closes on the editor entry: run the editor, true when it did
 
 extern TFTPanel tft;
-extern TFT_eSprite FrequencySprite;
-extern TFT_eSprite FullLineSprite;
-extern TFT_eSprite PSSprite;
+extern FontSprite FrequencySprite;
+extern FontSprite FullLineSprite;
+extern FontSprite PSSprite;
 extern volatile int rotary;
 extern bool touchrepeat;
 extern byte CurrentTheme;

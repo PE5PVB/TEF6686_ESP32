@@ -141,9 +141,9 @@ extern TEF6686 radio;
 extern WiFiClient RemoteClient;
 void TcpPrint(const String &text);
 extern WiFiUDP Udp;
-extern TFT_eSprite FullLineSprite;
-extern TFT_eSprite RDSSprite;
-extern TFT_eSprite PSSprite;
+extern FontSprite FullLineSprite;
+extern FontSprite RDSSprite;
+extern FontSprite PSSprite;
 
 void ShowAdvancedRDS();
 void readRds();
