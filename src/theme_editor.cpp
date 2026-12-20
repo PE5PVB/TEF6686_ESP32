@@ -233,7 +233,7 @@ static ThemeKey Poll() {
   if (rotary) {
     int d = rotary;
     rotary = 0;
-    return d < 0 ? TK_NEXT : TK_PREV;                                                           // -1 moves down a list, as in the menu
+    return (d < 0) == (hardwaremodel == BASE_ILI9341) ? TK_NEXT : TK_PREV;                      // Through a list the portable models turn the other way, as in the menu
   }
   uint16_t x, y;
   if (TouchRead(x, y)) {
@@ -581,6 +581,7 @@ static void EditField(Palette &p, int id) {
     int d = k == TK_NEXT ? 1 : k == TK_PREV ? -1 : 0;
     uint16_t was = v;
     if (fine) {
+      if (hardwaremodel != BASE_ILI9341) d = -d;                                                // A value goes the same way on every model, as in the menu
       int oldaxis = axis;
       if (k == TK_BAND) axis = (axis + 1) % 3;
       if (k == TK_TAP) {
