@@ -1341,7 +1341,8 @@ void loop() {
     }
   }
 
-  if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu && !afscreen && !rdsstatscreen && !scandxmode) {
+  // No AF jumps during an EON announcement: doEONTA() would take the new frequency for manual tuning and never return
+  if (!BWtune && !freqkeypadtune && !freqBandPicker && !menu && !afscreen && !rdsstatscreen && !scandxmode && !eontaactive) {
     if (af != 0 && dropout && millis() >= aftimer + 1000) {
       aftimer = millis();
       if (radio.af_counter == 0) {
