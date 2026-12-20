@@ -1028,6 +1028,9 @@ void showRadioText() {
 static byte afcursordrawn = 255;                                                                // Index of the frame on screen, 255 = none
 static int8_t eontaold[20];                                                                     // TA and TP as drawn on the EON pages, -1 = not drawn
 static int8_t eontpold[20];
+static String aflabelold;                                                                       // Label and number of lists as drawn on the AF page
+static String aflistsold;
+static int aflabelwidth = 42;
 
 void EONRowsReset() {
   for (byte i = 0; i < 20; i++) {
@@ -1046,7 +1049,7 @@ static bool AFCursorCell(byte index, int &x, int &y, int &w, uint16_t &freq, int
       if (index == 0) {
         x = 2;
         y = 31;
-        w = 42;
+        w = aflabelwidth;
         freq = 0;
         net = -2;
         return true;
@@ -1194,8 +1197,8 @@ static void AFBListDraw() {
   if (rows <= visible) afbscroll = 0;
   tft.fillRoundRect(10, 44, 300, 152, 5, BackgroundColor);
   tft.drawRoundRect(10, 44, 300, 152, 5, ActiveColor);
-  tftPrint(ALEFT, "AF method B", 18, 50, RDSColor, RDSColorSmooth, 16);
-  tftPrint(ARIGHT, String(radio.afb_counter) + " lists", 302, 50, ActiveColor, ActiveColorSmooth, 16);
+  tftPrint(ALEFT, "AF (" + String(textUI(384)) + " B)", 18, 50, RDSColor, RDSColorSmooth, 16);
+  tftPrint(ARIGHT, String(radio.afb_counter) + " " + textUI(385), 302, 50, ActiveColor, ActiveColorSmooth, 16);
   byte row = 0, drawn = 0;
   for (byte i = 0; i < radio.afb_counter && drawn < visible; i++) {
     bool own = radio.afb[i].hf == tuned;
@@ -1286,6 +1289,40 @@ static void EONMapRefresh() {
   if (radio.eon[i].mapcount != eonmapcountold || radio.eon[i].afan * 32 + radio.eon[i].afacount != eonafaold) EONMapDraw();
 }
 
+// "7 AF (method A)" with the announced count, or "AF (method B)" with the number of lists on
+// the right (discussion #987). Only "AF" as long as no count code has been received.
+static void AFLabelDraw() {
+  static bool methodbold;
+  String label = "AF";
+  String lists;
+  if (radio.afmethodB) {
+    label += " (" + String(textUI(384)) + " B)";
+    lists = String(radio.afb_counter) + " " + textUI(385);
+  } else if (radio.af_count != 0) {
+    label = String(radio.af_count) + " AF (" + textUI(384) + " A)";
+  }
+
+  if (label != aflabelold) {
+    if (aflabelold.length() == 0) methodbold = radio.afmethodB;
+    if (radio.afmethodB && !methodbold) {                                                       // The label became a cell: stay on the same AF
+      afcursor++;
+      if (afcursordrawn != 255) afcursordrawn++;
+    }
+    AFCursorErase();
+    methodbold = radio.afmethodB;
+    tftPrint(ALEFT, aflabelold, 4, 32, BackgroundColor, BackgroundColor, 16);
+    tftPrint(ALEFT, label, 4, 32, ActiveColor, ActiveColorSmooth, 16);
+    aflabelwidth = tftTextWidth(label, 16) + 5;
+    aflabelold = label;
+    AFCursorDraw();
+  }
+  if (lists != aflistsold) {
+    tftPrint(ARIGHT, aflistsold, 315, 32, BackgroundColor, BackgroundColor, 16);
+    tftPrint(ARIGHT, lists, 315, 32, ActiveColor, ActiveColorSmooth, 16);
+    aflistsold = lists;
+  }
+}
+
 void ShowAFEON() {
   if (eonmapshown) {
     EONMapRefresh();
@@ -1304,9 +1341,11 @@ void ShowAFEON() {
     if (radio.rds.hasAF && afpagenr == 1) {
       if (!hasafold) {
         tftPrint(ALEFT, textUI(87), 6, 48, BackgroundColor, BackgroundColor, 16);
-        tftPrint(ALEFT, "AF:", 4, 32, ActiveColor, ActiveColorSmooth, 16);
+        aflabelold = "";
+        aflistsold = "";
         hasafold = true;
       }
+      AFLabelDraw();
 
       if (af_counterold != radio.af_updatecounter) {
         AFCursorErase();

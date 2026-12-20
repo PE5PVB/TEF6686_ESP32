@@ -797,6 +797,8 @@ class TEF6686 {
     afb_ afb[AFB_LISTS];
     uint8_t afb_counter;
     uint8_t afb_update;                                                                         // Bumped when an AF list entry is added
+    uint8_t af_count;                                                                           // Number of AFs announced by the count code, 0 = not received yet
+    uint16_t af_countfreq;                                                                      // Frequency af_count belongs to, 0 while the PI is not confirmed
     uint8_t eon_mapupdate;                                                                      // Bumped when a HF > MF pair is added
     bool afeonrebuild;                                                                          // Clear the AF and EON tables when the next group is decoded
     bool afeonrebuilt;                                                                          // That clear has happened, the AF screen must be drawn fresh

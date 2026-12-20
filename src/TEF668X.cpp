@@ -856,6 +856,15 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                 rds.hasAF = true;
               }
 
+              // Method A sends one list, so a second count code on the same frequency means method B (discussion #987).
+              // The check further down stays for networks that use the same count in every list.
+              if ((rds.rdsC >> 8) > 224 && (rds.rdsC >> 8) < 250 && (rds.rdsErr & 0x3C00) == 0) {
+                bool confirmed = rds.piLocked && rds.rdsA == rds.correctPI;                     // Not a leftover of the previous station
+                if (confirmed && af_countfreq == currentfreq && af_count != 0 && af_count != (rds.rdsC >> 8) - 224) afmethodB = true;
+                af_count = (rds.rdsC >> 8) - 224;
+                af_countfreq = confirmed ? currentfreq : 0;
+              }
+
               if (afinit) {
                 if ((rds.rdsC >> 8) > 224 && (rds.rdsC >> 8) < 250 && ((rds.rdsC & 0xFF) * 10 + 8750) == currentfreq && rds.hasAF) {
                   if (afmethodBtrigger) afmethodB = true;                                       // Check for AF method B
@@ -1983,6 +1992,7 @@ void TEF6686::clearAFEON() {
   eon_mapupdate = 0;
   afb_counter = 0;
   afb_update = 0;
+  af_count = 0;
   afreset = true;
   afmethodB = false;
   afmethodBprobe = false;
