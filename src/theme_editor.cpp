@@ -378,7 +378,7 @@ static String FieldName(int role) {
     case 12: case 13: return String("S  ") + textUI(role == 12 ? 377 : 378);
     case 14: case 15: return String("A  ") + textUI(role == 14 ? 377 : 378);
     case 18: case 19: return String("Wi-Fi  ") + textUI(role == 19 ? 377 : 378);
-    case 20: case 21: return String("RDS  ") + textUI(role == 20 ? 377 : 378);
+    case 20: case 21: return String("RDS  ") + textUI(role == 21 ? 377 : 378);
   }
   return textUI(371 + role);                                                                    // Primary, Secondary, Frame, Inactive, Background, Active
 }
