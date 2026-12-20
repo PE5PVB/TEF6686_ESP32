@@ -24,6 +24,8 @@ static unsigned long signalstatustimer;
 static uint8_t buff_pos;
 extern mem presets[];
 
+static char hostname[] = "tef";
+
 static bool _wifiServicesUp = false;
 
 // Output to the TCP client (XDR-GTK or RDS Spy) without ever blocking the main loop.
@@ -1119,7 +1121,7 @@ static void wifiStartServices() {
     _wifiHandlersSet = true;
   }
   webserver.begin();
-  MDNS.begin("tef");
+  MDNS.begin(hostname);
   _ntpInitPending = true;
   remoteip = IPAddress(WiFi.localIP()[0], WiFi.localIP()[1], WiFi.localIP()[2], subnetclient);
   _wifiServicesUp = true;
@@ -1151,6 +1153,7 @@ void tryWiFi() {
   }
 
   // Start non-blocking connection
+  WiFi.setHostname(hostname);
   WiFi.mode(WIFI_STA);
   setWiFiCountryWorldwide();
   if (wifiStaticIP) {
@@ -1158,6 +1161,7 @@ void tryWiFi() {
   } else {
     WiFi.config(IPAddress((uint32_t)0), IPAddress((uint32_t)0), IPAddress((uint32_t)0));
   }
+  WiFi.enableIPv6();
   WiFi.begin();
   _wifiConnState  = 1;
   _wifiConnMs     = millis();
