@@ -3093,6 +3093,7 @@ static int FreqInputMatches(bool validBands[5]) {
 }
 
 static void drawFreqInputBand(byte i, bool valid) {
+  if (!FreqInputControlVisible(i)) return;
   const FreqInputRect bounds = FreqInputBounds(i);
   bool selected = freqInputBand == freqInputBands[i];
   tft.fillRect(bounds.x, bounds.y, bounds.w, bounds.h, selected ? FrameColor : BackgroundColor);

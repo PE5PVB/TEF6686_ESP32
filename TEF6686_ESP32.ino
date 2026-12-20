@@ -6385,6 +6385,39 @@ void ShowNum(int val, int color, int colorSmooth) {
   FrequencySprite.unloadFont();
 }
 
+// Is this band switched on in the menu?
+static bool BandEnabled(byte b) {
+  if (b == BAND_FM) return bandFM == FM_BAND_ALL || bandFM == FM_BAND_FM;
+  if (b == BAND_OIRT) return bandFM == FM_BAND_ALL || bandFM == FM_BAND_OIRT;
+  byte enabled = 0;                                                                             // 1 = LW, 2 = MW, 4 = SW
+  switch (bandAM) {
+    case AM_BAND_ALL: enabled = 7; break;
+    case AM_BAND_LW_MW: enabled = 3; break;
+    case AM_BAND_LW_SW: enabled = 5; break;
+    case AM_BAND_MW_SW: enabled = 6; break;
+    case AM_BAND_LW: enabled = 1; break;
+    case AM_BAND_MW: enabled = 2; break;
+    case AM_BAND_SW: enabled = 4; break;
+#ifdef HAS_AIR_BAND
+    case AM_BAND_LW_MW_SW: enabled = 7; break;
+    case AM_BAND_LW_MW_AIR: enabled = 3; break;
+    case AM_BAND_LW_SW_AIR: enabled = 5; break;
+    case AM_BAND_MW_SW_AIR: enabled = 6; break;
+    case AM_BAND_LW_AIR: enabled = 1; break;
+    case AM_BAND_MW_AIR: enabled = 2; break;
+    case AM_BAND_SW_AIR: enabled = 4; break;
+#endif
+  }
+  return b >= BAND_LW && b <= BAND_SW && (enabled & (1 << (b - BAND_LW)));
+}
+
+// Can a frequency be entered for this band? With everything switched off in the menu they all can.
+bool BandSelectable(byte b) {
+  if (BandEnabled(b)) return true;
+  for (byte i = 0; i < 5; i++) if (BandEnabled(freqInputBands[i])) return false;
+  return true;
+}
+
 byte FindBandMatches(int temp, byte* outBands, int* outFreqs) {
   if (temp <= 0 || temp > 99999) return 0;  // nothing sensible beyond five digits
   byte candidates[5] = { BAND_FM, BAND_OIRT, BAND_LW, BAND_MW, BAND_SW };
@@ -6392,6 +6425,7 @@ byte FindBandMatches(int temp, byte* outBands, int* outFreqs) {
 
   for (byte i = 0; i < 5; i++) {
     byte b = candidates[i];
+    if (!BandSelectable(b)) continue;
     int t = temp;
     unsigned int lo, hi;
     switch (b) {
@@ -6493,6 +6527,10 @@ void OpenFreqInput(int value) {
 #ifdef HAS_AIR_BAND
   if (band == BAND_AIR) freqInputBand = BAND_SW;
 #endif
+  const byte start = freqInputBand;
+  for (byte i = 5; i-- > 0 && !BandSelectable(start);) {                                        // E.g. on a memory channel of another band
+    if (BandSelectable(freqInputBands[i])) freqInputBand = freqInputBands[i];
+  }
   freqKeyFocus = 20;  // OK
   rotary = 0;
   rotarycounter = 0;
@@ -6635,7 +6673,8 @@ void FreqInputCycleBand() {
   cueValue(true);
   byte i = 0;
   while (i < 5 && freqInputBands[i] != freqInputBand) i++;
-  freqInputBand = freqInputBands[(i + 1) % 5];
+  do i = (i + 1) % 5; while (!FreqInputControlVisible(i));
+  freqInputBand = freqInputBands[i];
   showFreqInputStatus();
 }
 
