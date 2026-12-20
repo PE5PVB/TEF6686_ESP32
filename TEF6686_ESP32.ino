@@ -3574,8 +3574,7 @@ void ShowFreq(int mode) {
   aid_counterold = 0;
   dropout = false;
 
-  if (wifi && remoteip != IPAddress(0, 0, 0, 0)) {
-    Udp.beginPacket(remoteip, 9030);
+  if (wifi && remoteip != IPAddress(0, 0, 0, 0) && Udp.beginPacket(remoteip, 9030)) {
     if (band == BAND_FM) {
       Udp.print("from=TEF_tuner_" + String(stationlistid, DEC) + ";freq=" + String(frequency) + "0000");
     } else if (band == BAND_OIRT) {
@@ -3750,9 +3749,10 @@ void ShowSignalLevel() {
 
   if (wifi && remoteip != IPAddress(0, 0, 0, 0) && millis() >= udptimer + 2000) {
     udptimer = millis();
-    Udp.beginPacket(remoteip, 9030);
-    Udp.print("from=TEF_tuner_" + String(stationlistid, DEC) + ";RcvLevel=" + String(SStatus / 10));
-    Udp.endPacket();
+    if (Udp.beginPacket(remoteip, 9030)) {
+      Udp.print("from=TEF_tuner_" + String(stationlistid, DEC) + ";RcvLevel=" + String(SStatus / 10));
+      Udp.endPacket();
+    }
   }
 }
 
@@ -3883,8 +3883,7 @@ void ShowBW() {
     if (BWset == 0) tftReplace(ARIGHT, String (BWOld, DEC), String (BW, DEC), 203, 4, BWAutoColor, BWAutoColorSmooth, BackgroundColor, 28); else tftReplace(ARIGHT, String (BWOld, DEC), String (BW, DEC), 203, 4, PrimaryColor, PrimaryColorSmooth, BackgroundColor, 28);
     BWOld = BW;
     BWreset = false;
-    if (wifi && remoteip != IPAddress(0, 0, 0, 0)) {
-      Udp.beginPacket(remoteip, 9030);
+    if (wifi && remoteip != IPAddress(0, 0, 0, 0) && Udp.beginPacket(remoteip, 9030)) {
       Udp.print("from=TEF_tuner_" + String(stationlistid, DEC) + ";bandwidth=" + String(BW * 1000));
       Udp.endPacket();
     }

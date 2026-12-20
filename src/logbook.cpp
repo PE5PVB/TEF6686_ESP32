@@ -632,10 +632,11 @@ void sendUDPlog() {
   // Send the data via UDP if it's new
   if (UDPlogold != row) {
     IPAddress broadcastIP = makeBroadcastAddress(remoteip);
-    Udp.beginPacket(broadcastIP, 9100);
-    Udp.print(row);
-    Udp.endPacket();
-    UDPlogold = row;
+    if (Udp.beginPacket(broadcastIP, 9100)) {                       // Without memory for the packet, print() would crash
+      Udp.print(row);
+      Udp.endPacket();
+      UDPlogold = row;
+    }
   }
 }
 

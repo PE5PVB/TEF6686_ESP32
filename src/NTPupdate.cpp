@@ -20,7 +20,7 @@ void sendNTPpacket(IPAddress &address) {
   packetBuffer[15] = 52;
 
   // Send the NTP request to port 123 (NTP standard port)
-  ntpUdp.beginPacket(address, 123);
+  if (!ntpUdp.beginPacket(address, 123)) return;
   ntpUdp.write(packetBuffer, NTP_PACKET_SIZE);
   ntpUdp.endPacket();
 }
