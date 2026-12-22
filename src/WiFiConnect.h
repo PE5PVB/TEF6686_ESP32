@@ -27,10 +27,9 @@ using fs::FS;              // ESP32 core 3.x: WebServer.h needs FS in global sco
 #include <esp_wifi.h>
 #include <memory>
 
-/// Maximum number of custom parameters
 #define WiFiConnect_MAX_PARAMS 10
 
-/// Gets a unique chip identifier from the ESP32 eFuse MAC
+// Unique per chip, from the eFuse MAC
 #define ESP_getChipId() ((uint32_t)ESP.getEfuseMac())
 
 extern const char* textUI(uint16_t number);
@@ -39,21 +38,14 @@ void setWiFiCountryWorldwide();
 
 class WiFiConnect;
 
-/**************************************************************************/
-/*!
-    @brief  Stores a custom parameter for the configuration portal.
-            Parameters can be plain HTML labels or input fields.
-*/
-/**************************************************************************/
+// A custom parameter of the configuration portal: a plain HTML label or an input field
 class WiFiConnectParam {
 public:
-  /// Construct a custom HTML-only parameter (label, no input field)
-  WiFiConnectParam(const char *custom);
+  WiFiConnectParam(const char *custom);                                       // Label only, no input field
 
-  /// Construct an input field parameter
+  // Input field; a value saved from the form holds at most length - 1 characters
   WiFiConnectParam(const char *id, const char *placeholder, const char *defaultValue, int length);
 
-  /// Destructor - frees the allocated value buffer
   ~WiFiConnectParam();
 
   const char *getID();
@@ -75,24 +67,16 @@ private:
   friend class WiFiConnect;
 };
 
-/**************************************************************************/
-/*!
-    @brief  WiFi connection manager with captive portal.
-            Tries to connect to the last-known network, and if that fails,
-            opens an access point with a web interface for configuration.
-*/
-/**************************************************************************/
+// Connects to the last-known network, or opens an access point with a web page for configuration
 class WiFiConnect {
 public:
   WiFiConnect();
 
-  /// Try to connect to the last-known WiFi network (3 retries, 10s timeout)
-  boolean autoConnect();
+  boolean autoConnect();                                                      // Last-known network, 3 attempts of 10 s
 
-  /// Add a custom parameter to the configuration portal
-  void addParameter(WiFiConnectParam *p);
+  void addParameter(WiFiConnectParam *p);                                     // The pointer is kept: p must outlive the portal
 
-  /// Pre-fill the static IP configuration shown in the portal (call before startConfigurationPortal)
+  // Static IP configuration shown in the portal (call before startConfigurationPortal)
   void setStaticIP(boolean enabled, uint32_t ip, uint32_t gateway, uint32_t subnet);
 
   boolean getStaticIPEnabled();
@@ -100,8 +84,7 @@ public:
   uint32_t getGateway();
   uint32_t getSubnetMask();
 
-  /// Start the configuration portal access point (blocks until configured or cancelled)
-  /// @param cancelPin  GPIO pin (active LOW) to cancel the portal, or -1 to disable
+  // Blocks until configured or cancelled; cancelPin is a button (active LOW) that cancels, -1 for none
   boolean startConfigurationPortal(int8_t cancelPin = -1);
 
 private:
@@ -137,6 +120,8 @@ private:
   void handleWifiSave();
   void handleLogo();
   void handleNotFound();
+  void beginPage();
+  void sendPart(String &page);
 
   boolean captivePortal();
   boolean isIp(String str);

@@ -17,8 +17,6 @@
 
 #include "constants.h"
 
-// ---- CSS for the captive portal ----
-
 static const char TPL_STYLE[] PROGMEM =
   "<style>"
   "*{margin:0;padding:0;box-sizing:border-box}"
@@ -93,8 +91,7 @@ static const char TPL_STYLE[] PROGMEM =
   ".ipf{display:none}"
   "</style>";
 
-// ---- JavaScript for the WiFi configuration page (AJAX scan, password toggle, hidden network) ----
-
+// Configuration page: network scan, password toggle, hidden network, DHCP toggle
 static const char TPL_WIFI_JS[] PROGMEM =
   "function scan(){"
     "var nl=document.getElementById('nl');"
@@ -129,8 +126,6 @@ static const char TPL_WIFI_JS[] PROGMEM =
     "var c=document.getElementById('dhcp').checked;"
     "document.getElementById('ipf').style.display=c?'none':'block';}"
   "window.addEventListener('load',scan);";
-
-// ---- WiFiConnectParam implementation ----
 
 WiFiConnectParam::WiFiConnectParam(const char *custom) {
   _id = NULL;
@@ -187,8 +182,6 @@ int WiFiConnectParam::getValueLength() {
 const char* WiFiConnectParam::getCustomHTML() {
   return _customHTML;
 }
-
-// ---- WiFiConnect implementation ----
 
 WiFiConnect::WiFiConnect() {
   _apName[0] = '\0';
@@ -291,32 +284,37 @@ boolean WiFiConnect::autoConnect(char const *ssidName, char const *ssidPassword,
   return false;
 }
 
+// Phones open connections on which they send nothing. The web server handles one connection at a time and waits
+// 5 seconds for such a one, longer than a phone waits for the answer that makes the login page pop up.
+class PortalServer : public WebServer {
+  public:
+    PortalServer(int port) : WebServer(port) {}
+    void handleClient() override {
+      if (_currentStatus == HC_WAIT_READ && !_currentClient.available() && millis() - _statusChange > 100 && _server.hasClient()) {
+        _currentClient.stop();
+        _currentStatus = HC_NONE;
+      }
+      WebServer::handleClient();
+    }
+};
+
 boolean WiFiConnect::startConfigurationPortal(int8_t cancelPin) {
   delay(50);
 
   WiFi.mode(WIFI_AP_STA);
+  WiFi.setAutoReconnect(false);                                               // After a wrong password the search for the network would keep taking the access point off its channel
   setWiFiCountryWorldwide();
 
   dnsServer.reset(new DNSServer());
-  server.reset(new WebServer(80));
+  server.reset(new PortalServer(80));
 
-  setAPName();
-  WiFi.softAP(_apName);
-
-  delay(500);
-
-  /* Setup the DNS server redirecting all domains to the AP IP */
-  dnsServer->setErrorReplyCode(DNSReplyCode::NoError);
-  dnsServer->start(DNS_PORT, "*", WiFi.softAPIP());
-
-  /* Setup web pages: root, wifi config, scan API, logo, and not found */
   server->on("/",        std::bind(&WiFiConnect::handleRoot, this));
   server->on("/wifi",    std::bind(&WiFiConnect::handleWifi, this));
   server->on("/scan",    std::bind(&WiFiConnect::handleScan, this));
   server->on("/wifisave", std::bind(&WiFiConnect::handleWifiSave, this));
   server->on("/logo.png", std::bind(&WiFiConnect::handleLogo, this));
 
-  /* Captive portal detection endpoints - redirect to root to trigger popup */
+  // Captive portal detection of the operating systems: answering with the root page opens the popup
   server->on("/fwlink",              std::bind(&WiFiConnect::handleRoot, this));  // Windows
   server->on("/redirect",            std::bind(&WiFiConnect::handleRoot, this));  // Windows 10+
   server->on("/hotspot-detect.html", std::bind(&WiFiConnect::handleRoot, this));  // Apple iOS/macOS
@@ -328,13 +326,24 @@ boolean WiFiConnect::startConfigurationPortal(int8_t cancelPin) {
 
   server->onNotFound(std::bind(&WiFiConnect::handleNotFound, this));
 
+  // A phone that knows this network joins the moment it appears and checks for a login page once:
+  // both servers have to answer from then on, or the page never pops up
+  setAPName();
+  WiFi.softAP(_apName);
+  for (byte i = 0; i < 50 && WiFi.softAPIP() == IPAddress((uint32_t)0); i++) delay(10);
+  dnsServer->setErrorReplyCode(DNSReplyCode::NoError);
+  dnsServer->start(DNS_PORT, "*", WiFi.softAPIP());                           // Every name resolves to the access point
   server->begin();
 
-  /* Wait for cancel button to be released before entering the loop
-     (it was likely just pressed to enter this menu item) */
+  // The cancel button was probably just used to open this menu item: wait for its release
   if (cancelPin >= 0) {
-    while (ReadButton(cancelPin) == LOW) delay(10);
-    delay(200);
+    unsigned long released = millis();
+    while (millis() - released < 200) {
+      if (ReadButton(cancelPin) == LOW) released = millis();
+      dnsServer->processNextRequest();
+      server->handleClient();
+      delay(2);
+    }
   }
 
   _readyToConnect = false;
@@ -352,7 +361,6 @@ boolean WiFiConnect::startConfigurationPortal(int8_t cancelPin) {
       }
     }
 
-    /* Cancel portal when the button is pressed */
     if (cancelPin >= 0 && ReadButton(cancelPin) == LOW) {
       delay(50);  // debounce
       if (ReadButton(cancelPin) == LOW) break;
@@ -364,22 +372,35 @@ boolean WiFiConnect::startConfigurationPortal(int8_t cancelPin) {
   server->close();
   server.reset();
   dnsServer.reset();
+  WiFi.setAutoReconnect(true);
+  _paramsCount = 0;                                                           // The parameters live on the stack of the caller
 
   return (WiFi.status() == WL_CONNECTED);
 }
 
-// ---- Page handlers ----
+// The pages go out in parts: whole in memory they take so much that the network stack has no room left to send them
+void WiFiConnect::beginPage() {
+  server->setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server->send(200, "text/html", "");
+}
+
+void WiFiConnect::sendPart(String &page) {
+  if (page.length()) server->sendContent(page);                                // An empty part would end the page
+  page = "";
+}
 
 void WiFiConnect::handleRoot() {
   if (captivePortal()) return;
 
+  beginPage();
   String page = F("<!DOCTYPE html><html lang='en'><head>"
     "<meta charset='utf-8'>"
     "<meta name='viewport' content='width=device-width,initial-scale=1,user-scalable=no'>"
     "<title>");
   page += textUI(315);
   page += F("</title>");
-  page += FPSTR(TPL_STYLE);
+  sendPart(page);
+  server->sendContent_P(TPL_STYLE);
   page += F("</head><body><div class='w'>"
     "<img class='logo' src='/logo.png' alt='FMDX'><h1>");
   page += _apName;
@@ -389,49 +410,49 @@ void WiFiConnect::handleRoot() {
   page += textUI(302);
   page += F("</button></form></div></body></html>");
 
-  server->sendHeader("Content-Length", String(page.length()));
-  server->send(200, "text/html", page);
+  sendPart(page);
+  server->sendContent("");                                                    // The end of the page
 }
 
 void WiFiConnect::handleWifi() {
+  beginPage();
   String page = F("<!DOCTYPE html><html lang='en'><head>"
     "<meta charset='utf-8'>"
     "<meta name='viewport' content='width=device-width,initial-scale=1,user-scalable=no'>"
     "<title>");
   page += textUI(316);
   page += F("</title>");
-  page += FPSTR(TPL_STYLE);
+  sendPart(page);
+  server->sendContent_P(TPL_STYLE);
   page += F("</head><body><div class='w'>"
     "<img class='logo' src='/logo.png' alt='FMDX'><h1>");
   page += _apName;
   page += F("</h1>");
 
-  // ---- Networks card ----
-  page += F("<div class='cd'><h2>");
+  page += F("<div class='cd'><h2>");                                          // Networks
   page += textUI(302);
   page += F("</h2><div id='nl'><div class='ldw'><span class='ld'></span></div></div>"
     "<button class='alt' onclick='scan()'>");
   page += textUI(309);
   page += F("</button></div>");
 
-  // ---- Connection form card ----
-  page += F("<div class='cd'><h2>");
+  page += F("<div class='cd'><h2>");                                          // Connection form
   page += textUI(308);
   page += F("</h2><form method='post' action='wifisave' autocomplete='off'>");
 
-  // Hidden network toggle
   page += F("<label class='hn'><input type='checkbox' id='hn' onchange='toggleHn()'> ");
   page += textUI(303);
   page += F("</label>");
 
-  // SSID field
   page += F("<label>");
   page += textUI(304);
   page += F("</label><input type='text' id='s' name='s' maxlength='32' autocomplete='off' placeholder='");
   page += textUI(305);
   page += F("'>");
 
-  // Password field with SVG eye toggle
+  sendPart(page);
+
+  // A text field hidden with -webkit-text-security, so togglePw() can show the password
   page += F("<label>");
   page += textUI(306);
   page += F("</label><div class='pw'><input type='text' id='p' name='p' maxlength='64' autocomplete='new-password' "
@@ -441,7 +462,6 @@ void WiFiConnect::handleWifi() {
     "<svg viewBox='0 0 24 24'><path d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/>"
     "<circle cx='12' cy='12' r='3'/></svg></button></div>");
 
-  // DHCP toggle + static IP fields
   page += F("<label class='hn'><input type='checkbox' id='dhcp' onchange='toggleDhcp()'");
   if (!_staticIPEnabled) page += F(" checked");
   page += F("> ");
@@ -468,7 +488,8 @@ void WiFiConnect::handleWifi() {
   if (_staticIPEnabled) page += toStringIp(_gw);
   page += F("'></div>");
 
-  // Custom parameters
+  sendPart(page);
+
   for (int i = 0; i < _paramsCount; i++) {
     if (_params[i] == NULL) break;
 
@@ -495,22 +516,21 @@ void WiFiConnect::handleWifi() {
     }
   }
 
-  // Submit button
   page += F("<button type='submit'>");
   page += textUI(308);
   page += F("</button></form></div>");
 
-  // JavaScript: inject translated text, then functions
   String nnText = textUI(317);
   nnText.replace("'", "\\'");
   page += F("<script>var T={nn:'");
   page += nnText;
   page += F("'};");
-  page += FPSTR(TPL_WIFI_JS);
+  sendPart(page);
+  server->sendContent_P(TPL_WIFI_JS);
   page += F("</script></div></body></html>");
 
-  server->sendHeader("Content-Length", String(page.length()));
-  server->send(200, "text/html", page);
+  sendPart(page);
+  server->sendContent("");                                                    // The end of the page
 }
 
 void WiFiConnect::handleScan() {
@@ -519,8 +539,7 @@ void WiFiConnect::handleScan() {
   String json = F("{\"n\":[");
 
   if (n > 0) {
-    // Sort by RSSI
-    int indices[n];
+    int indices[n];                                                           // Strongest first
     for (int i = 0; i < n; i++) indices[i] = i;
     for (int i = 0; i < n; i++) {
       for (int j = i + 1; j < n; j++) {
@@ -530,7 +549,7 @@ void WiFiConnect::handleScan() {
       }
     }
 
-    // Remove duplicates (must be RSSI sorted)
+    // Of networks with the same name only the strongest stays
     for (int i = 0; i < n; i++) {
       if (indices[i] == -1) continue;
       String cssid = WiFi.SSID(indices[i]);
@@ -548,7 +567,6 @@ void WiFiConnect::handleScan() {
       if (!first) json += ',';
       first = false;
 
-      // Escape SSID for JSON
       String ssid = WiFi.SSID(indices[i]);
       ssid.replace("\\", "\\\\");
       ssid.replace("\"", "\\\"");
@@ -573,14 +591,12 @@ void WiFiConnect::handleWifiSave() {
   _password = server->arg("p").c_str();
   _password.trim();
 
-  // Read custom parameters from form
   for (int i = 0; i < _paramsCount; i++) {
     if (_params[i] == NULL || _params[i]->getID() == NULL) continue;
     String value = server->arg(_params[i]->getID()).c_str();
     value.toCharArray(_params[i]->_value, _params[i]->_length);
   }
 
-  // Static IP configuration
   IPAddress ip, sn, gw;
   boolean validStaticIP = !server->hasArg("dhcp") &&
     ip.fromString(server->arg("ip")) &&
@@ -594,19 +610,20 @@ void WiFiConnect::handleWifiSave() {
     _gw = gw;
   }
 
+  beginPage();
   String page = F("<!DOCTYPE html><html lang='en'><head>"
     "<meta charset='utf-8'>"
     "<meta name='viewport' content='width=device-width,initial-scale=1,user-scalable=no'>"
     "<title>");
   page += textUI(318);
   page += F("</title>");
-  page += FPSTR(TPL_STYLE);
+  sendPart(page);
+  server->sendContent_P(TPL_STYLE);
   page += F("</head><body><div class='w'>"
     "<img class='logo' src='/logo.png' alt='FMDX'><h1>");
   page += _apName;
   page += F("</h1><div class='cd'>");
 
-  // Connecting spinner
   page += F("<div id='sp' style='text-align:center;padding:20px 0'>"
     "<div class='ld'></div>"
     "<p style='margin-top:14px;color:#ddd'>");
@@ -615,7 +632,7 @@ void WiFiConnect::handleWifiSave() {
   page += _ssid;
   page += F("</strong> ...</p></div>");
 
-  // Polling script: polls /foo every 3s; if AP responds -> fail, if 20 timeouts -> success
+  // The page polls /foo every 3 s: an answer means the access point is still up (failed), 20 timeouts mean connected
   page += F("<script>"
     "var a=0,t=setInterval(function(){"
     "if(a>20){clearInterval(t);document.getElementById('sp').style.display='none';"
@@ -627,7 +644,6 @@ void WiFiConnect::handleWifiSave() {
     "x.open('GET','/foo');x.timeout=1e3;x.send(null);a++},3e3);"
     "</script>");
 
-  // Success message
   page += F("<div class='ok' id='ok'>");
   page += textUI(311);
   page += F(" <strong>");
@@ -636,7 +652,6 @@ void WiFiConnect::handleWifiSave() {
   page += textUI(312);
   page += F("</div>");
 
-  // Failure message
   page += F("<div class='fail' id='fl'>");
   page += textUI(313);
   page += F(" <strong>");
@@ -647,8 +662,8 @@ void WiFiConnect::handleWifiSave() {
 
   page += F("</div></div></body></html>");
 
-  server->sendHeader("Content-Length", String(page.length()));
-  server->send(200, "text/html", page);
+  sendPart(page);
+  server->sendContent("");                                                    // The end of the page
   _readyToConnect = true;
 }
 
@@ -712,13 +727,7 @@ String WiFiConnect::toStringIp(IPAddress ip) {
 }
 
 int WiFiConnect::getRSSIasQuality(int RSSI) {
-  int quality = 0;
-  if (RSSI <= -100) {
-    quality = 0;
-  } else if (RSSI >= -50) {
-    quality = 100;
-  } else {
-    quality = 2 * (RSSI + 100);
-  }
-  return quality;
+  if (RSSI <= -100) return 0;
+  if (RSSI >= -50) return 100;
+  return 2 * (RSSI + 100);
 }
