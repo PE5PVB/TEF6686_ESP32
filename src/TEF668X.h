@@ -34,33 +34,6 @@ class RdsPiBuffer
     State getState(uint16_t value);
 };
 
-class RdsGroupBuffer
-{
-  public:
-    enum Block : uint8_t
-    {
-      BLOCK_A = 0,
-      BLOCK_B = 1,
-      BLOCK_C = 2,
-      BLOCK_D = 3,
-      BLOCK_NONE
-    };
-
-    RdsGroupBuffer();
-    void set(Block blockId, uint16_t value, uint8_t error);
-    bool get(uint16_t**, uint8_t*);
-    void clear();
-
-  private:
-    uint16_t rdsData[4];
-    uint8_t rdsError;
-    uint8_t lastBlock;
-    uint32_t lastBlockTime[4];
-    uint32_t lastClear;
-
-    void invalidate(Block blockId);
-};
-
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-variable"
 
@@ -693,7 +666,6 @@ typedef struct _rds_ {
   bool rtbuffer = true;
   bool afreg;
   RdsPiBuffer piBuffer;
-  RdsGroupBuffer groupBuffer;
 } rds_;
 
 typedef struct _af_ {
@@ -736,6 +708,13 @@ typedef struct _eon_ {
   bool ptyset;
 } eon_;
 
+enum { DEMOD_AM, DEMOD_USB, DEMOD_LSB, DEMOD_NFM, DEMOD_CW, DEMOD_RTTY, DEMOD_SAM, DEMOD_WFM, DEMOD_PSK };   // Stored in the EEPROM, so new ones go at the end
+#define FM_OWN 5                                                                                // Own FM filters under 56 kHz, see setFMBandw()
+#define AM_FILTERS 14                                                                           // Widths of the AM filter, see setAMFilter()
+#define RTTY_CENTER 1000                                                                        // Hz, the middle of the two tones of RTTY
+#define PSK_TONE 1000                                                                           // Hz, the tone of PSK31
+#define SAM_FOLLOW 25                                                                           // Units of the shift (0.62 Hz) per radian of angle, every 100 ms
+
 class TEF6686 {
   public:
     af_  af[51];
@@ -744,9 +723,14 @@ class TEF6686 {
     uint16_t TestAF();
     void TestAFEON();
     void readRDS(byte showrdserrors);
-    void SetFreq(uint16_t frequency);
-    void SetFreqAM(uint16_t frequency);
-    void SetFreqAIR(uint16_t frequency);
+    void SetFreq(uint16_t frequency, byte kHz = 0);                                             // FM in 10 kHz, plus 0 to 9 kHz
+    bool getDeviation(uint16_t &deviation);
+    bool setMPX(bool on);
+    bool readMPX(int8_t *samples, unsigned long &rate);                                         // Tuner_MPX_Samples() of them
+    byte getKHz(uint16_t frequency) { return frequency == currentfreq2 ? khz : 0; }             // The kHz this FM frequency was tuned with
+    void SetFreqAM(uint16_t frequency, bool scan = false);                                      // scan: only the level matters, in SSB too
+    void SetFreqFine(unsigned int frequency, byte hundredths);                                  // SSB, and NFM on the air band: kHz and 10 Hz
+    void SetFreqAIR(unsigned int frequency);                                                    // Channel name in kHz, e.g. 118005
     bool getStatus(int16_t &level, uint16_t &USN, uint16_t &WAM, int16_t &offset, uint16_t &bandwidth, uint16_t &modulation, int8_t &snr);
     bool getStatusAM(int16_t &level, uint16_t &noise, uint16_t &cochannel, int16_t &offset, uint16_t &bandwidth, uint16_t &modulation, int8_t &snr);
     bool getIdentification(uint16_t &device, uint16_t &hw_version, uint16_t &sw_version);
@@ -770,6 +754,17 @@ class TEF6686 {
     void setFMABandw();
     void setFMBandw(uint16_t bandwidth);
     void setAMBandw(uint16_t bandwidth);
+    void setAMFilter(byte choice);                                                              // 1 - AM_FILTERS: 3, 4, 6 and 8 kHz, then the own filters
+    uint16_t amFilterWidth(byte choice);                                                        // In 0.1 kHz
+    void setSSBBandw(byte choice);
+    bool setToneStep(int hz);                                                                   // The filter of the patch for CW and RTTY, false without one
+    bool toneMirrored();                                                                        // The sound of the filter turns the other way
+    void setSSBAGC(bool fast);                                                                  // Hold of the gain control of SSB (V205)
+    void setCWNarrow(bool on);                                                                  // The sound through the filter of the tone
+    void followCarrier();                                                                       // SAM: the frequency of the carrier, from updateLevel()
+    bool hasToneFilter();                                                                       // The patch filters the tone of CW
+    bool hasSAM();                                                                              // V205 and V102
+    uint16_t toneCell();                                                                        // Where the filter keeps the tone
     void setHighCutLevel(uint16_t limit);
     void setHighCutOffset(uint8_t start);
     void setFMNoiseBlanker(uint16_t start);
@@ -783,12 +778,14 @@ class TEF6686 {
     void setStereoLevel(uint8_t start);
     void setUnMute();
     void setVolume(int8_t volume);
+    void updateLevel();                                                                         // Keeps the noise down in AM and SSB, call it from the loop
     void tone(uint16_t time, int16_t amplitude, uint16_t frequency);
     void toneStart(int16_t amplitude, uint16_t frequency);
     void toneStop();
     void toneSilence();
     void toneSet(int16_t amplitude1, uint16_t frequency1, int16_t amplitude2 = 0, uint16_t frequency2 = 0);
     void extendBW(bool yesno);
+    void prepareBlockA(void);                                                                   // After SetFreq, when getBlockA is going to be used
     uint16_t getBlockA(void);
     String trimTrailingSpaces(String str);
     String rdsBytesToUTF8(const char* buf, byte len);
@@ -799,12 +796,23 @@ class TEF6686 {
     uint8_t afb_update;                                                                         // Bumped when an AF list entry is added
     uint8_t af_count;                                                                           // Number of AFs announced by the count code, 0 = not received yet
     uint16_t af_countfreq;                                                                      // Frequency af_count belongs to, 0 while the PI is not confirmed
-    uint8_t eon_mapupdate;                                                                      // Bumped when a HF > MF pair is added
     bool afeonrebuild;                                                                          // Clear the AF and EON tables when the next group is decoded
     bool afeonrebuilt;                                                                          // That clear has happened, the AF screen must be drawn fresh
     uint8_t rdsblock;
     unsigned long processed_rdsblocks;
     bool mute;
+    byte demod = DEMOD_AM;                                                                      // For LW, MW and SW
+    byte demodAIR = DEMOD_AM;
+    int cwPitch = 700;                                                                          // Hz, the tone of a carrier on the shown frequency
+    bool cwReverse = false;                                                                     // CW on the lower sideband
+    int rttyShift = 170;                                                                        // Hz between mark and space
+    byte samSide = 0;                                                                           // SAM: 0 both sidebands, 1 upper, 2 lower
+    int samOffset = 1300;                                                                       // Hz from the carrier to the middle of the filter with one sideband
+    bool nr = false;                                                                            // Noise reduction
+    bool amOnly = false;                                                                        // LW and MW: demodLM counts, demod is the mode of SW
+    byte demodLM = DEMOD_AM;                                                                    // LW and MW: AM or SAM
+    bool mirrored = false;                                                                      // The spectrum is upside down at the detector, set by SetFreqFine
+    byte fine = 0;                                                                              // 10 Hz part of the frequency, for SetFreqFine
     bool afmethodB;
     byte underscore;
     bool ps_process;
@@ -819,6 +827,7 @@ class TEF6686 {
     String ucs2ToUtf8(const char* ucs2Input, size_t maxLength);
     bool psUpdateChar(uint8_t position, uint8_t input, uint8_t error, bool commit);
     void processRDSGroup(byte showrdserrors);
+    bool readRDSRaw();
     char psChars[9];
     uint8_t psCharErrorLevel[8];
     bool psProgressive;
@@ -849,6 +858,7 @@ class TEF6686 {
     char RDSplus2[45];
     uint16_t  currentfreq;
     uint16_t  currentfreq2;
+    byte khz = 0;
     bool togglebit;
     bool initrt;
     bool initab;
