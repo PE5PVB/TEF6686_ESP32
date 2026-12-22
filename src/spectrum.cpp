@@ -1,4 +1,5 @@
 #include "spectrum.h"
+#include <algorithm>
 #include "constants.h"
 #include "pins.h"
 #include "audiocues.h"
@@ -9,20 +10,20 @@
 // it shows the range, the level and the quality values, and the RDS fields stay where they
 // are. Everything that normally draws in that area is held off through SpectrumCovers().
 //
-// Keys: BW sweeps again, a long BW toggles continuous sweeping, the encoder tunes, its push
-// cycles the zoom, a long push toggles the peak hold, BAND changes the band, a long BAND switches
-// between the auto scale (the weakest reading at the bottom, the strongest at the top, the
-// default) and the fixed 0 - 80 dBuV scale, and MODE closes the view. On the touch models a tap on the plot tunes there, a tap on the frequency changes the
-// band, a long press on it sweeps again, and a tap on the measurement strip shows the PTY
-// instead of the quality values.
-//
-// On short wave BAND opens a grid of the fifteen metre bands instead of the next band; the grid
-// also opens from the main screen with BW + BAND or a tap on the metre band label.
+// Keys: BW sweeps again, long BW sweeps continuously, the encoder tunes, its push cycles the
+// zoom, a long push toggles the peak hold, BAND changes the band (on short wave: the grid of
+// metre bands), long BAND switches between the auto scale and the fixed 0 - 80 dBuV scale,
+// MODE closes the view.
 //
 // A DX scan starts with one snapshot sweep and then fills the plot with its own readings: a
 // grey mark for a memory channel, yellow where the scan found a signal, green where it
-// confirmed a PI. MODE hides the plot and lets the scan go on, BW + MODE brings it back, a
-// long BW stops the scan and keeps the plot, tuning stops the scan.
+// confirmed a PI.
+//
+// BW + BAND on FM shows the spectrum of the MPX signal in the same plot: 0 to 73 kHz, with lines
+// at 19, 38 and 57 kHz, or at 31.25 and 57 kHz on polar stereo. The scale is the deviation,
+// 0 dB is 75 kHz, and the bottom follows the noise floor. The strip shows C/N, the deviation of
+// the pilot and of RDS in kHz, and the MPX power after ITU-R BS.412: the power of the whole
+// signal over the last 60 s against a sine of 19 kHz deviation (0 dBr).
 
 bool spectrumvisible;
 
@@ -32,7 +33,8 @@ bool spectrumvisible;
 #define PLOT_ROWS      59
 #define LONG_PRESS     1000                                                                     // ms, same as the other long presses
 #define LONG_TOUCH     700                                                                      // ms
-#define SETTLE_FM      9                                                                        // ms between tuning and reading the level
+#define SETTLE_FM      2                                                                        // ms between tuning and reading the level
+#define READS_FM       4                                                                        // Readings of 2 ms to average: the modulation moves the level
 #define SETTLE_AM      11
 
 // Sweep range. Units are 10 kHz on FM and OIRT, 1 kHz on the AM bands.
@@ -77,29 +79,14 @@ static uint16_t SpectrumInk(int y) {
   return stops[6];
 }
 
-// Short wave metre bands, used as sweep range on SW; a frequency outside them gets a 1 MHz window.
-struct ShortBand { int meters, lo, hi; unsigned int *last; };
-#define SWROW(n) {n, FREQ_SW_##n##M_START, FREQ_SW_##n##M_END, &frequency_MIBand_##n##M}
-static const ShortBand swbands[] = {
-  SWROW(160), SWROW(120), SWROW(90), SWROW(75), SWROW(60),
-  SWROW(49), SWROW(41), SWROW(31), SWROW(25), SWROW(22),
-  SWROW(19), SWROW(16), SWROW(15), SWROW(13), SWROW(11)
-};
-#undef SWROW
-
-static int SWIndex(int f) {
-  for (int i = 0; i < 15; i++) if (f >= swbands[i].lo && f <= swbands[i].hi) return i;
-  return -1;
-}
-
 static bool OnFM() { return band < BAND_GAP; }
 
 static int Current() {
   return band == BAND_FM ? frequency : band == BAND_OIRT ? frequency_OIRT : frequency_AM;
 }
 
-static void TuneRaw(int f) {
-  if (OnFM()) radio.SetFreq(f); else radio.SetFreqAM(f);
+static void TuneRaw(int f, bool scan = false) {
+  if (OnFM()) radio.SetFreq(f); else radio.SetFreqAM(f, scan);
 }
 
 static Range Limits(int zoom) {
@@ -158,7 +145,6 @@ bool SpectrumCovers() {
   return spectrumvisible;
 }
 
-// Sweep state.
 static Range range;
 static uint8_t level[PLOT_COLUMNS], peak[PLOT_COLUMNS], marks[PLOT_COLUMNS];
 static int zoom, point, painted = -1;
@@ -168,21 +154,58 @@ static bool dxView, hidden;                                                     
 static unsigned long started;
 static int oldCursor = -10, drawnFreq = -1, drawnBand = -1;
 static bool ptyPage;
+static bool mpx, mpxValues;                                                                     // The MPX spectrum is in the plot; the strip shows the quality values
+static int mpxRange = 60;                                                                       // dB from the top of the plot (75 kHz deviation) to the bottom
+static float pilotKHz, rdsKHz, mpxPower;
+static bool mpxFull;                                                                            // Draw every row of the MPX plot once, over what is there
+static bool polarView;                                                                          // Polar stereo: the lines and the pilot value at 31.25 kHz
 static unsigned long lastInfo;
 static String previousInfo;
 extern mem presets[];
 
+// The frequency scale of the MPX plot, in the measurement strip
+static void MpxScale() {
+  TFT_eSprite &row = FullLineSprite;
+  uint8_t datum = row.getTextDatum();
+  row.fillSprite(BackgroundColor);
+  row.setTextDatum(TL_DATUM);
+  row.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+  row.drawString("0", PLOT_LEFT - 6, 2);
+  row.drawString("73 kHz", 308 - row.textWidth("73 kHz"), 2);
+  row.setTextColor(ActiveColor, ActiveColorSmooth, false);
+  for (float f : {polarView ? 31.25f : 19.0f, polarView ? 0.0f : 38.0f, 57.0f}) {
+    if (!f) continue;
+    String s = f == int(f) ? String(int(f)) : String(f, 2);
+    row.drawString(s, PLOT_LEFT - 6 + int(f * 4) - row.textWidth(s) / 2, 2);
+  }
+  if (hold) row.fillTriangle(32, 4, 32, 14, 40, 9, ActiveColor);
+  row.setTextDatum(datum);
+  row.pushSprite(6, 161);
+}
+
 // The measurement strip: range limits, level, and the quality values or the PTY. It is the
 // same 308 x 19 sprite the radiotext uses, which repaints it from scratch.
 static void InfoRow(bool force) {
+  if (mpx && !mpxValues) {
+    if (force) MpxScale();
+    return;
+  }
   if (!force && millis() - lastInfo < 200) return;
   lastInfo = millis();
   int v = unit == 1 ? (SStatus * 100 + 10875) / 100 : unit == 2 ? SStatus - 1088 : SStatus;
   String levelText = running ? "..." : String(v / 10.0, 1) + " " + String(unitString[unit]);
+  if (mpx) levelText = isnan(mpxPower) ? String("--") : (mpxPower >= 0 ? "+" : "") + String(mpxPower, 1) + " dBr";
   String cn = tuned && CN ? String(int(CN)) : String("--");
   String us = String(constrain(map(US, 0, 1000, 0, 99), 0, 99)) + "%";
   String mp = String(constrain(map(MP, 0, 1000, 0, 99), 0, 99)) + "%";
-  String detail = ptyPage ? String("PTY ") + (PTYold.length() ? PTYold : String("--")) : "CN " + cn + "  US " + us + "  MP " + mp;
+  if (mpx) {                                                                                    // Pilot and RDS in kHz deviation instead
+    us = String(pilotKHz, 1);
+    mp = String(rdsKHz, 1) + " kHz";
+  }
+  const char *usName = "US", *mpName = "MP";
+  String detail = ptyPage ? String("PTY ") + (PTYold.length() ? PTYold : String("--")) : "CN " + cn + "  " + usName + " " + us + "  " + mpName + " " + mp;
+  const String pilotName = polarView ? "Sub" : "Pilot";                                       // Polar stereo has a subcarrier, not a pilot
+  if (mpx) detail = "CN " + cn + " dB  " + pilotName + " " + us + "  RDS " + mp;
   if (!OnFM()) detail = BandName() + "  CN " + cn + " dB";
   if (running) detail = continuous ? "AUTO" : "";
   bool dim = OnFM() && ptyPage && (!RDSstatus || dropout);
@@ -195,24 +218,26 @@ static void InfoRow(bool force) {
   row.fillSprite(BackgroundColor);
   row.setTextDatum(TL_DATUM);
   row.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-  int left = row.drawString(Label(range.lo), 0, 2) + 5;
-  int right = 308 - row.textWidth(Label(range.hi)) - 4;
-  row.drawString(Label(range.hi), right + 4, 2);
+  String lowest = mpx ? String("MPX") : Label(range.lo), highest = mpx ? String() : Label(range.hi);
+  int left = row.drawString(lowest, 0, 2) + 5;
+  int right = 308 - row.textWidth(highest) - 4;
+  row.drawString(highest, right + 4, 2);
   row.setTextColor(ActiveColor, ActiveColorSmooth, false);
   int start = left + row.drawString(levelText, left, 2) + 5;
   if (hold) row.fillTriangle(left - 5, 2, left - 5, 7, left - 1, 4, ActiveColor);
   if (continuous) row.fillCircle(right + 1, 9, 2, SignificantColor);
-  if (OnFM() && !ptyPage && !running && row.textWidth(detail) > right - start) detail = "CN" + cn + " US" + us + " MP" + mp;
-  if (OnFM() && !ptyPage && !running && row.textWidth(detail) > right - start) detail = "CN " + cn + "  MP " + mp;
+  if (OnFM() && !ptyPage && !running && row.textWidth(detail) > right - start) detail = mpx ? "CN " + cn + " dB " + pilotName + " " + us + " RDS " + mp : "CN" + cn + " " + usName + us + " " + mpName + mp;
+  if (OnFM() && !ptyPage && !running && row.textWidth(detail) > right - start) detail = mpx ? "CN" + cn + "dB " + pilotName + us + " RDS" + mp : "CN " + cn + "  MP " + mp;
   if (OnFM() && ptyPage) row.setTextColor(dim ? RDSDropoutColor : RDSColor, dim ? RDSDropoutColorSmooth : RDSColorSmooth, false);
   if (start < right) {
     row.setViewport(start, 0, right - start, 19, false);
     int x = start + max(0, (right - start - row.textWidth(detail)) / 2);
     if (OnFM() && !ptyPage && !running) {                                                      // Values in the primary colour, labels and units in the active colour
       for (unsigned int i = 0; i < detail.length();) {
-        bool number = isDigit(detail[i]);
+        auto digit = [&](unsigned int k) { return isDigit(detail[k]) || (detail[k] == '.' && k + 1 < detail.length() && isDigit(detail[k + 1])); };
+        bool number = digit(i);
         unsigned int j = i + 1;
-        while (j < detail.length() && bool(isDigit(detail[j])) == number) ++j;
+        while (j < detail.length() && digit(j) == number) ++j;
         row.setTextColor(number ? PrimaryColor : ActiveColor, number ? PrimaryColorSmooth : ActiveColorSmooth, false);
         x += row.drawString(detail.substring(i, j), x, 2);
         i = j;
@@ -251,9 +276,11 @@ static void Scale() {
 static int Row(int h) {
   if (!h) return 0;
   const int rows = PLOT_ROWS;
-  if (!autoscale) return 1 + ((h - 1) * (rows - 1) + 100) / 200;
+  if (!autoscale || mpx) return 1 + ((h - 1) * (rows - 1) + 100) / 200;
   return constrain(1 + ((h - scaleLo) * (rows - 1) + (scaleHi - scaleLo) / 2) / (scaleHi - scaleLo), 1, rows);
 }
+
+static void ScaleLabel(int i);
 
 // Grid and scale around the plot. The labels of the auto scale are in the active colour.
 static void Axes() {
@@ -261,41 +288,79 @@ static void Axes() {
   for (int i = 0; i < 5; i++) {
     int y = PLOT_TOP + (i * 58 + 2) / 4;
     for (int x = PLOT_LEFT; x <= 317; x += 3) tft.drawPixel(x, y, GreyoutColor);
-    if (i % 2 == 0) {
-      int value;
-      if (autoscale) {
-        int h = scaleHi - (scaleHi - scaleLo) * i / 4;                                          // Height to dB: 0.4 dB a step
-        value = ((h - 1) * 4 + 5) / 10 + (unit == 2 ? -110 : 0);
-      } else {
-        value = (unit == 2 ? -30 : 80) - 20 * i;
-      }
-      tftPrint(ARIGHT, String(value), 24, 101 + 11 * i, autoscale ? ActiveColor : SecondaryColor, autoscale ? ActiveColorSmooth : SecondaryColorSmooth, 16);
-    }
+    if (i % 2 == 0) ScaleLabel(i);
   }
   InfoRow(true);
 }
 
+// The dB value at the left of grid line i
+static void ScaleLabel(int i) {
+  int value;
+  if (mpx) {
+    value = -mpxRange * i / 4;
+  } else if (autoscale) {
+    int h = scaleHi - (scaleHi - scaleLo) * i / 4;                                              // Height to dB: 0.4 dB a step
+    value = ((h - 1) * 4 + 5) / 10 + (unit == 2 ? -110 : 0);
+  } else {
+    value = (unit == 2 ? -30 : 80) - 20 * i;
+  }
+  tftPrint(ARIGHT, String(value), 24, 101 + 11 * i, autoscale && !mpx ? ActiveColor : SecondaryColor, autoscale && !mpx ? ActiveColorSmooth : SecondaryColorSmooth, 16);
+}
+
+// MPX: the height in eighths of a row, so the top row can be partly filled
+static int Eighths(uint8_t h) {
+  return h ? 8 + (h - 1) * (PLOT_ROWS - 1) * 8 / 200 : 0;
+}
+
+// MPX: the row with the top of a column in it, -1 when it is empty
+static int TopRow(int e) {
+  return e ? (e - 1) / 8 : -1;
+}
+
+// MPX: the outline of a column, its top row and the step to the column on its left, so the line is closed
+static void Outline(int top, int left, int &low, int &high) {
+  low = max(0, min(top, left + 1));
+  high = max(top, left - 1);
+}
+
 // One pixel column: the gradient up to the level, the grid dots, the peak hold line, the DX
 // scan mark and the cursor of the tuned frequency (three columns wide, blended towards white).
-static void Column(int x, int cursor = -10) {
-  uint16_t pixels[PLOT_ROWS];
+// Only the rows from bottom up to top, counted from the bottom of the plot.
+static void Pixels(int x, int cursor, uint16_t *pixels, int stride, int bottom = 0, int top = PLOT_ROWS) {
   const int rows = PLOT_ROWS;
-  int h = Row(level[x]), distance = abs(x - cursor);
-  int peakY = Row(peak[x]);
-  for (int y = 0; y < rows; y++) {
-    int d = rows - 1 - y;
-    bool dot = ((d % 29 == 0 || d % 29 == 15) && x % 3 == 0) || (x % 32 == 0 && d % 3 == 0);
-    uint16_t color = dot ? GreyoutColor : BackgroundColor;
-    if (y < h) {
-      color = SpectrumInk((y * 38 + (rows - 1) / 2) / (rows - 1));
+  static uint16_t ink[PLOT_ROWS];                                                               // The gradient, calculated once
+  if (!ink[0]) for (int y = 0; y < rows; y++) ink[y] = SpectrumInk((y * 38 + (rows - 1) / 2) / (rows - 1));
+  const int h = Row(level[x]), distance = abs(x - cursor);
+  const int peakY = Row(peak[x]), markY = min(rows - 3, h);
+  const bool third = x % 3 == 0, tens = !mpx && x % 32 == 0, pilot = mpx && x && (polarView ? x == 125 || x == 228 : x % 76 == 0);   // Grid dots, and the lines at 19, 38 and 57 kHz or 31.25 and 57 kHz
+  const int eighths = mpx ? Eighths(level[x]) : 0;
+  int outlineLow = 0, outlineHigh = -1;
+  if (mpx) Outline(TopRow(eighths), x ? TopRow(Eighths(level[x - 1])) : -1, outlineLow, outlineHigh);
+  for (int y = bottom; y < top; y++) {
+    const int d = rows - 1 - y;
+    const bool dot = (third && (d == 0 || d == 15 || d == 29 || d == 44 || d == 58)) || (tens && d % 3 == 0);
+    uint16_t color;
+    if (mpx) {                                                                                  // One colour, the top row blended in
+      const int part = constrain(eighths - y * 8, 0, 8);
+      color = blend565(pilot && d % 3 ? SignificantColor : dot ? GreyoutColor : BackgroundColor, SecondaryColor, part, 8);
+      if (y >= outlineLow && y <= outlineHigh) color = ActiveColor;                             // The outline along the top
+    } else if (y < h) {
+      color = ink[y];
       if (dot) color = blend565(color, GreyoutColor, 1, 6);
+    } else {
+      color = dot ? GreyoutColor : BackgroundColor;
     }
     if (hold && peakY > h && y == peakY - 1) color = ActiveColor;
-    if (dxView && marks[x] && y >= min(rows - 3, h) && y < min(rows - 3, h) + 3) color = marks[x] == 3 ? Green : marks[x] == 2 ? Yellow : PureGrey;
+    if (dxView && marks[x] && y >= markY && y < markY + 3) color = marks[x] == 3 ? Green : marks[x] == 2 ? Yellow : PureGrey;
     if (distance <= 1) color = blend565(color, 0xffff, distance ? 1 : 2, 5);
-    pixels[d] = color;
+    pixels[d * stride] = color;
   }
-  tft.pushImage(PLOT_LEFT + x, PLOT_TOP, 1, rows, pixels);
+}
+
+static void Column(int x, int cursor = -10) {
+  uint16_t pixels[PLOT_ROWS];
+  Pixels(x, cursor, pixels, 1);
+  tft.pushImage(PLOT_LEFT + x, PLOT_TOP, 1, PLOT_ROWS, pixels);
 }
 
 static void Cursor(bool full = false) {
@@ -312,7 +377,8 @@ static void Cursor(bool full = false) {
 
 static void Plot() {
   Axes();
-  Cursor(true);
+  if (mpx) for (int x = 0; x < PLOT_COLUMNS; x++) Column(x);
+  else Cursor(true);
 }
 
 // An empty plot of the current range with the memory channels marked, filled by the DX scan.
@@ -330,24 +396,26 @@ static void LiveRange() {
   Plot();
 }
 
-// Start a sweep. With reset the range follows the zoom and the peak hold starts over.
-// The sweep measures through the narrowest filter, 56 kHz on FM and 3 kHz on AM, so a strong
-// station does not spill into the neighbouring columns. Only the tuner is set; the chosen
-// bandwidth stays as it is and comes back when the sweep ends.
+// Filter of the sweep. On FM the tuner chooses for steps of 50 kHz and more: that shows the real level of a
+// station and loses the fewest. Zoomed in further 36 kHz gives the sharper picture. AM uses 3 kHz. Only the
+// tuner is set; the chosen bandwidth stays as it is and comes back when the sweep ends.
 static void SweepBandwidth() {
-  if (OnFM()) radio.setFMBandw(56); else radio.setAMBandw(3);
+  if (!OnFM()) radio.setAMBandw(3);
+  else if (range.step >= 5) radio.setFMABandw();
+  else radio.setFMBandw(36);
 }
 
 static void TunedBandwidth() {
-  static const uint16_t fm[] = {0, 56, 64, 72, 84, 97, 114, 133, 151, 168, 184, 200, 217, 236, 254, 287, 311};
-  static const uint16_t am[] = {0, 3, 4, 6, 8};
   if (OnFM()) {
-    if (BWset == 0 || BWset > 16) radio.setFMABandw(); else radio.setFMBandw(fm[BWset]);
+    if (BWset == 0 || BWset > FM_FILTERS) radio.setFMABandw(); else radio.setFMBandw(FMWidths[BWset]);
+  } else if (SSBActive()) {
+    radio.setSSBBandw(BWset);
   } else {
-    radio.setAMBandw(am[BWset > 4 || BWset == 0 ? 1 : BWset]);
+    radio.setAMFilter(BWset);
   }
 }
 
+// Start a sweep. With reset the range follows the zoom and the peak hold starts over.
 static void Begin(bool reset) {
   if (!OnFM()) ptyPage = false;
   if (!scandxmode) dxView = false;
@@ -388,7 +456,7 @@ static void Tick() {
   if (!running) return;
   int f = range.freq(point);
   if (!waiting) {
-    TuneRaw(f);
+    TuneRaw(f, true);
     started = millis();
     waiting = true;
     return;
@@ -398,9 +466,15 @@ static void Tick() {
   int16_t db = 0, offset;
   uint16_t a, b, bw, m;
   int8_t cn;
-  bool ok = OnFM() ? radio.getStatus(db, a, b, offset, bw, m, cn) : radio.getStatusAM(db, a, b, offset, bw, m, cn);
+  int sum = 0, reads = 0;
+  for (int i = 0; i < (OnFM() ? READS_FM : 1); i++) {
+    if (OnFM() ? radio.getStatus(db, a, b, offset, bw, m, cn) : radio.getStatusAM(db, a, b, offset, bw, m, cn)) {
+      sum += db;
+      reads++;
+    }
+  }
   int x = range.column(f);
-  int h = ok ? Height(db) : 0;
+  int h = reads ? Height(sum / reads) : 0;
   for (int j = painted + 1; j < x; j++) {                                                       // Columns between two sweep points are interpolated
     int y = painted < 0 ? h : level[painted] + (h - level[painted]) * (j - painted) / (x - painted);
     level[j] = y;
@@ -454,8 +528,237 @@ static void Home() {
   if (band > BAND_GAP && band != BAND_AIR) radio.SetFreqAM(Current());
 }
 
-static void Close() {
+// The MPX spectrum. The tuner copies 512 samples of the signal to its memory, which are read over I2C.
+#define MPX_BINS       236                                                                      // 73 kHz in bins of 317 to 330 Hz, and a little more
+#define MPX_BLOCK      4                                                                        // Columns sent to the display at once
+#define MPX_TIME       50                                                                       // ms for spectra in one pass of the main loop
+
+struct MpxWork {
+  float second[60];                                                                             // Power of the signal, a sum for each second of the last minute
+  uint16_t spectra[60];
+  unsigned long since;
+  int slot;
+  int8_t samples[MPX_SAMPLES];
+  float re[MPX_SAMPLES / 2], im[MPX_SAMPLES / 2], power[MPX_BINS];
+  bool first;
+};
+static MpxWork *work;
+
+static void Fft(float *re, float *im, int n) {
+  for (int i = 1, j = 0; i < n; i++) {
+    int bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      float x = re[i]; re[i] = re[j]; re[j] = x;
+      x = im[i]; im[i] = im[j]; im[j] = x;
+    }
+  }
+  for (int half = 1; half < n; half <<= 1) {
+    const float stepRe = cosf(PI / half), stepIm = -sinf(PI / half);
+    float wRe = 1, wIm = 0;
+    for (int k = 0; k < half; k++) {
+      for (int a = k; a < n; a += 2 * half) {
+        const int b = a + half;
+        const float x = re[b] * wRe - im[b] * wIm, y = re[b] * wIm + im[b] * wRe;
+        re[b] = re[a] - x;
+        im[b] = im[a] - y;
+        re[a] += x;
+        im[a] += y;
+      }
+      const float next = wRe * stepRe - wIm * stepIm;
+      wIm = wRe * stepIm + wIm * stepRe;
+      wRe = next;
+    }
+  }
+}
+
+// What the spectrum reads of a tone of a known deviation, divided by that deviation, per frequency (kHz): measured with a generator on
+// V205 with tones of 10 kHz deviation. The tuner and the window lose a little more of the signal higher up; every reading is divided by it
+static float MpxResponse(float hz) {
+  static const float khz[] = {1, 2, 5, 8, 12, 15, 19, 25, 30, 38, 45, 50, 57, 62, 68, 73};
+  static const float ratio[] = {1.0034f, 1.0043f, 1.0045f, 1.0030f, 1.0012f, 0.9986f, 0.9955f, 0.9955f, 0.9949f, 0.9684f, 0.9602f, 0.9650f, 0.9646f, 0.9386f, 0.9279f, 0.9268f};
+  const byte points = sizeof(khz) / sizeof(khz[0]);
+  const float k = hz / 1000;
+  if (k <= khz[0]) return ratio[0];
+  for (byte i = 1; i < points; i++) {
+    if (k <= khz[i]) return ratio[i - 1] + (ratio[i] - ratio[i - 1]) * (k - khz[i - 1]) / (khz[i] - khz[i - 1]);
+  }
+  return ratio[points - 1];
+}
+
+static void MpxDraw(unsigned long rate) {
+  if (Tuner_Polar_Locked() != polarView) {                                                      // The lines move: the whole plot and the scale again
+    polarView = !polarView;
+    mpxFull = true;
+    InfoRow(true);
+  }
+  bool redraw = mpxFull;
+  mpxFull = false;
+  static uint8_t votes;                                                                          // Spectra in a row that want another scale
+  const int n = Tuner_MPX_Samples(), bins = MPX_BINS * n / MPX_SAMPLES;
+  const float full = 14540.0f / 256 * n / 4 * 168750.0f / rate;                                 // 75 kHz deviation in a bin, measured with a generator at the rate of 168750 (see Tuner_Deviation())
+  const int h = n / 2;
+  float mean = 0;
+  for (int i = 0; i < n; i++) mean += work->samples[i];
+  mean /= n;
+  for (int i = 0; i < h; i++) {                                                                 // Even samples as real part, odd as imaginary: half the work
+    work->re[i] = (work->samples[2 * i] - mean) * (0.5f - 0.5f * cosf(2 * PI * 2 * i / n));
+    work->im[i] = (work->samples[2 * i + 1] - mean) * (0.5f - 0.5f * cosf(2 * PI * (2 * i + 1) / n));
+  }
+  Fft(work->re, work->im, h);
+  float total = 0;
+  for (int k = 0; k < bins; k++) {
+    const int m = (h - k) % h;
+    const float evenRe = (work->re[k] + work->re[m]) / 2, evenIm = (work->im[k] - work->im[m]) / 2;
+    const float oddRe = (work->im[k] + work->im[m]) / 2, oddIm = (work->re[m] - work->re[k]) / 2;
+    const float c = cosf(2 * PI * k / n), s = -sinf(2 * PI * k / n);
+    const float re = evenRe + c * oddRe - s * oddIm, im = evenIm + c * oddIm + s * oddRe;
+    const float loss = cosf(PI / 2 * k / n);                                                    // Of the average of two samples
+    const float response = MpxResponse(k * float(rate) / n);
+    const float p = (re * re + im * im) / (full * full * loss * loss * response * response);
+    if (k) total += p;
+    work->power[k] = work->first ? p : work->power[k] + (p - work->power[k]) * 0.3f;
+  }
+  work->first = false;
+  // MPX power: a sine of 75 kHz gives 1.5 in total, the reference is a sine of 19 kHz
+  {
+    const unsigned long seconds = (millis() - work->since) / 1000;
+    const int slot = seconds % 60;
+    if (slot != work->slot) {                                                                   // A new second: what was there is a minute old
+      work->second[slot] = 0;
+      work->spectra[slot] = 0;
+      work->slot = slot;
+    }
+    work->second[slot] += total;
+    work->spectra[slot]++;
+    float sum = 0;
+    unsigned long count = 0;
+    for (int i = 0; i < 60; i++) {
+      sum += work->second[i];
+      count += work->spectra[i];
+    }
+    mpxPower = 10 * log10f(75.0f * 75 * sum / count / (1.5f * 19 * 19) + 1e-9f);
+  }
+  // The bottom of the plot follows the noise floor: the level that 10 % of the spectrum stays under, with 3 dB room
+  {
+    float *sorted = work->re;                                                                     // Free after the spectrum is made, and large enough
+    const int last = min(bins, int(73000 * n / rate));
+    for (int k = 1; k < last; k++) sorted[k - 1] = work->power[k];
+    std::nth_element(sorted, sorted + last / 10, sorted + last - 1);
+    const float floor = 10 * log10f(sorted[last / 10] + 1e-9f) - 3;
+    int range = constrain(int(-floor + 3) / 4 * 4, 20, 80);
+    if (range != mpxRange && (range > mpxRange || -floor < mpxRange - 7)) {                    // Down only with 3 dB to spare
+      if (++votes >= 8) {                                                                       // And for half a second: not for the mute of a tuning step
+        votes = 0;
+        mpxRange = range;
+        for (int k = 0; k < PLOT_COLUMNS; k++) peak[k] = 0;
+        for (int i = 0; i < 5; i += 2) {
+          tft.fillRect(1, 101 + 11 * i, PLOT_LEFT - 2, 16, BackgroundColor);
+          ScaleLabel(i);
+        }
+        redraw = true;
+      }
+    } else {
+      votes = 0;
+    }
+  }
+  // A sine of 75 kHz gives 1.5 in total over the bins of its window
+  const float bin = float(rate) / n;
+  auto deviation = [&](float from, float to) {
+    float sum = 0;
+    for (int k = ceilf(from / bin); k <= int(to / bin) && k < bins; k++) sum += work->power[k];
+    return 75 * sqrtf(sum / 1.5f);
+  };
+  const float pilot = polarView ? 31250 : 19000;
+  pilotKHz = deviation(pilot - 2.5f * bin, pilot + 2.5f * bin);
+  rdsKHz = deviation(54600, 59400);
+  uint16_t pixels[PLOT_ROWS * MPX_BLOCK];
+  int leftBefore = -1, leftNow = -1;                                                            // The top row of the column on the left, before and now
+  for (int x = 0; x < PLOT_COLUMNS; x += MPX_BLOCK) {
+    int bottom = PLOT_ROWS, top = 0;                                                            // Only the rows that change go to the display
+    auto changes = [&](int before, int now) {
+      if (before == now) return;
+      bottom = min(bottom, min(before, now) - 1);
+      top = max(top, max(before, now));
+    };
+    for (int k = x; k < x + MPX_BLOCK; k++) {
+      const float from = (k - 0.5f) * 250 / bin, to = (k + 0.5f) * 250 / bin;                   // 250 Hz a column: the highest bin in it
+      float p = -1;
+      for (int b = max(0, int(ceilf(from))); b <= to && b < bins; b++) p = max(p, work->power[b]);
+      if (p < 0) {                                                                              // No bin in this column: between the two around it
+        const int b = min(int(to), bins - 2);
+        p = work->power[b] + (work->power[b + 1] - work->power[b]) * (k * 250 / bin - b);
+      }
+      const int oldLevel = Eighths(level[k]), oldPeak = Row(peak[k]);
+      level[k] = constrain(int(201 + 10 * log10f(p + 1e-9f) * 200 / mpxRange), 1, 201);
+      if (level[k] > peak[k]) peak[k] = level[k];
+      const int now = Eighths(level[k]);
+      if (now != oldLevel) {                                                                    // The rows with a part of the top in them
+        bottom = min(bottom, min(oldLevel, now) / 8);
+        top = max(top, (max(oldLevel, now) + 7) / 8);
+      }
+      int lowBefore, highBefore, lowNow, highNow;                                               // The outline, also when only the left column moved
+      Outline(TopRow(oldLevel), leftBefore, lowBefore, highBefore);
+      Outline(TopRow(now), leftNow, lowNow, highNow);
+      if (lowBefore != lowNow || highBefore != highNow) {
+        if (highBefore >= lowBefore) { bottom = min(bottom, lowBefore); top = max(top, highBefore + 1); }
+        if (highNow >= lowNow) { bottom = min(bottom, lowNow); top = max(top, highNow + 1); }
+      }
+      leftBefore = TopRow(oldLevel);
+      leftNow = TopRow(now);
+      if (hold) changes(oldPeak, Row(peak[k]));
+    }
+    bottom = max(bottom, 0);
+    if (redraw) {                                                                               // All rows, over the old picture: no black first
+      bottom = 0;
+      top = PLOT_ROWS;
+    }
+    if (bottom >= top) continue;
+    for (int i = 0; i < MPX_BLOCK; i++) Pixels(x + i, -10, pixels + i, MPX_BLOCK, bottom, top);
+    tft.pushImage(PLOT_LEFT + x, PLOT_TOP + PLOT_ROWS - top, MPX_BLOCK, top - bottom, pixels + (PLOT_ROWS - top) * MPX_BLOCK);
+  }
+}
+
+// Another station: the average and the peaks start again
+static void MpxRestart() {
+  work->first = true;
+  memset(work->second, 0, sizeof work->second);
+  memset(work->spectra, 0, sizeof work->spectra);
+  work->since = millis();
+  work->slot = 0;
+  mpxPower = NAN;
+  memset(peak, 0, sizeof peak);
+  if (hold) mpxFull = true;                                                                     // The old line goes
+  drawnFreq = Current();
+  drawnBand = band;
+}
+
+static int Buttons();
+
+// As many spectra as fit in the time, at least one. The rest of the loop takes about 20 ms
+static void MpxStep() {
+  unsigned long rate, start = millis(), took = 0;
+  if (drawnFreq != Current()) MpxRestart();
+  do {
+    const unsigned long now = millis();
+    if (radio.readMPX(work->samples, rate)) MpxDraw(rate);
+    took = millis() - now;
+  } while (millis() - start + took <= MPX_TIME && !rotary && !Buttons());
+}
+
+// Every way to leave the plot ends here
+static void Hide() {
   spectrumvisible = false;
+  if (!mpx) return;
+  mpx = false;
+  radio.setMPX(false);
+  free(work);
+  work = nullptr;
+}
+
+static void Close() {
+  Hide();
   Restore();
   cueBack();
   Home();
@@ -559,9 +862,9 @@ static void TuneStep(int dir, int tapped) {
   Cursor();
 }
 
-// Returns false when the view closes.
 static bool ChooseSW();
 
+// Returns false when the view closes.
 static bool Input() {
   SpectrumKey k = Poll();
   if (k == KEY_BACK) return false;
@@ -576,6 +879,26 @@ static bool Input() {
     touchFreq = false;
     continuous = false;
     k = millis() - touchAt >= LONG_TOUCH ? KEY_WIDTH : KEY_BAND;
+  }
+
+  if (mpx) {
+    if (k == KEY_WIDTH || k == KEY_CLICK) {
+      mpxValues = !mpxValues;
+      previousInfo = "";
+      InfoRow(true);
+    } else if (k == KEY_HOLDCLICK) {
+      hold = !hold;
+      memcpy(peak, level, sizeof peak);
+      mpxFull = true;
+      previousInfo = "";
+      InfoRow(true);                                                                              // The mark of the hold is in the strip
+    } else if (k == KEY_NEXT || k == KEY_PREV) {
+      const int step = DialStep(), origin = band == BAND_OIRT ? int(LowEdgeOIRTSet) : step == 20 ? 10 : 0;
+      Tune(Limits(0).snap(Current() + (k == KEY_NEXT ? step : -step), step, origin));
+      ShowFreq(0);
+      InfoRow(true);
+    }
+    return true;
   }
 
   if (scandxmode) {                                                                             // The scan drives the plot
@@ -660,12 +983,13 @@ void SpectrumTouch(uint16_t x, uint16_t y) {
   if (running) return;
   if (y >= 161) {
     if (y < 180 && OnFM()) {                                                                    // Measurement strip: quality values or PTY
-      ptyPage = !ptyPage;
+      if (mpx) mpxValues = !mpxValues; else ptyPage = !ptyPage;
       InfoRow(true);
     }
     return;
   }
   if (y >= 101) {                                                                               // The plot: tune there
+    if (mpx) return;
     touchPlot = true;
     touchAt = millis();
     touchX = x;
@@ -673,6 +997,7 @@ void SpectrumTouch(uint16_t x, uint16_t y) {
   }
   if (y >= 32) {
     if (x > 60 && x < 240 && y > 40) {                                                          // The frequency: next band, or hold to sweep again
+      if (mpx) return;
       touchFreq = true;
       touchAt = millis();
       return;
@@ -680,7 +1005,7 @@ void SpectrumTouch(uint16_t x, uint16_t y) {
     if (x < 43 && y > 33) {
       doTuneMode();
     } else if (x >= 248 && y >= 36 && y < 55) {                                                 // Bandwidth badge: the selector takes over the screen
-      spectrumvisible = false;
+      Hide();
       Restore();
       Home();
       WaitForRelease();
@@ -691,33 +1016,33 @@ void SpectrumTouch(uint16_t x, uint16_t y) {
   }
 }
 
-// Short wave metre band grid: fifteen tiles, the encoder or BAND moves, its push or a tap picks
-// the band and tunes to the last frequency used there, or to its lower edge. MODE leaves the
-// grid. Returns true when a band was chosen.
-static void Tile(int x, int y, int w, int h, const String &s, bool on) {
+static void Tile(int x, int y, int w, int h, const String &s, bool on, bool other) {
   int bg = on ? ActiveColor : FrameColor;
   tft.fillRoundRect(x + 1, y + 1, w - 2, h - 2, 4, bg);
   tft.drawRoundRect(x + 1, y + 1, w - 2, h - 2, 4, ActiveColor);
-  tftPrint(ACENTER, s, x + w / 2, y + (h - 16) / 2, on ? BackgroundColor : ActiveColor, bg, 16);
+  tftPrint(ACENTER, s, x + w / 2, y + (h - 16) / 2, on ? BackgroundColor : other ? SecondaryColor : ActiveColor, bg, 16);
 }
 
+// Short wave metre band grid: a tile per band (the amateur bands in another colour), the encoder
+// or BAND moves, its push or a tap picks the band and tunes to the last frequency used there, or
+// to its lower edge. MODE leaves the grid. Returns true when a band was chosen.
 static bool ChooseSW() {
   int index = SWIndex(Current()), old = -1;
-  if (index < 0) index = 5;                                                                     // 49 m
+  if (index < 0) index = 7;                                                                     // 49 m
   bool finger = TouchDown();
   tft.fillScreen(BackgroundColor);
   tftPrint(ALEFT, "SW", 8, 10, ActiveColor, ActiveColorSmooth, 16);
   for (;;) {
     if (old != index) {
-      for (int i = 0; i < 15; i++) if (old < 0 || i == old || i == index) Tile((i % 5) * 64, 36 + (i / 5) * 50, 64, 50, String(swbands[i].meters) + " m", i == index);
+      for (int i = 0; i < SW_BANDS; i++) if (old < 0 || i == old || i == index) Tile((i % 5) * 64, 36 + (i / 5) * 30, 64, 30, String(swbands[i].meters) + " m", i == index, swbands[i].amateur);
       old = index;
       tft.fillRect(40, 4, 280, 28, BackgroundColor);
       tftPrint(ARIGHT, String(swbands[index].lo) + " - " + String(swbands[index].hi) + " kHz", 312, 10, PrimaryColor, PrimaryColorSmooth, 16);
     }
     SpectrumKey k = Poll();
     if (k == KEY_BACK) return false;
-    if (k == KEY_NEXT || k == KEY_BAND || k == KEY_HOLDBAND) index = (index + 1) % 15;
-    if (k == KEY_PREV) index = (index + 14) % 15;
+    if (k == KEY_NEXT || k == KEY_BAND || k == KEY_HOLDBAND) index = (index + 1) % SW_BANDS;
+    if (k == KEY_PREV) index = (index + SW_BANDS - 1) % SW_BANDS;
     if (k == KEY_CLICK) break;
     uint16_t x, y;
     if (TouchRead(x, y)) {
@@ -725,13 +1050,14 @@ static bool ChooseSW() {
       finger = true;
       if (y < 36) return false;
       if (y >= 186) continue;
-      index = (y - 36) / 50 * 5 + x / 64;
+      if ((y - 36) / 30 * 5 + x / 64 >= SW_BANDS) continue;
+      index = (y - 36) / 30 * 5 + x / 64;
       break;
     }
     finger = false;
   }
   const ShortBand &s = swbands[index];
-  int f = *s.last;
+  int f = s.last;
   Tune(f >= s.lo && f <= s.hi ? f : s.lo);
   return true;
 }
@@ -769,6 +1095,27 @@ bool SpectrumOpen() {
   cueOpen();
   Show();
   Begin(true);
+  return true;
+}
+
+bool SpectrumMPXOpen() {
+  if (!OnFM() || spectrumvisible || screenmute || freq_in || advancedRDS || afscreen || rdsstatscreen || menu || keylock || scandxmode || memorystore || XDRScan) return false;
+  work = (MpxWork*)malloc(sizeof(MpxWork));
+  if (!work) return false;
+  if (!radio.setMPX(true)) {                                                                    // Not with this tuner
+    free(work);
+    work = nullptr;
+    return false;
+  }
+  cueOpen();
+  Show();
+  mpx = true;
+  mpxValues = true;
+  dxView = false;
+  memset(level, 0, sizeof level);
+  MpxRestart();
+  oldCursor = -10;
+  Plot();
   return true;
 }
 
@@ -823,7 +1170,7 @@ void SpectrumDXSample() {
 bool SpectrumLoop() {
   if (!spectrumvisible) return false;
   if (screenmute) {                                                                             // Screen switched off during a sweep
-    spectrumvisible = false;
+    Hide();
     Restore();
     return false;
   }
@@ -844,9 +1191,18 @@ bool SpectrumLoop() {
 bool SpectrumLoopEnd() {
   if (!spectrumvisible) return false;
   if (batteryWarningActive || screenmute || menu || band == BAND_AIR) {                         // Something else took the screen
-    spectrumvisible = false;
+    Hide();
     Restore();
     return false;
+  }
+  if (mpx) {
+    if (!OnFM() || scandxmode) {
+      Close();
+      return true;
+    }
+    MpxStep();
+    InfoRow(false);
+    return true;
   }
   if (drawnBand != band || drawnFreq != Current()) {                                            // Tuned from elsewhere, for instance by XDR-GTK or the DX scan
     if (drawnBand != band || Current() < range.lo || Current() > range.hi) {

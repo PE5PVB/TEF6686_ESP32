@@ -12,7 +12,8 @@
 extern bool spectrumvisible;                                                                    // The plot is on the main screen
 
 bool SpectrumOpen();
-bool SpectrumSWGrid();                                                                          // Main screen: the short wave metre band grid (BW + BAND, or a tap on the label)                                                                            // BW + MODE on the main screen; false when the screen is busy
+bool SpectrumMPXOpen();                                                                         // BW + BAND on FM: the spectrum of the MPX signal; false when it does not apply
+bool SpectrumSWGrid();                                                                          // Main screen: the short wave metre band grid (BW + BAND, or a tap on the label)
 bool SpectrumLoop();                                                                            // Top of loop(): input and sweep; true when the rest of the loop must be skipped
 bool SpectrumLoopEnd();                                                                         // Before the key handling: housekeeping; true while the plot is visible
 void SpectrumTouch(uint16_t x, uint16_t y);                                                     // Touch on the main screen while the plot is visible
@@ -50,6 +51,7 @@ extern bool XDRMute;
 extern bool XDRScan;
 extern byte band;
 extern byte BWset;
+bool SSBActive();
 extern byte fmdefaultstepsize;
 extern byte fmscansens;
 extern byte hardwaremodel;
@@ -72,21 +74,14 @@ extern unsigned int ConverterSet;
 extern unsigned int frequency;
 extern unsigned int frequency_AM;
 extern unsigned int frequency_OIRT;
-extern unsigned int frequency_MIBand_160M;
-extern unsigned int frequency_MIBand_120M;
-extern unsigned int frequency_MIBand_90M;
-extern unsigned int frequency_MIBand_75M;
-extern unsigned int frequency_MIBand_60M;
-extern unsigned int frequency_MIBand_49M;
-extern unsigned int frequency_MIBand_41M;
-extern unsigned int frequency_MIBand_31M;
-extern unsigned int frequency_MIBand_25M;
-extern unsigned int frequency_MIBand_22M;
-extern unsigned int frequency_MIBand_19M;
-extern unsigned int frequency_MIBand_16M;
-extern unsigned int frequency_MIBand_15M;
-extern unsigned int frequency_MIBand_13M;
-extern unsigned int frequency_MIBand_11M;
+// A metre band of short wave, with the frequency last used in it (0: none yet)
+struct ShortBand {
+  byte meters;
+  bool amateur;
+  uint16_t lo, hi, last;
+};
+#define SW_BANDS 24
+extern ShortBand swbands[SW_BANDS];
 extern unsigned int HighEdgeOIRTSet;
 extern unsigned int HighEdgeSet;
 extern unsigned int LowEdgeOIRTSet;
@@ -125,6 +120,7 @@ extern void cancelDXScan();
 extern void cueBack();
 extern void cueOpen();
 extern void DivdeSWMIBand();
+extern int SWIndex(int f);
 extern void doBandToggle();
 extern void doBW();
 extern void doTuneMode();
