@@ -1,11 +1,34 @@
+#include <algorithm>
 #include "TEF668X.h"
+#include <Wire.h>
 #include <Arduino.h>
 #include <TimeLib.h>
 #include "constants.h"
 #include "usa_stations.h"
+#include "rdsraw.h"
+#include "rds2.h"
 
-unsigned long rdstimer = 0;
-unsigned long bitStartTime = 0;
+extern void ApplyTunerSettings();
+extern bool Data_Accelerator;
+
+// RDS is decoded in rdsraw.cpp from the raw bits, that works with much weaker signals than the decoder in
+// the tuner. Only the checks of other frequencies use that one, it gives the first PI code quickly.
+static RdsRaw rdsRaw;
+static bool rdsRawActive = false;
+static bool rdsFullSearch = false;
+static unsigned long rdsRawTimer = 0;
+
+static void UseTunerRDS() {
+  if (rdsRawActive) devTEF_Radio_Set_RDS(rdsFullSearch);
+  rdsRawActive = false;
+}
+
+static void UseRawRDS() {
+  devTEF_Radio_Set_RDS_Raw();
+  rdsRaw.reset();
+  rdsRawActive = true;
+  rdsRawTimer = millis();
+}
 
 RdsPiBuffer::RdsPiBuffer()
 {
@@ -84,86 +107,8 @@ RdsPiBuffer::getState(uint16_t value)
     return STATE_INVALID;
 }
 
-static constexpr float RDS_DATA_RATE = 1187.5; /* bps */
-static constexpr uint8_t RDS_GROUP_SIZE = 104; /* b */
-static constexpr uint8_t RDS_BLOCK_DURATION = (RDS_GROUP_SIZE / RDS_DATA_RATE * 1000 / 4) + 1;
-
-RdsGroupBuffer::RdsGroupBuffer()
-{
-    this->clear();
-}
-
-void
-RdsGroupBuffer::set(Block    blockId,
-                    uint16_t value,
-                    uint8_t  error)
-{
-    if ((millis() - this->lastClear) < RDS_BLOCK_DURATION)
-    {
-        /* Ignore block from previous sync */
-        return;
-    }
-
-    for (Block i = BLOCK_A; i < blockId; i = (Block)(i + 1))
-    {
-        if ((millis() - lastBlockTime[i]) > (blockId + 1 - i) * RDS_BLOCK_DURATION)
-        {
-            /* Invalidate previous blocks, if timeout is reached */
-            this->invalidate(i);
-        }
-    }
-
-    this->rdsData[blockId] = value;
-    this->rdsError &= ~(0b11 << (6 - 2 * blockId));
-    this->rdsError |= error << (6 - 2 * blockId);
-
-    for (Block i = (Block)(blockId + 1); i <= BLOCK_D; i = (Block)(i + 1))
-    {
-        /* Invalidate next blocks */
-        this->invalidate(i);
-    }
-
-    this->lastBlock = blockId;
-    this->lastBlockTime[blockId] = millis();
-}
-
-bool
-RdsGroupBuffer::get(uint16_t **outData,
-                    uint8_t   *outStatus)
-{
-    if (lastBlock == BLOCK_NONE)
-    {
-        return false;
-    }
-
-    /* If RDS_BLOCK_D was the last block - the data is available.
-     * If no RDS_BLOCK_D was received, check the last received block and
-     * if timeout was reached, also flush available data. */
-
-    if ((lastBlock == BLOCK_D) ||
-        ((millis() - lastBlockTime[lastBlock]) > (BLOCK_D - lastBlock + 1) * RDS_BLOCK_DURATION))
-    {
-        lastBlock = BLOCK_NONE;
-        *outData = rdsData;
-        *outStatus = rdsError;
-        return true;
-    }
-
-    return false;
-}
-
-void
-RdsGroupBuffer::clear()
-{
-    this->lastBlock = BLOCK_NONE;
-    this->lastClear = millis();
-}
-
-void
-RdsGroupBuffer::invalidate(Block blockId)
-{
-    this->rdsData[blockId] = 0;
-    this->rdsError |= (0b11 << (6 - 2 * blockId));
+void TEF6686::prepareBlockA(void) {
+  UseTunerRDS();
 }
 
 uint16_t TEF6686::getBlockA(void) {
@@ -172,12 +117,12 @@ uint16_t TEF6686::getBlockA(void) {
   return blockA;
 }
 
-
 void TEF6686::TestAFEON() {
+  if (khz) return;                                                                                // The patch would add the kHz to every AF
+  UseTunerRDS();
   uint16_t status;
   uint16_t dummy1;
   uint16_t dummy2;
-  int8_t dummy3;
   int16_t aflevel;
   uint16_t afusn;
   uint16_t afwam;
@@ -187,19 +132,16 @@ void TEF6686::TestAFEON() {
     setMute();
     for (int x = 0; x < af_counter; x++) {
       devTEF_Set_Cmd(TEF_FM, Cmd_Tune_To, 7, 3, af[x].frequency);
-      // Poll Get_Quality_Status until the AF_Update sample is there (bit 15 set, or time
-      // stamp non-zero), then read it once with Get_Quality_Data. That read releases the
-      // frozen AF sample; without it every later quality read (display, averaging and the
-      // next TestAF) keeps returning this AF's values until the next Tune_To (UM 4.1).
+      // Wait for the AF_Update sample (bit 15, or a time stamp), then read it once with Get_Quality_Data: that
+      // read releases the frozen sample, without it every later quality read returns this AF's values (UM 4.1).
       for (byte tries = 0; tries < 250; tries++) {
-        devTEF_Radio_Get_Quality_Status(&status, &aflevel, &afusn, &afwam, &afoffset, &dummy1, &dummy2, &dummy3);
+        devTEF_Radio_Get_Quality_Status(&status, &aflevel, &afusn, &afwam, &afoffset, &dummy1, &dummy2);
         if (bitRead(status, 15) || (status & 0x3FF) != 0) break;
       }
-      devTEF_Radio_Get_Quality_Data(&status, &aflevel, &afusn, &afwam, &afoffset, &dummy1, &dummy2, &dummy3);
+      devTEF_Radio_Get_Quality_Data(&status, &aflevel, &afusn, &afwam, &afoffset, &dummy1, &dummy2);
       if (afoffset > -125 && afoffset < 125) {
         devTEF_Set_Cmd(TEF_FM, Cmd_Tune_To, 7, 4, af[x].frequency);
-        // Wait up to 300 ms for the first PI of the new frequency (status bit 15 = data
-        // available) instead of sampling once after a fixed delay.
+        // Up to 300 ms for the first PI of the new frequency (status bit 15 = data available)
         unsigned long piwait = millis();
         do {
           delay(10);
@@ -225,11 +167,11 @@ void TEF6686::TestAFEON() {
 }
 
 uint16_t TEF6686::TestAF() {
+  if (khz) return currentfreq;                                                                    // The patch would add the kHz to every AF
   if (af_counter != 0) {
     uint16_t status;
     uint16_t dummy1;
     uint16_t dummy2;
-    int8_t dummy3;
 
     int16_t aflevel;
     uint16_t afusn;
@@ -241,20 +183,17 @@ uint16_t TEF6686::TestAF() {
     uint16_t currentwam;
     int16_t currentoffset;
 
-    devTEF_Radio_Get_Quality_Status(&status, &currentlevel, &currentusn, &currentwam, &currentoffset, &dummy1, &dummy2, &dummy3);
-    devTEF_Radio_Get_RDS_Status(&rds.rdsStat, &rds.rdsA, &rds.rdsB, &rds.rdsC, &rds.rdsD, &rds.rdsErr);
+    devTEF_Radio_Get_Quality_Status(&status, &currentlevel, &currentusn, &currentwam, &currentoffset, &dummy1, &dummy2);
+    if (!rdsRawActive) devTEF_Radio_Get_RDS_Status(&rds.rdsStat, &rds.rdsA, &rds.rdsB, &rds.rdsC, &rds.rdsD, &rds.rdsErr);
 
     for (int x = 0; x < af_counter; x++) {
       devTEF_Set_Cmd(TEF_FM, Cmd_Tune_To, 7, 3, af[x].frequency);
-      // Poll Get_Quality_Status until the AF_Update sample is there (bit 15 set, or time
-      // stamp non-zero), then read it once with Get_Quality_Data. That read releases the
-      // frozen AF sample; without it every later quality read (display, averaging and the
-      // next TestAF) keeps returning this AF's values until the next Tune_To (UM 4.1).
+      // The Get_Quality_Data read releases the frozen AF sample, see TestAFEON()
       for (byte tries = 0; tries < 250; tries++) {
-        devTEF_Radio_Get_Quality_Status(&status, &aflevel, &afusn, &afwam, &afoffset, &dummy1, &dummy2, &dummy3);
+        devTEF_Radio_Get_Quality_Status(&status, &aflevel, &afusn, &afwam, &afoffset, &dummy1, &dummy2);
         if (bitRead(status, 15) || (status & 0x3FF) != 0) break;
       }
-      devTEF_Radio_Get_Quality_Data(&status, &aflevel, &afusn, &afwam, &afoffset, &dummy1, &dummy2, &dummy3);
+      devTEF_Radio_Get_Quality_Data(&status, &aflevel, &afusn, &afwam, &afoffset, &dummy1, &dummy2);
       af[x].score = aflevel - afusn - afwam;
       if (afoffset < -125 || afoffset > 125) af[x].score = -32767;
     }
@@ -269,10 +208,10 @@ uint16_t TEF6686::TestAF() {
       }
     }
 
-    if (af_counter != 0 && af[highestIndex].afvalid && af[highestIndex].score > (currentlevel - currentusn - currentwam) && (af[highestIndex].score - (currentlevel - currentusn - currentwam)) >= 70) {
+    int currentscore = currentlevel - currentusn - currentwam;
+    if (af[highestIndex].afvalid && af[highestIndex].score - currentscore >= 70) {
+      UseTunerRDS();
       devTEF_Set_Cmd(TEF_FM, Cmd_Tune_To, 7, 4, af[highestIndex].frequency);
-      // Wait up to 300 ms for the first PI of the new frequency (status bit 15 = data
-      // available) instead of sampling once after a fixed delay.
       unsigned long piwait = millis();
       do {
         delay(10);
@@ -301,6 +240,56 @@ uint16_t TEF6686::TestAF() {
   return currentfreq;
 }
 
+static byte tunerVersion = 0;             // 102 or 205, the patch that belongs to the tuner
+static float carrierNoise = 0;            // Measured carrier to noise ratio, see MeasureStrength()
+static byte carrierReads = 0;             // Groups of reads since tuning
+static byte patchVariant = PATCH_NORMAL;  // The patch that the tuner runs
+static bool patchShared = false;          // That patch holds AM, SSB and NFM, but not FM
+static uint16_t tunedAM = 0;              // Last AM tune command, 0 when the tuner is not in AM
+static uint16_t fmRecord[2];              // The width (kHz) the two spare FM filter records hold, see setFMBandw()
+static byte fmRecordLast = 0;
+static uint16_t fmOwnWidth = 0;           // In kHz when such a filter is on
+static uint16_t amSet[2] = {30, 40};      // The width (0.1 kHz) the first two AM filter sets hold, see setAMFilter()
+static byte amSetLast = 0;
+
+// After a patch load the tuner has its stock filters again
+static void OwnFiltersGone() {
+  fmRecord[0] = fmRecord[1] = 0;
+  fmOwnWidth = 0;
+  amSet[0] = 30;
+  amSet[1] = 40;
+}
+
+static bool StartClock(bool fast = false) {
+  bool ok;
+#ifdef ATTAKY
+  ok = Tuner_Init_Clock(1, tunerVersion, fast);                                                   // 9.216 MHz on the FM/AM module; GPIO15 has no sense divider there
+#else
+  static int xtalADC = analogRead(15);                                                          // Read once at the start: this pin can not be read while Wi-Fi is on
+
+  if (xtalADC < XTAL_0V_ADC + XTAL_ADC_TOL) {
+    ok = Tuner_Init_Clock(1, tunerVersion, fast);
+    log_d("TEF668X XTAL : 9.216M");
+  } else if (xtalADC > XTAL_1V_ADC - XTAL_ADC_TOL && xtalADC < XTAL_1V_ADC + XTAL_ADC_TOL) {
+    ok = Tuner_Init_Clock(2, tunerVersion, fast);
+    log_d("TEF668X XTAL : 12M");
+  } else if (xtalADC > XTAL_2V_ADC - XTAL_ADC_TOL && xtalADC < XTAL_2V_ADC + XTAL_ADC_TOL) {
+    ok = Tuner_Init_Clock(3, tunerVersion, fast);
+    log_d("TEF668X XTAL : 55M");
+  } else {
+    ok = Tuner_Init_Clock(0, tunerVersion, fast);
+    log_d("TEF668X XTAL : 4M");
+  }
+#endif
+  return ok;
+}
+
+// The kHz that the patch adds to an FM frequency. After a reset that memory of the tuner can hold anything
+static void SetKHz(byte kHz, bool always = false) {
+  static byte now = 0;
+  if (kHz != now || always) Tuner_Set_KHz(tunerVersion, kHz);
+  now = kHz;
+}
 
 void TEF6686::init(byte TEF) {
   static bool started = false;
@@ -1166,45 +1155,8 @@ bool TEF6686::readRDSRaw() {
 }
 
 void TEF6686::readRDS(byte showrdserrors) {
-  if (millis() >= rdstimer + 43) {
-    rdstimer += 43;
-    uint16_t stat, a, b, c, d, err;
-    devTEF_Radio_Get_RDS_Data(&stat, &a, &b, &c, &d, &err);
-
-    if (bitRead(stat, 9)) {
-      rds.hasRDS = true;                                                                           // RDS decoder synchronized and data available
-      bitStartTime = 0;
-    } else {
-      if (bitStartTime == 0) {
-        bitStartTime = millis();
-      } else if (millis() - bitStartTime >= 87) {
-        rds.hasRDS = false;
-      }
-    }
-
-    if (bitRead(stat, 15) && !bitRead(stat, 13)) {                                                 // Data available, not a first-PI-only event
-      rds.groupBuffer.set(RdsGroupBuffer::BLOCK_A, a, (err >> 14) & 0x03);
-      rds.groupBuffer.set(RdsGroupBuffer::BLOCK_B, b, (err >> 12) & 0x03);
-      rds.groupBuffer.set(RdsGroupBuffer::BLOCK_C, c, (err >> 10) & 0x03);
-      rds.groupBuffer.set(RdsGroupBuffer::BLOCK_D, d, (err >> 8) & 0x03);
-    }
-  }
-
-  uint16_t *groupData;
-  uint8_t groupErr;
-  if (!rds.groupBuffer.get(&groupData, &groupErr)) return;
-
-  rds.rdsA = groupData[0];
-  rds.rdsB = groupData[1];
-  rds.rdsC = groupData[2];
-  rds.rdsD = groupData[3];
-  rds.rdsErr = ((uint16_t)groupErr) << 8;
-  // Groups only enter the buffer when status bit 13 (first-PI-only event) is clear,
-  // so rebuild the status from scratch here. Otherwise a bit 13 left behind by the
-  // Get_RDS_Status read in TestAF() would disable all group decoding until reboot.
-  rds.rdsStat = (1 << 9) | (1 << 15);
-
-  processRDSGroup(showrdserrors);
+  if (!rdsRawActive) UseRawRDS();
+  if (readRDSRaw()) processRDSGroup(showrdserrors);
 }
 
 void TEF6686::processRDSGroup(byte showrdserrors) {
@@ -1222,7 +1174,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
   rdsDerrorThreshold = (((rds.rdsErr >> 8) & 0x03) > showrdserrors);
 
   if (bitRead(rds.rdsStat, 9) && bitRead(rds.rdsStat, 15) && (rds.rdsA != previous_rdsA || rds.rdsB != previous_rdsB || rds.rdsC != previous_rdsC || rds.rdsD != previous_rdsD)) {
-    rds.rdsAerror = (((rds.rdsErr >> 14) & 0x03) > 1);                                                                 // We have all data to decode... let's go...
+    rds.rdsAerror = (((rds.rdsErr >> 14) & 0x03) > 1);
     rds.rdsBerror = (((rds.rdsErr >> 12) & 0x03) > 1);
     rds.rdsCerror = (((rds.rdsErr >> 10) & 0x03) > 1);
     rds.rdsDerror = (((rds.rdsErr >> 8) & 0x03) > 1);
@@ -1249,9 +1201,9 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
         rds.picode[3] = rds.rdsA & 0xF;
         for (int i = 0; i < 4; i++) {
           if (rds.picode[i] < 10) {
-            rds.picode[i] += '0';                                                                 // Add ASCII offset for decimal digits
+            rds.picode[i] += '0';
           } else {
-            rds.picode[i] += 'A' - 10;                                                            // Add ASCII offset for hexadecimal letters A-F
+            rds.picode[i] += 'A' - 10;
           }
         }
       }
@@ -1273,7 +1225,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
 
       if (strncmp(rds.picode, "0000", 4) == 0 && rds.rdsB == 0 && rds.stationName.length() == 0) memset(rds.picode, 0, sizeof(rds.picode));
 
-
       // USA Station callsign decoder
       if ((rds.region == 1 ? ps_process : true) && rds.correctPI != 0 && rds.region > 0 && correctPIold != rds.correctPI) {
         bool foundMatch = false;
@@ -1291,9 +1242,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
         if (!foundMatch) {
           uint16_t stationID = rds.rdsA;
 
-          // If stationID is greater than 4096
           if (stationID > 4096) {
-
             // RBDS alternative PI decoding (Annex D)
             // Method A: Transmitted 0xANXY -> Standard 0xN0XY (2nd hex digit was 0)
             // Method B: Transmitted 0xAFNM -> Standard 0xNM00 (4th hex digit was 0)
@@ -1305,32 +1254,28 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               }
             }
 
-            // Check if the station has a fixed callsign for Canada
-            // Here we are skipping the `isFixed` and directly checking if the station is in Canada
-            if (!(rds.region == 3 && stationID == 0xAF00)) { // Example condition for a fixed callsign (AF00 is just an example)
-              // Determine prefix: 'W' or 'K' for USA, 'C' for Canada
+            if (!(rds.region == 3 && stationID == 0xAF00)) {                                    // A fixed callsign in Canada
+              // 'W' or 'K' for USA, 'C' for Canada
               if (rds.region == 1 || rds.region == 2) {
                 rds.stationID[0] = (stationID > 21671) ? 'W' : 'K';
               } else if (rds.region == 3) {
-                rds.stationID[0] = 'C'; // Canadian stations start with 'C'
+                rds.stationID[0] = 'C';
               }
 
-              // Adjust stationID based on the region and PI code
               if (stationID < 39247) {
                 stationID -= (stationID > 21671) ? 21672 : 4096;
               } else {
                 stationID -= 4835;
               }
 
-              // Decode the last 3 letters of the callsign
-              rds.stationID[1] = char(stationID / 676 + 'A');  // Using 'A' for readability
-              stationID %= 676; // Reduce stationID to fit within the last 676 options
-              rds.stationID[2] = char(stationID / 26 + 'A');  // Using 'A' for readability
-              rds.stationID[3] = char(stationID % 26 + 'A');   // Using 'A' for readability
+              // The last 3 letters of the callsign
+              rds.stationID[1] = char(stationID / 676 + 'A');
+              stationID %= 676;
+              rds.stationID[2] = char(stationID / 26 + 'A');
+              rds.stationID[3] = char(stationID % 26 + 'A');
             }
           }
 
-          // Validate callsign and handle faulty IDs
           bool faultyID = false;
           for (byte i = 0; i < 4; i++) {
             if (!(rds.stationID[i] >= 'A' && rds.stationID[i] <= 'Z')) {
@@ -1339,14 +1284,13 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             }
           }
 
-          // If any character is faulty, mark it as "Unknown"
           if (faultyID) {
             strcpy(rds.stationID, "Unknown");
           } else {
-            rds.stationID[7] = '?'; // If not faulty, append '?'
+            rds.stationID[7] = '?';                                                             // Calculated, not from the station list
           }
 
-          rds.stationID[8] = '\0'; // Null terminate the callsign
+          rds.stationID[8] = '\0';
         }
         correctPIold = rds.correctPI;
         rds.stationIDtext = rds.stationID;
@@ -1376,7 +1320,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
         {
           //PS decoder
           if (showrdserrors == 3 || (!rdsBerrorThreshold && (!rdsDerrorThreshold))) {
-            offset = rds.rdsB & 0x03;                                                           // Let's get the character offset for PS
+            offset = rds.rdsB & 0x03;
 
             bool psCharErrorNow = ((rds.rdsErr >> 8) & 0x03) > 1;
             psCharErrorPending[(offset * 2) + 0] = psCharErrorNow;
@@ -1480,30 +1424,31 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               ps_process = true;
             }
 
-            if (offset == 0) rds.hasDynamicPTY = bitRead(rds.rdsB, 2) & 0x1F;                   // Dynamic PTY flag
-            if (offset == 1) rds.hasCompressed = bitRead(rds.rdsB, 2) & 0x1F;                   // Compressed flag
-            if (offset == 2) rds.hasArtificialhead = bitRead(rds.rdsB, 2) & 0x1F;               // Artificial head flag
-            if (offset == 3) rds.hasStereo = bitRead(rds.rdsB, 2) & 0x1F;                       // Stereo flag
+            // The DI bit of this segment
+            if (offset == 0) rds.hasDynamicPTY = bitRead(rds.rdsB, 2);
+            if (offset == 1) rds.hasCompressed = bitRead(rds.rdsB, 2);
+            if (offset == 2) rds.hasArtificialhead = bitRead(rds.rdsB, 2);
+            if (offset == 3) rds.hasStereo = bitRead(rds.rdsB, 2);
           }
 
           if (!rdsBerrorThreshold) {
-            rds.stationTypeCode = (rds.rdsB >> 5) & 0x1F;                                       // Get 5 PTY bits from Block B
+            rds.stationTypeCode = (rds.rdsB >> 5) & 0x1F;
             if (rds.region == 0) strcpy(rds.stationType, PTY_EU[rds.stationTypeCode]); else strcpy(rds.stationType, PTY_USA[rds.stationTypeCode]);
 
-            rds.hasTA = (bitRead(rds.rdsB, 4));                                                 // Read TA flag
+            rds.hasTA = (bitRead(rds.rdsB, 4));
             rds.taTimer = millis();
 
-            if ((bitRead(rds.rdsB, 3)) == 1) rds.MS = 1; else rds.MS = 2;                       // Read MS flag
+            if ((bitRead(rds.rdsB, 3)) == 1) rds.MS = 1; else rds.MS = 2;
           }
 
-          rds.hasTP = (bitRead(rds.rdsB, 10));                                                  // Read TP flag
+          rds.hasTP = (bitRead(rds.rdsB, 10));
 
           if (!rdsCerrorThreshold) {
             //AF decoder
-            if (rdsblock == 0 && rds.rdsC != rdsCold) {                                         // Only when in GROUP 0A
+            if (rdsblock == RDS_GROUP_0A && rds.rdsC != rdsCold) {
 
               if ((rds.rdsC >> 8) > 224 && (rds.rdsC >> 8) < 250) {
-                afinit = true;  // AF detected
+                afinit = true;
                 rds.hasAF = true;
               }
 
@@ -1518,7 +1463,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
 
               if (afinit) {
                 if ((rds.rdsC >> 8) > 224 && (rds.rdsC >> 8) < 250 && ((rds.rdsC & 0xFF) * 10 + 8750) == currentfreq && rds.hasAF) {
-                  if (afmethodBtrigger) afmethodB = true;                                       // Check for AF method B
+                  if (afmethodBtrigger) afmethodB = true;
                   afmethodBprobe = true;
                   af_counterb = (rds.rdsC >> 8) - 224;
                   af_number = (rds.rdsC >> 8) - 224;
@@ -1618,29 +1563,27 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                     }
                   }
 
-                  if (!isValuePresent) {                                                        // Add frequency to list
-                    af[af_counter].frequency = buffer0;
-                    if (af_counter < 50) af_counter++;
+                  if (!isValuePresent) {
+                    af[af_counter++].frequency = buffer0;
                     af_updatecounter++;
                   }
 
                   isValuePresent = false;
-                  for (int i = 0; i < 50; i++) {                                                // Check if already in list
+                  for (int i = 0; i < 50; i++) {
                     if ((rds.sortaf && (buffer1 == currentfreq)) || buffer1 == 0 || af[i].frequency == buffer1) {
                       isValuePresent = true;
                       break;
                     }
                   }
 
-                  if (!isValuePresent) {
-                    af[af_counter].frequency = buffer1;                                         // Add frequency to list
-                    if (af_counter < 50) af_counter++;
+                  if (!isValuePresent && af_counter < 50) {                                     // The first one can have filled the list
+                    af[af_counter++].frequency = buffer1;
                     af_updatecounter++;
                   }
 
                   if (rds.sortaf) {                                                             // Sort AF list (low to high)
-                    for (int i = 0; i < 50; i++) {
-                      for (int j = 0; j < 50 - i; j++) {
+                    for (int i = 0; i < 49; i++) {
+                      for (int j = 0; j < 49 - i; j++) {
                         if (af[j].frequency == 0) continue;
 
                         if (af[j].frequency > af[j + 1].frequency && af[j + 1].frequency != 0) {
@@ -1673,7 +1616,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
       case RDS_GROUP_1A:
       case RDS_GROUP_1B: {
           if (!rdsCerrorThreshold) {
-            if (((rds.rdsC >> 12) & 0x07) == 0 && rdsblock == RDS_GROUP_1A) {                               // ECC code readout
+            if (((rds.rdsC >> 12) & 0x07) == 0 && rdsblock == RDS_GROUP_1A) {                   // ECC code readout
               rds.ECC = rds.rdsC & 0xff;
               rds.hasECC = true;
 
@@ -2012,14 +1955,14 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
           if (showrdserrors == 3 || (!rdsBerrorThreshold && !rdsCerrorThreshold && !rdsDerrorThreshold)) {
             // RT decoder (64 characters)
             rds.hasRT = true;
-            rds.rtAB = (bitRead(rds.rdsB, 4));                                                  // Get AB flag
+            rds.rtAB = (bitRead(rds.rdsB, 4));
 
             if (initab) {
               rtABold = rds.rtAB;
               initab = false;
             }
 
-            byte segment = rds.rdsB & 0xf;                                                      // RT character segment
+            byte segment = rds.rdsB & 0xf;
             char seg[4] = { (char)(rds.rdsC >> 8), (char)(rds.rdsC & 0xff), (char)(rds.rdsD >> 8), (char)(rds.rdsD & 0xff) };
 
             // A new text starts with a toggled A/B flag. Stations that never toggle it are
@@ -2066,11 +2009,11 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                 }
               }
 
-              wchar_t RTtext[65] = L"";                                                         // Create 16 bit char buffer for Extended ASCII
-              RDScharConverter(rt_buffer_temp, RTtext, sizeof(RTtext) / sizeof(wchar_t), (underscore > 1 ? true : false)); // Convert 8 bit ASCII to 16 bit ASCII
-              rds.stationText = convertToUTF8(RTtext);                                          // Convert RDS characterset to ASCII
-              rds.stationText = extractUTF8Substring(rds.stationText, 0, endmarkerRT64, (underscore > 1 ? true : false));  // Make sure RT does not exceed 64 characters
-              rds.stationText = trimTrailingSpaces(rds.stationText);                            // Trim empty spaces at the end
+              wchar_t RTtext[65] = L"";
+              RDScharConverter(rt_buffer_temp, RTtext, sizeof(RTtext) / sizeof(wchar_t), underscore > 1);
+              rds.stationText = convertToUTF8(RTtext);
+              rds.stationText = extractUTF8Substring(rds.stationText, 0, endmarkerRT64, underscore > 1);
+              rds.stationText = trimTrailingSpaces(rds.stationText);
               rds.stationTextCodes = rds.rtbuffer ? "" : rtWithCodes(rt_buffer, 64, underscore > 1);
             }
 
@@ -2082,19 +2025,17 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
           if (showrdserrors == 3 || (!rdsBerrorThreshold && !rdsDerrorThreshold)) {
             // RT decoder (32 characters)
             rds.hasRT = true;
-            rds.rtAB32 = (bitRead(rds.rdsB, 4));                                                // Get AB flag
+            rds.rtAB32 = (bitRead(rds.rdsB, 4));
 
             if (rds.rtAB32 != rtAB32old) {                                                      // Erase old RT, because of AB change
-              for (byte i = 0; i < 33; i++) {
-                rt_buffer32[i] = 0x20;
-              }
+              for (byte i = 0; i < 32; i++) rt_buffer32[i] = 0x20;
               rt_buffer32[32] = '\0';
               rtAB32old = rds.rtAB32;
             }
 
-            offset = (rds.rdsB & 0xf) * 2;                                                      // Get RT character segment
-            rt_buffer32[offset + 0] = rds.rdsD >> 8;                                            // First character of segment
-            rt_buffer32[offset + 1] = rds.rdsD & 0xff;                                          // Second character of segment
+            offset = (rds.rdsB & 0xf) * 2;
+            rt_buffer32[offset + 0] = rds.rdsD >> 8;
+            rt_buffer32[offset + 1] = rds.rdsD & 0xff;
 
             byte endmarkerRT32 = 32;
             for (byte i = 0; i < endmarkerRT32; i++) {
@@ -2103,7 +2044,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                 break;
               }
             }
-
 
             char rt_buffer_temp[129];
             bool found = false;
@@ -2118,11 +2058,11 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               }
             }
 
-            wchar_t RTtext[33] = L"";                                                           // Create 16 bit char buffer for Extended ASCII
-            RDScharConverter(rt_buffer_temp, RTtext, sizeof(RTtext) / sizeof(wchar_t), (underscore > 1 ? true : false));   // Convert 8 bit ASCII to 16 bit ASCII
-            rds.stationText32 = convertToUTF8(RTtext);                                          // Convert RDS characterset to ASCII
-            rds.stationText32 = extractUTF8Substring(rds.stationText32, 0, endmarkerRT32, (underscore > 1 ? true : false));// Make sure RT does not exceed 32 characters
-            rds.stationText32 = trimTrailingSpaces(rds.stationText32);                          // Trim empty spaces at the end
+            wchar_t RTtext[33] = L"";
+            RDScharConverter(rt_buffer_temp, RTtext, sizeof(RTtext) / sizeof(wchar_t), underscore > 1);
+            rds.stationText32 = convertToUTF8(RTtext);
+            rds.stationText32 = extractUTF8Substring(rds.stationText32, 0, endmarkerRT32, underscore > 1);
+            rds.stationText32 = trimTrailingSpaces(rds.stationText32);
             rds.stationText32Codes = rds.rtbuffer ? "" : rtWithCodes(rt_buffer32, 32, underscore > 1);
           }
         } break;
@@ -2144,24 +2084,21 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               rds.aid_counter++;
             }
 
-            if (rds.rdsD == 0xCD46) {                                                           // Check for TMC application
-              rds.hasTMC = true;                                                                // TMC flag
+            if (rds.rdsD == 0xCD46) rds.hasTMC = true;                                          // TMC
+
+            if (rds.rdsD == 0x4BD7) {                                                           // RT+
+              rds.hasRDSplus = true;
+              rtplusblock = ((rds.rdsB & 0x1F) >> 1) * 2;                                       // The group that carries it
             }
 
-            // RT+ init
-            if (rds.rdsD == 0x4BD7) {                                                           // Check for RT+ application
-              rds.hasRDSplus = true;                                                            // Set flag
-              rtplusblock = ((rds.rdsB & 0x1F) >> 1) * 2;                                       // Get RT+ Block
+            if (rds.rdsD == 0x0093) {                                                           // DAB cross-reference
+              rds.hasDABAF = true;
+              DABAFblock = ((rds.rdsB & 0x1F) >> 1) * 2;
             }
 
-            if (rds.rdsD == 0x0093) {                                                           // Check for DAB+ AF application
-              rds.hasDABAF = true;                                                              // Set flag
-              DABAFblock = ((rds.rdsB & 0x1F) >> 1) * 2;                                        // Get DAB AF Block
-            }
-
-            if (rds.rdsD == 0x6552) {                                                           // Check for Enhanced RT application
-              _hasEnhancedRT = true;                                                            // Set flag
-              eRTblock = ((rds.rdsB & 0x1F) >> 1) * 2;                                          // Get eRT block
+            if (rds.rdsD == 0x6552) {                                                           // Enhanced RT
+              _hasEnhancedRT = true;
+              eRTblock = ((rds.rdsB & 0x1F) >> 1) * 2;
               eRTcoding = bitRead(rds.rdsC, 0);                                                 // 0 = UCS-2, 1 = UTF-8
             }
           }
@@ -2174,7 +2111,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             mjd = (rds.rdsB & 0x03);
             mjd <<= 15;
             mjd += ((rds.rdsC >> 1) & 0x7FFF);
-            uint16_t hour, minute, day = 1, month = 1, year = 2020;  // Set default values for day, month, and year
+            uint16_t hour, minute, day = 1, month = 1, year = 2020;
             int32_t timeoffset;
 
             long J, C, Y, M;
@@ -2229,16 +2166,16 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
       case RDS_GROUP_10A: {
           if (!rdsCerrorThreshold && !rdsDerrorThreshold) {
             // PTYN
-            offset = bitRead(rds.rdsB, 0);                                                        // Get char offset
+            offset = bitRead(rds.rdsB, 0);
             if (rds.rdsC != 0 && rds.rdsD != 0) {
-              ptyn_buffer[(offset * 4) + 0] = rds.rdsC >> 8;                                      // Get position 1 and 5
-              ptyn_buffer[(offset * 4) + 1] = rds.rdsC & 0xFF;                                    // Get position 2 and 6
-              ptyn_buffer[(offset * 4) + 2] = rds.rdsD >> 8;                                      // Get position 3 and 7
-              ptyn_buffer[(offset * 4) + 3] = rds.rdsD & 0xFF;                                    // Get position 4 and 8
+              ptyn_buffer[(offset * 4) + 0] = rds.rdsC >> 8;
+              ptyn_buffer[(offset * 4) + 1] = rds.rdsC & 0xFF;
+              ptyn_buffer[(offset * 4) + 2] = rds.rdsD >> 8;
+              ptyn_buffer[(offset * 4) + 3] = rds.rdsD & 0xFF;
               for (byte i = 0; i < 8; i++) PTYNtext[i] = L'\0';
-              RDScharConverter(ptyn_buffer, PTYNtext, sizeof(PTYNtext) / sizeof(wchar_t), false); // Convert 8 bit ASCII to 16 bit ASCII
-              String utf8String = convertToUTF8(PTYNtext);                                        // Convert RDS characterset to ASCII
-              rds.PTYN = extractUTF8Substring(utf8String, 0, 8, false);                           // Make sure text is not longer than 8 chars
+              RDScharConverter(ptyn_buffer, PTYNtext, sizeof(PTYNtext) / sizeof(wchar_t), false);
+              String utf8String = convertToUTF8(PTYNtext);
+              rds.PTYN = extractUTF8Substring(utf8String, 0, 8, false);
               rds.hasPTYN = true;
             }
           }
@@ -2254,7 +2191,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
       case RDS_GROUP_13A:   {
           // RT+ decoding
           if ((!rdsBerrorThreshold && !rdsCerrorThreshold && !rdsDerrorThreshold) && rtplusblock == rdsblock && rds.hasRDSplus) {
-            rds.rdsplusTag1 = ((rds.rdsB & 0x07) << 3) + (rds.rdsC >> 13);                      // Are we in the right RT+ block and is all ok to go?
+            rds.rdsplusTag1 = ((rds.rdsB & 0x07) << 3) + (rds.rdsC >> 13);
             rds.rdsplusTag2 = ((rds.rdsC & 0x01) << 5) + (rds.rdsD >> 11);
             uint16_t start_marker_1 = (rds.rdsC >> 7) & 0x3F;
             uint16_t length_marker_1 = (rds.rdsC >> 1) & 0x3F;
@@ -2293,30 +2230,30 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               RDSplus1[copyLen1] = 0;
 
               uint16_t copyLen2 = length_marker_2 + 1;
-              if (copyLen2 > sizeof(RDSplus2) - 1) copyLen2 = sizeof(RDSplus2) - 1;                  // Leave room for the null terminator
+              if (copyLen2 > sizeof(RDSplus2) - 1) copyLen2 = sizeof(RDSplus2) - 1;
               if (start_marker_2 + copyLen2 > sizeof(rt_buffer2)) copyLen2 = (start_marker_2 < sizeof(rt_buffer2)) ? sizeof(rt_buffer2) - start_marker_2 : 0;
               for (uint16_t i = 0; i < copyLen2; i++) RDSplus2[i] = rt_buffer2[i + start_marker_2];
               RDSplus2[copyLen2] = 0;
             }
 
-            wchar_t RTtext1[45] = L"";                                                          // Create 16 bit char buffer for Extended ASCII
-            RDScharConverter(RDSplus1, RTtext1, sizeof(RTtext1) / sizeof(wchar_t), false);      // Convert 8 bit ASCII to 16 bit ASCII
-            rds.RTContent1 = convertToUTF8(RTtext1);                                            // Convert RDS characterset to ASCII
-            rds.RTContent1 = extractUTF8Substring(rds.RTContent1, 0, 44, false);                // Make sure RT does not exceed 32 characters
+            wchar_t RTtext1[45] = L"";
+            RDScharConverter(RDSplus1, RTtext1, sizeof(RTtext1) / sizeof(wchar_t), false);
+            rds.RTContent1 = convertToUTF8(RTtext1);
+            rds.RTContent1 = extractUTF8Substring(rds.RTContent1, 0, 44, false);
 
-            wchar_t RTtext2[45] = L"";                                                          // Create 16 bit char buffer for Extended ASCII
-            RDScharConverter(RDSplus2, RTtext2, sizeof(RTtext2) / sizeof(wchar_t), false);      // Convert 8 bit ASCII to 16 bit ASCII
-            rds.RTContent2 = convertToUTF8(RTtext2);                                            // Convert RDS characterset to ASCII
-            rds.RTContent2 = extractUTF8Substring(rds.RTContent2, 0, 44, false);                // Make sure RT does not exceed 32 characters
+            wchar_t RTtext2[45] = L"";
+            RDScharConverter(RDSplus2, RTtext2, sizeof(RTtext2) / sizeof(wchar_t), false);
+            rds.RTContent2 = convertToUTF8(RTtext2);
+            rds.RTContent2 = extractUTF8Substring(rds.RTContent2, 0, 44, false);
           }
 
           // eRT decoding
           if ((!rdsBerrorThreshold && !rdsCerrorThreshold && !rdsDerrorThreshold) && eRTblock == rdsblock && _hasEnhancedRT) {
             offset = (rds.rdsB & 0x1f) * 4;
-            eRT_buffer[offset + 0] = rds.rdsC >> 8;                                             // First character of segment
-            eRT_buffer[offset + 1] = rds.rdsC & 0xff;                                           // Second character of segment
-            eRT_buffer[offset + 2] = rds.rdsD >> 8;                                             // Thirth character of segment
-            eRT_buffer[offset + 3] = rds.rdsD & 0xff;                                           // Fourth character of segment
+            eRT_buffer[offset + 0] = rds.rdsC >> 8;
+            eRT_buffer[offset + 1] = rds.rdsC & 0xff;
+            eRT_buffer[offset + 2] = rds.rdsD >> 8;
+            eRT_buffer[offset + 3] = rds.rdsD & 0xff;
             eRT_buffer[127] = '\0';
 
             byte endmarkereRT = 127;
@@ -2330,12 +2267,11 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             }
 
             if (offset == 0 || foundendmarker) {
-              if (eRTcoding) rds.enhancedRTtext = eRT_buffer; else rds.enhancedRTtext = ucs2ToUtf8(eRT_buffer, sizeof(eRT_buffer)); // Convert to UTF-8 or UCS-2
+              if (eRTcoding) rds.enhancedRTtext = eRT_buffer; else rds.enhancedRTtext = ucs2ToUtf8(eRT_buffer, sizeof(eRT_buffer));
               rds.enhancedRTtext = trimTrailingSpaces(rds.enhancedRTtext);
               if (rds.enhancedRTtext.length() > 0) rds.hasEnhancedRT = true;
             }
           }
-
 
           if (!rdsBerrorThreshold && rdsblock == 16) rds.hasTMC = true;                           // TMC flag (group 8A; bit 15 of block B is implied by the group type)
 
@@ -2352,9 +2288,9 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             rds.dabafeid[3] = rds.rdsD & 0xF;
             for (int i = 0; i < 4; i++) {
               if (rds.dabafeid[i] < 10) {
-                rds.dabafeid[i] += '0';                                                         // Add ASCII offset for decimal digits
+                rds.dabafeid[i] += '0';
               } else {
-                rds.dabafeid[i] += 'A' - 10;                                                    // Add ASCII offset for hexadecimal letters A-F
+                rds.dabafeid[i] += 'A' - 10;
               }
             }
             rds.dabafeid[4] = 0;
@@ -2365,51 +2301,46 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
       case RDS_GROUP_14A: {
           // EON
           if (!rdsAerrorThreshold && !rdsBerrorThreshold && !rdsCerrorThreshold && !rdsDerrorThreshold) {
-            rds.hasEON = true;                                                                  // Group is there, so we have EON
+            rds.hasEON = true;
             bool eonclean = (rds.rdsErr & 0xFF00) == 0;                                         // No corrected bits in any block: a miscorrected block can forge a TA flag, a PI or a mapped frequency
 
-            bool isValuePresent = false;
             int eonIndex = -1;
-            int i = 0;
-            for (; i < 20; i++) {
-              if (eon[i].pi == rds.rdsD || rds.rdsA == rds.rdsD) {                              // Check if EON is already in array
-                isValuePresent = true;
+            for (int i = 0; i < 20; i++) {
+              if (eon[i].pi == rds.rdsD || rds.rdsA == rds.rdsD) {
                 eonIndex = i;
                 break;
               }
             }
 
-            if (!isValuePresent) {
+            if (eonIndex < 0) {                                                                 // A new network; when the list is full it lands in the spare entry
               eon[eon_counter].picode[0] = (rds.rdsD >> 12) & 0xF;
               eon[eon_counter].picode[1] = (rds.rdsD >> 8) & 0xF;
               eon[eon_counter].picode[2] = (rds.rdsD >> 4) & 0xF;
               eon[eon_counter].picode[3] = rds.rdsD & 0xF;
               for (int j = 0; j < 4; j++) {
                 if (eon[eon_counter].picode[j] < 10) {
-                  eon[eon_counter].picode[j] += '0';                                            // Add ASCII offset for decimal digits
+                  eon[eon_counter].picode[j] += '0';
                 } else {
-                  eon[eon_counter].picode[j] += 'A' - 10;                                       // Add ASCII offset for hexadecimal letters A-F
+                  eon[eon_counter].picode[j] += 'A' - 10;
                 }
               }
 
-              eon[eon_counter].pi = rds.rdsD;                                                   // Store PI on next array
+              eon[eon_counter].pi = rds.rdsD;
               if (eon_counter < 20) eon_counter++;
               eonIndex = eon_counter - 1;
-            } else {
-              eonIndex = i;
             }
 
-            offset = rds.rdsB & 0x0F;  // Read offset
+            offset = rds.rdsB & 0x0F;
 
             if (offset < 4 && eon[eonIndex].pi == rds.rdsD) {
-              eon_buffer[eonIndex][(offset * 2)  + 0] = rds.rdsC >> 8;                          // First character of segment
-              eon_buffer[eonIndex][(offset * 2)  + 1] = rds.rdsC & 0xFF;                        // Second character of segment
+              eon_buffer[eonIndex][(offset * 2)  + 0] = rds.rdsC >> 8;
+              eon_buffer[eonIndex][(offset * 2)  + 1] = rds.rdsC & 0xFF;
             }
 
-            if (eon[eonIndex].pi == rds.rdsD) {                                                                                   // Last chars are received
-              RDScharConverter(eon_buffer[eonIndex], EONPStext[eonIndex], sizeof(EONPStext[eonIndex]) / sizeof(wchar_t), false);  // Convert 8 bit ASCII to 16 bit ASCII
-              String utf8String = convertToUTF8(EONPStext[eonIndex]);                                                             // Convert RDS characterset to ASCII
-              eon[eonIndex].ps = extractUTF8Substring(utf8String, 0, 8, false);                                                   // Make sure PS does not exceed 8 characters
+            if (eon[eonIndex].pi == rds.rdsD) {
+              RDScharConverter(eon_buffer[eonIndex], EONPStext[eonIndex], sizeof(EONPStext[eonIndex]) / sizeof(wchar_t), false);
+              String utf8String = convertToUTF8(EONPStext[eonIndex]);
+              eon[eonIndex].ps = extractUTF8Substring(utf8String, 0, 8, false);
             }
 
             if (offset == 13 && eon[eonIndex].pi == rds.rdsD) {
@@ -2428,7 +2359,7 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
             if (offset > 4 && offset < 9 && eonclean && eon[eonIndex].pi == rds.rdsD) {                                           // Check if mapped frequency belongs to current frequency
               if (((rds.rdsC >> 8) * 10 + 8750) == currentfreq && (rds.rdsC >> 8) > 0 && (rds.rdsC >> 8) < 205) {
                 if (eon[eonIndex].mappedfreq == 0) {
-                  eon[eonIndex].mappedfreq = ((rds.rdsC & 0xFF) * 10 + 8750);                                                     // Add mapped frequency to array
+                  eon[eonIndex].mappedfreq = ((rds.rdsC & 0xFF) * 10 + 8750);
                 } else if (eon[eonIndex].mappedfreq2 == 0 && eon[eonIndex].mappedfreq != ((rds.rdsC & 0xFF) * 10 + 8750) && (rds.rdsC >> 8) > 0 && (rds.rdsC >> 8) < 205) {
                   eon[eonIndex].mappedfreq2 = ((rds.rdsC & 0xFF) * 10 + 8750);
                 } else if (eon[eonIndex].mappedfreq3 == 0 && eon[eonIndex].mappedfreq2 != ((rds.rdsC & 0xFF) * 10 + 8750) && eon[eonIndex].mappedfreq != ((rds.rdsC & 0xFF) * 10 + 8750) && (rds.rdsC >> 8) > 0 && (rds.rdsC >> 8) < 205) {
@@ -2441,7 +2372,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               for (uint8_t code : {uint8_t(rds.rdsC >> 8), uint8_t(rds.rdsC & 0xFF)}) {
                 if (code >= 224 && code < 250) {
                   eon[eonIndex].afacount = code - 224;
-                  eon_mapupdate++;
                 } else if (code > 0 && code < 205 && eon[eonIndex].afan < 25) {
                   uint16_t f = code * 10 + 8750;
                   uint8_t pos = 0;
@@ -2450,7 +2380,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                     for (uint8_t k = eon[eonIndex].afan; k > pos; k--) eon[eonIndex].afa[k] = eon[eonIndex].afa[k - 1];
                     eon[eonIndex].afa[pos] = f;
                     eon[eonIndex].afan++;
-                    eon_mapupdate++;
                   }
                 }
               }
@@ -2480,7 +2409,6 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
                   eon[eonIndex].maphf[pos] = hf;
                   eon[eonIndex].mapmf[pos] = mf;
                   eon[eonIndex].mapcount++;
-                  eon_mapupdate++;
                 }
               }
             }
@@ -2545,18 +2473,18 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
       case RDS_GROUP_15A: {
           if (showrdserrors == 3 || (!rdsBerrorThreshold && !rdsCerrorThreshold && !rdsDerrorThreshold)) {
             if (pslong_process && rds.stationNameLong.length() > 0) rds.hasLongPS = true;
-            offset = (rds.rdsB & 0x7) * 4;                                                                // Get Long PS character segment (3-bit address, 8 segments of 4 chars)
+            offset = (rds.rdsB & 0x7) * 4;                                                                // 8 segments of 4 characters
 
-            pslong_buffer2[offset + 0] = pslong_buffer[offset + 0];                                       // Copy PS long buffer
+            pslong_buffer2[offset + 0] = pslong_buffer[offset + 0];                                       // What was received before
             pslong_buffer2[offset + 1] = pslong_buffer[offset + 1];
             pslong_buffer2[offset + 2] = pslong_buffer[offset + 2];
             pslong_buffer2[offset + 3] = pslong_buffer[offset + 3];
             pslong_buffer2[32] = '\0';
 
-            pslong_buffer[offset + 0] = rds.rdsC >> 8;                                                    // First character of segment
-            pslong_buffer[offset + 1] = rds.rdsC & 0xff;                                                  // Second character of segment
-            pslong_buffer[offset + 2] = rds.rdsD >> 8;                                                    // Thirth character of segment
-            pslong_buffer[offset + 3] = rds.rdsD & 0xff;                                                  // Fourth character of segment
+            pslong_buffer[offset + 0] = rds.rdsC >> 8;
+            pslong_buffer[offset + 1] = rds.rdsC & 0xff;
+            pslong_buffer[offset + 2] = rds.rdsD >> 8;
+            pslong_buffer[offset + 3] = rds.rdsD & 0xff;
             pslong_buffer[32] = '\0';
             rds.stationNameLongCodes = rds.rtbuffer ? "" : lpsWithCodes(pslong_buffer);                   // Raw long PS for the screen (discussion #993)
 
@@ -2570,22 +2498,22 @@ void TEF6686::processRDSGroup(byte showrdserrors) {
               }
             }
 
-            if ((offset == 0 || foundendmarker) && (pslong_process || !rds.fastps)) {                     // Last chars are received
-              if (strcmp(pslong_buffer, pslong_buffer2) == 0) {                                           // When no difference between current and buffer, let's go...
+            if ((offset == 0 || foundendmarker) && (pslong_process || !rds.fastps)) {
+              if (strcmp(pslong_buffer, pslong_buffer2) == 0) {                                           // Received the same twice
                 pslong_process = true;
-                rds.stationNameLong = extractUTF8Substring(pslong_buffer, 0, endmarkerLPS, true);         // Make sure PS Long does not exceed 32 characters
+                rds.stationNameLong = extractUTF8Substring(pslong_buffer, 0, endmarkerLPS, true);
                 rds.stationNameLong = trimTrailingSpaces(rds.stationNameLong);
               }
             }
 
-            if (!pslong_process && rds.fastps) {                                                          // Let's get 2 runs of 32 PS characters fast and without refresh
+            if (!pslong_process && rds.fastps) {                                                          // Fast PS: show the first run as it comes in
               if (offset == 0) packet0long = true;
               if (offset == 4) packet1long = true;
               if (offset == 8) packet2long = true;
               if (offset == 12) packet3long = true;
               rds.stationNameLong = extractUTF8Substring(pslong_buffer, 0, endmarkerLPS, true);
               rds.stationNameLong = trimTrailingSpaces(rds.stationNameLong);
-              if ((packet0long && packet1long && packet2long && packet3long) || foundendmarker) pslong_process = true;        // OK, we had one runs, now let's go the idle PS Long writing
+              if ((packet0long && packet1long && packet2long && packet3long) || foundendmarker) pslong_process = true;
             }
           }
         }
@@ -2640,7 +2568,6 @@ void TEF6686::clearAFEON() {
   af_counter = 0;
   af_updatecounter = 0;
   eon_counter = 0;
-  eon_mapupdate = 0;
   afb_counter = 0;
   afb_update = 0;
   af_count = 0;
@@ -2657,7 +2584,6 @@ void TEF6686::clearAFEON() {
 // once the new frequency actually delivers RDS: without reception the old lists stay on screen
 // so another frequency can still be picked from them.
 void TEF6686::rebuildAFEON() {
-  rds.groupBuffer.clear();                                                                      // Groups still queued from the previous frequency
   afeonrebuild = true;
 }
 
@@ -2684,9 +2610,9 @@ void TEF6686::addAFBPair(uint16_t hf, uint16_t af, bool regional) {
 }
 
 void TEF6686::clearRDS (bool fullsearchrds) {
-  devTEF_Radio_Set_RDS(fullsearchrds);
+  rdsFullSearch = fullsearchrds;
+  rdsRaw.clear();
   rds.piBuffer.clear();
-  rds.groupBuffer.clear();
   rds.stationName = "";
   rds.stationText = "";
   rds.stationNameLong = "";
