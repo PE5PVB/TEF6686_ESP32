@@ -51,16 +51,14 @@
 #define FREQ_MW_STEP_9K             9
 #define FREQ_MW_STEP_10K            10
 #define FREQ_SW_STEP_5K             5
-#ifdef HAS_AIR_BAND
-#define FREQ_AIR_STEP_25K           25
-#define FREQ_AIR_STEP_8K33          8.33
-#endif
+#define FREQ_AIR_STEP               5     // kHz; the channel names of the air band are multiples of this
+#define FREQ_AIR_CHANNEL            25
 #define FREQ_OIRT_STEP_30K          3
 #define FREQ_FM_STEP_50K            5
 #define FREQ_FM_STEP_100K           10
 #define FREQ_FM_STEP_200K           20
 
-#define FREQ_LW_LOW_EDGE_MIN        144
+#define FREQ_LW_LOW_EDGE_MIN        5      // the patches widen the AM range of the tuner, specified as 144 - 27000
 #define FREQ_LW_HIGH_EDGE_MAX       513
 #define FREQ_MW_LOW_EDGE_MIN_9K     522
 #define FREQ_MW_LOW_EDGE_MIN_10K    520
@@ -69,66 +67,21 @@
 #define FREQ_SW_LOW_EDGE_MIN        1700
 #define FREQ_SW_HIGH_EDGE_MAX       (FREQ_SW_END)
 
-#ifdef HAS_AIR_BAND
 #define FREQ_AIR_LOW_EDGE_MIN       108000
-#define FREQ_AIR_HIGH_EDGE_MIN      137000
-#endif
+#define FREQ_AIR_HIGH_EDGE_MAX      327100  // As far as wide FM goes; the tuner counts in 10 kHz here. Above 210.3 MHz it has gaps
+#define FREQ_AIR_DEFAULT            121500
 
+#define FREQ_FM_LOW_EDGE_MIN        4600   // in 10 kHz, see FREQ_LW_LOW_EDGE_MIN. Above 210.3 MHz the tuner has gaps
+#define FREQ_FM_HIGH_EDGE_MAX       32710
 #define FREQ_FM_OIRT_START          6500   // use values of 1/10 * kHz
 #define FREQ_FM_OIRT_END            7400   // use values of 1/10 * kHz
 
 #define FM_DEEMPHASIS_50            50
 #define FM_DEEMPHASIS_75            75
 
-// according to https://www.short-wave.info/index.php?feature=frequencies
-#define FREQ_SW_END                 27000
-#define FREQ_SW_160M_START          1800
-#define FREQ_SW_160M_END            2000
-#define FREQ_SW_120M_START          2300
-#define FREQ_SW_120M_END            2495
-#define FREQ_SW_90M_START           3200
-#define FREQ_SW_90M_END             3400
-#define FREQ_SW_75M_START           3900
-#define FREQ_SW_75M_END             4000
-#define FREQ_SW_60M_START           4750
-#define FREQ_SW_60M_END             4995
-#define FREQ_SW_49M_START           5900
-#define FREQ_SW_49M_END             6200
-#define FREQ_SW_41M_START           7200
-#define FREQ_SW_41M_END             7450
-#define FREQ_SW_31M_START           9400
-#define FREQ_SW_31M_END             9900
-#define FREQ_SW_25M_START           11600
-#define FREQ_SW_25M_END             12100
-#define FREQ_SW_22M_START           13570
-#define FREQ_SW_22M_END             13870
-#define FREQ_SW_19M_START           15100
-#define FREQ_SW_19M_END             15800
-#define FREQ_SW_16M_START           17480
-#define FREQ_SW_16M_END             17900
-#define FREQ_SW_15M_START           18900
-#define FREQ_SW_15M_END             19020
-#define FREQ_SW_13M_START           21450
-#define FREQ_SW_13M_END             21850
-#define FREQ_SW_11M_START           25670
-#define FREQ_SW_11M_END             26100
+#define FREQ_SW_END                 32766  // see FREQ_LW_LOW_EDGE_MIN
 
 #define SW_MI_BAND_GAP              0
-#define SW_MI_BAND_11M              11
-#define SW_MI_BAND_13M              13
-#define SW_MI_BAND_15M              15
-#define SW_MI_BAND_16M              16
-#define SW_MI_BAND_19M              19
-#define SW_MI_BAND_22M              22
-#define SW_MI_BAND_25M              25
-#define SW_MI_BAND_31M              31
-#define SW_MI_BAND_41M              41
-#define SW_MI_BAND_49M              49
-#define SW_MI_BAND_60M              60
-#define SW_MI_BAND_75M              75
-#define SW_MI_BAND_90M              90
-#define SW_MI_BAND_120M             120
-#define SW_MI_BAND_160M             160
 
 //MAIN COLORS                      /* RGB 565 CODES */
 #define Black               0x0000    /*  0,  0,  0 */
@@ -234,11 +187,7 @@
 #define EE_PRESETS_CNT                99    // When set > 99 change the complete EEPROM adressing!
 #define EE_CHECKBYTE_VALUE            20     // 0 ~ 255,add new entry, change for new value
 #define EE_PRESETS_FREQUENCY          0     // Default value when memory channel should be skipped!
-#ifdef HAS_AIR_BAND
-#define EE_TOTAL_CNT                  2501  // Total occupied eeprom bytes
-#else
-#define EE_TOTAL_CNT                  2496  // Total occupied eeprom bytes
-#endif
+#define EE_TOTAL_CNT                  2719  // Total occupied eeprom bytes
 
 #define EE_PRESETS_BAND_START         0     // 99 * 1 byte
 #define EE_PRESET_BW_START            99    // 99 * 1 byte
@@ -361,34 +310,10 @@
 #define EE_BYTE_CLOCKAMPM             2278
 #define EE_UINT16_LOGCOUNTER          2279
 #define EE_UINT16_PICTLOCK            2283
-#ifdef HAS_AIR_BAND
-#define EE_BYTE_AIRSTEPSIZE           2287
-#define EE_UINT16_FREQUENCY_AIR       2288
-#define EE_BYTE_WIFI_STATICIP         2292
-#define EE_UINT16_WIFI_IP             2293
-#define EE_UINT16_WIFI_GATEWAY        2297
-#define EE_UINT16_WIFI_SUBNET         2301
-#else
 #define EE_BYTE_WIFI_STATICIP         2287
 #define EE_UINT16_WIFI_IP             2288
 #define EE_UINT16_WIFI_GATEWAY        2292
 #define EE_UINT16_WIFI_SUBNET         2296
-#endif
-#ifdef HAS_AIR_BAND
-#define EE_BYTE_ARS_DISPLAY           2306
-#define EE_BYTE_NTPOFFSET_MIN         2307
-#define EE_SNAKE_SCORES               2308  // 5 x (2 bytes score, 3 letters, 1 spare)
-#define EE_TETRIS_SCORES              2340
-#define EE_TEFMAN_SCORES              2372
-#define EE_INVADERS_SCORES            2404
-#define EE_BYTE_PISQUELCH             2436
-#define EE_BYTE_EONTA                 2437
-#define EE_BYTE_FIXEDSQUELCH          2438
-#define EE_BYTE_SQUELCHLEVEL          2439
-#define EE_TEFBROS_SCORES             2440  // 5 x 6 bytes
-#define EE_BYTE_GAMES_MUSIC           2470
-#define EE_RDSQUIZ_SCORES             2471  // 5 x 6 bytes
-#else
 #define EE_BYTE_ARS_DISPLAY           2301
 #define EE_BYTE_NTPOFFSET_MIN         2302
 #define EE_SNAKE_SCORES               2303  // 5 x (2 bytes score, 3 letters, 1 spare)
@@ -402,21 +327,57 @@
 #define EE_TEFBROS_SCORES             2435  // 5 x 6 bytes
 #define EE_BYTE_GAMES_MUSIC           2465
 #define EE_RDSQUIZ_SCORES             2466  // 5 x 6 bytes
-#endif
-// End of EEPROM index defines
+// The air band is stored behind everything else, so nothing moves in radios that are already in use
+#define EE_BYTE_AIRSTEPSIZE           2496
+#define EE_UINT16_FREQUENCY_AIR       2497  // 4 bytes
+#define EE_BYTE_BWSET_AIR             2501
+#define EE_BYTE_AMDEMOD               2502
+#define EE_BYTE_AIRDEMOD              2503
+#define EE_BYTE_BWSET_NFM             2504
+#define EE_BYTE_BWSET_SSB             2505
+#define EE_BYTE_BWSET_CW              2506
+#define EE_PRESET_DEMOD_START         2507  // 99 * 1 byte, the mode + 1 of a memory on SW and VHF, 0 for none
+#define EE_PRESET_FINE_START          2606  // 99 * 1 byte, the part below 1 kHz in 10 Hz
+#define EE_BYTE_CWPITCH               2705  // In 10 Hz
+#define EE_BYTE_CWREVERSE             2706
+#define EE_BYTE_RTTYREVERSE           2707
+#define BW_PLACES 4                         // LW, MW, SW, VHF
+#define BW_KINDS 4                          // AM, SSB, CW and RTTY, NFM
+#define EE_BYTE_BWSET_LW              2708  // The filter per band; SW keeps the bytes above, VHF AM has BWSET_AIR
+#define EE_BYTE_BWSET_MW              2709
+#define EE_BYTE_BWSET_AIR_SSB         2710
+#define EE_BYTE_BWSET_AIR_CW          2711
+#define EE_BYTE_BWSET_AIR_NFM         2712
+#define EE_BYTE_LMDEMOD                2713  // LW and MW: AM or SAM
+                                            // 2714 free
+#define EE_BYTE_AGC_FAST              2715  // The gain control of SSB, CW and RTTY
+#define EE_BYTE_SAM_SIDE              2716  // 0 both sidebands, 1 upper, 2 lower
+#define EE_BYTE_NR                    2717
+#define EE_BYTE_RTTY_MODE             2718  // 0 45.45 Bd / 170 Hz, 1 50 Bd / 450 Hz, 2 75 Bd / 170 Hz
 
 static const char* const unitString[] = {"dBμV", "dBf", "dBm"};
 static const char* const FreqFont[] = {"Classic", "Roubenstil", "Motoya", "Aura2", "Modern"};
 static const char* const Theme[] = {"Essence", "Cyan", "Crimson", "Monochrome", "Volcano", "Dendro", "Sakura", "Whiteout", "Tangerine", "Ocean", "Indigo", "Queer", "GoldBrite", "Bubblegum", "Aurora", "Ember", "Glacier"};
-static const char* const Skin[] = {"Essential"};
-static const char* BWButtonLabelsFM[] = {"56 kHz", "64 kHz", "72 kHz", "84 kHz", "97 kHz", "114 kHz", "133 kHz", "151 kHz", "168 kHz", "184 kHz", "200 kHz", "217 kHz", "236 kHz", "254 kHz", "287 kHz", "311 kHz", "Auto", "iMS", "EQ"};
-static const char* BWButtonLabelsAM[] = {"3 kHz", "4 kHz", "6 kHz", "8 kHz"};
+#define FM_FILTERS 21
+static const uint16_t FMWidths[FM_FILTERS + 1] = {0, 56, 64, 72, 84, 97, 114, 133, 151, 168, 184, 200, 217, 236, 254, 287, 311, 48, 42, 36, 32, 28};   // kHz of an FM filter (BWset); the last five are own filters
+#define BW_FM_AUTO 22                               // Cursor positions of the bandwidth selector, see BWSelectorOpen()
+#define BW_FM_IMS 23
+#define BW_FM_EQ 24
+#define BW_FM_OK 25
+#define BW_AM_MODE 15
+#define BW_AM_OPTION 23
+#define BW_AM_OK 30
+static const char* DemodNames[] = {"AM", "USB", "LSB", "NFM", "CW", "RTTY", "SAM", "WFM", "PSK"};   // In the order of DEMOD_AM and on
+static const char* BWButtonLabelsSSB[] = {"1.5", "2.1", "2.7", "4"};                 // kHz
+static const char* BWButtonLabelsCW[] = {"0.2", "1.5", "2.1", "2.7"};                // 200 Hz is the filter of the patch
 
 // Memory channel database
 typedef struct {
   byte          bw;
   byte          band;
   bool          ms;
+  byte          demod;          // SW and VHF, 255 for none
+  byte          fine;           // SSB and NFM: 10 Hz below the kHz
   unsigned int  frequency;
   char          RDSPI[5];
   char          RDSPS[9];
@@ -450,14 +411,13 @@ enum RADIO_AM_BAND_SELECTION {
   AM_BAND_CNT
 };
 #else
-// Toggle: LW -> MW -> SW -> AIR
+// Toggle: LW -> MW -> SW -> AIR. The first eight are the values that are already stored in radios
+// from before the air band, so these keep their number.
 enum RADIO_AM_BAND_SELECTION {
-  AM_BAND_ALL = 0,
+  AM_BAND_ALL = 0, AM_BAND_LW_MW, AM_BAND_LW_SW, AM_BAND_MW_SW,
+  AM_BAND_LW, AM_BAND_MW, AM_BAND_SW, AM_BAND_NONE,
   AM_BAND_LW_MW_SW, AM_BAND_LW_MW_AIR, AM_BAND_LW_SW_AIR, AM_BAND_MW_SW_AIR,
-  AM_BAND_LW_MW, AM_BAND_LW_SW, AM_BAND_LW_AIR,
-  AM_BAND_MW_SW, AM_BAND_MW_AIR,
-  AM_BAND_SW_AIR,
-  AM_BAND_LW, AM_BAND_MW, AM_BAND_SW, AM_BAND_AIR, AM_BAND_NONE,
+  AM_BAND_LW_AIR, AM_BAND_MW_AIR, AM_BAND_SW_AIR, AM_BAND_AIR,
   AM_BAND_CNT
 };
 #endif /* end of HAS_AIR_BAND */
