@@ -47,6 +47,13 @@ void LoadSharedFont(TFT_eSPI &target, const uint8_t *font) {
   if (heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < count * 4 || heap_caps_get_free_size(MALLOC_CAP_8BIT) < count * 12 + 512) return;
 
   target.loadFont(font);
+  // The places of the bitmaps are whole words, so they can live in the memory that only takes those (see rft.cpp)
+  uint32_t *places = target.gBitmap ? (uint32_t *)heap_caps_malloc(count * 4, MALLOC_CAP_EXEC | MALLOC_CAP_32BIT) : nullptr;
+  if (places) {
+    for (uint32_t i = 0; i < count; i++) places[i] = target.gBitmap[i];
+    free(target.gBitmap);
+    target.gBitmap = places;
+  }
   if (slot) *slot = {font, 1, target.gFont, target.gUnicode, target.gHeight, target.gWidth, target.gxAdvance, target.gdY, target.gdX, target.gBitmap};
 }
 

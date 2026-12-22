@@ -14,8 +14,6 @@
 #define THEME_SLOTS   3                                                                         // Custom theme slots
 #define THEME_EDITOR  (THEME_FACTORY + THEME_SLOTS)                                             // Entry of the theme list that opens the editor
 
-extern bool themeeditor;                                                                        // The editor is on screen
-
 void ThemeLoad();                                                                               // Setup: read the slots, fall back to Essence when the stored theme is empty
 void ThemeReset();                                                                              // Factory reset: forget the slots
 bool ThemeAvailable(byte n);                                                                    // Factory theme, filled slot or the editor entry
@@ -24,8 +22,8 @@ byte ThemeShown();                                                              
 byte ThemeBase();                                                                               // Factory theme whose colours doTheme() starts from
 void ThemeApply();                                                                              // End of doTheme(): a custom theme puts its own colours in
 void ThemeNext(bool dir);                                                                       // Theme list: next or previous available entry
-bool ThemeMenuClose();
-void ThemeMenuLeave();                                                                         // The theme item was left on the editor entry without opening it: back to the theme shown                                                                          // Theme item closes on the editor entry: run the editor, true when it did
+bool ThemeMenuClose();                                                                          // Theme item closes on the editor entry: run the editor, true when it did
+void ThemeMenuLeave();                                                                          // Theme item left on the editor entry without opening it: back to the theme shown
 
 extern TFTPanel tft;
 extern FontSprite FrequencySprite;
@@ -35,7 +33,6 @@ extern volatile int rotary;
 extern bool touchrepeat;
 extern byte CurrentTheme;
 extern byte hardwaremodel;
-extern byte language;
 extern unsigned long screensavertimer;
 extern unsigned long tottimer;
 

@@ -5,7 +5,7 @@
 // Geometry is 0.4 x the 640 x 360 film, centred above the version and tuner lines.
 // Angles follow the TFT_eSPI arc convention: 0 at 6 o'clock, increasing clockwise.
 static const int CX = 160;
-static const int CY = 86;
+static int CY = 86;                               // Moves with the logo, see SplashIntro()
 static const int TRACK_R = 15, TRACK_IR = 13;     // thin circle the white dot rides on
 static const int RING_R = 38, RING_IR = 23;       // green ring
 static const int RING_CAP = 7;                    // round end of the green comet
@@ -20,7 +20,7 @@ static const int PILL_MID_START = 50, PILL_MID = 64;
 // and placed in one go, so the move shows no intermediate erased state.
 static const int PILL_DX = 41, PILL_W = 33, PILL_H = 58;
 static const int RIPPLE_R_START = 42, RIPPLE_R_END = 64, RIPPLE_W = 4;
-static const int TEXT_Y = 130, TEXT_GAP = 3;
+static const int TEXT_DY = 44, TEXT_GAP = 3;      // The text sits this far below the centre
 
 // Timeline in ms; the film runs at 30 frames per second
 static const uint32_t COMET_START = 0, COMET_LEN = 650;        // film frames 4 - 24
@@ -192,12 +192,13 @@ static void textStep(uint32_t t) {
     byte step = min((uint32_t)4, (t - start) * 4 / TEXT_FADE + 1);
     if (step == textFade[k]) continue;
     uint16_t col = tft.alphaBlend(step * 64 - 1, k < 4 ? White : pillLeft, bg);
-    tftPrint(ALEFT, String(textChars[k]), textX[k], TEXT_Y, col, bg, 16);
+    tftPrint(ALEFT, String(textChars[k]), textX[k], CY + TEXT_DY, col, bg, 16);
     textFade[k] = step;
   }
 }
 
-void SplashIntro() {
+void SplashIntro(int centerY) {
+  CY = centerY;
   bg = BackgroundColor;
   ringTop = tft.color565(165, 211, 152);
   ringBottom = tft.color565(193, 219, 131);
@@ -223,7 +224,19 @@ void SplashIntro() {
   drawRingCap(0);
 }
 
-void SplashPlay() {
+// The last frame of the film, at once, with its centre at centerY
+void SplashFinalFrame(int centerY) {
+  SplashIntro(centerY);
+  cometStep(SPLASH_END);
+  sweepStep(SPLASH_END);
+  arcsStep(SPLASH_END);
+  pillsStep(SPLASH_END);
+  rippleStep(SPLASH_END);
+  textStep(SPLASH_END);
+  pillSprite.deleteSprite();
+}
+
+void SplashPlay(bool (*ready)(), void (*show)()) {
   uint32_t t0 = millis();
   tft.setViewport(0, 36, 320, 114, false);  // keeps the ripple off the title and the version line
   for (;;) {
@@ -235,7 +248,14 @@ void SplashPlay() {
     pillsStep(t);
     rippleStep(t);
     textStep(t);
+    if (ready && show && ready()) {                                // The tuner is known: its type and patch, outside the viewport
+      tft.resetViewport();
+      show();
+      tft.setViewport(0, 36, 320, 114, false);
+      ready = nullptr;
+    }
     delay(1);
   }
+  pillSprite.deleteSprite();                                       // Still there when show() ran past the end of the pills
   tft.resetViewport();
 }

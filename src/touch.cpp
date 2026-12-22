@@ -1,8 +1,8 @@
 #include "touch.h"
 #include "spectrum.h"
+#include "slideshow.h"
 #include "rds.h"
 #include "constants.h"
-#include <EEPROM.h>
 
 void doTouchEvent(uint16_t x, uint16_t y) {
   if (batteryWarningActive) {
@@ -12,6 +12,10 @@ void doTouchEvent(uint16_t x, uint16_t y) {
   }
   if (keylock) {                                                                                // Front panel locked (discussion #353)
     KeyLockFlash();
+    return;
+  }
+  if (logoView) {                                                                               // The RDS2 logo: a touch goes back
+    LogoClose();
     return;
   }
   if (spectrumvisible) {
@@ -29,7 +33,7 @@ void doTouchEvent(uint16_t x, uint16_t y) {
         return;
       }
       if (menuopen) {                                                     // Menu navigation
-        if (x > 18 && x < 78 && y > 150 && y < 190) KeyDown();            // ---------------
+        if (x > 18 && x < 78 && y > 150 && y < 190) KeyDown();
         if (x > 240 && x < 300 && y > 150 && y < 190) KeyUp();
         if ((x > 240 && x < 300 && y > 40 && y < 80) || (x > 130 && x < 190 && y > 150 && y < 190)) {
           touchrepeat = false;
@@ -37,69 +41,14 @@ void doTouchEvent(uint16_t x, uint16_t y) {
         }
         return;
       } else {
-        if (x > 8 && x < 158) {
-          if (y > 38 && y < 70) {
-            if (items[menupage] > 0) {
-              menuitem = 0;
-              menuoption = ITEM1;
-              DoMenu();
-            }
-          } else if (y > 78 && y < 110) {
-            if (items[menupage] > 1) {
-              menuitem = 1;
-              menuoption = ITEM2;
-              DoMenu();
-            }
-          } else if (y > 118 && y < 150) {
-            if (items[menupage] > 2) {
-              menuitem = 2;
-              menuoption = ITEM3;
-              DoMenu();
-            }
-          } else if (y > 158 && y < 190) {
-            if (items[menupage] > 3) {
-              menuitem = 3;
-              menuoption = ITEM4;
-              DoMenu();
-            }
-          } else if (y > 198 && y < 230) {
-            if (items[menupage] > 4) {
-              menuitem = 4;
-              menuoption = ITEM5;
-              DoMenu();
-            }
-          }
-        } else if (x > 163 && x < 313) {
-          if (y > 38 && y < 70) {
-            if (items[menupage] > 5) {
-              menuitem = 5;
-              menuoption = ITEM6;
-              DoMenu();
-            }
-          } else if (y > 78 && y < 110) {
-            if (items[menupage] > 6) {
-              menuitem = 6;
-              menuoption = ITEM7;
-              DoMenu();
-            }
-          } else if (y > 118 && y < 150) {
-            if (items[menupage] > 7) {
-              menuitem = 7;
-              menuoption = ITEM8;
-              DoMenu();
-            }
-          } else if (y > 158 && y < 190) {
-            if (items[menupage] > 8) {
-              menuitem = 8;
-              menuoption = ITEM9;
-              DoMenu();
-            }
-          } else if (y > 198 && y < 230) {
-            if (items[menupage] > 9) {
-              menuitem = 9;
-              menuoption = ITEM10;
-              DoMenu();
-            }
+        for (byte item = 0; item < items[menupage]; item++) {
+          int left, top;
+          MenuButtonPlace(item, left, top);
+          if (x > left && x < left + 150 && y > top && y < top + 32) {
+            menuitem = item;
+            menuoption = ITEM1 + item * ITEM_GAP;
+            DoMenu();
+            break;
           }
         }
         touchrepeat = true;
@@ -108,33 +57,39 @@ void doTouchEvent(uint16_t x, uint16_t y) {
     }
 
     if (!menu && !BWtune && !freqkeypadtune && !freqBandPicker) {                           // All pages except menu
-      if (x >= 276 && x < 319 && y >= 1 && y < 30 && batterydetect && !wifi && !screenmute) {
+      if (x >= 276 && x < 319 && y >= 1 && y < 30 && batterydetect && !wifi && !screenmute) {   // Battery icon
         touchrepeat = false;
-        CycleBatteryDisplay();                                            // Battery icon: cycle display mode
+        CycleBatteryDisplay();
         return;
       }
-      if (x > 30 && x < 65 && y > 0 && y < 30 && band < BAND_GAP) {       // ---------------------
-        doStereoToggle();                                                 // Stereo toggle
+      if (x > 30 && x < 65 && y > 0 && y < 30 && band < BAND_GAP) {
+        doStereoToggle();
         return;
       } else if (x > 155 && x < 250 && y > 0 && y < 30) {
-        BWSelectorOpen();                                                 // Set bandwidth
+        BWSelectorOpen();
         return;
       }
     }
 
-    if (BWtune) {                                                         // BW selector, 4 x 5 buttons
-      int col = -1, row = -1;
-      for (byte i = 0; i < 4; i++) if (x > 7 + i * 80 && x < 77 + i * 80) col = i;
-      for (byte i = 0; i < 5; i++) if (y > 35 + i * 40 && y < 65 + i * 40) row = i;
-      if (col < 0 || row < 0) return;
-      byte sel = row * 4 + col + 1;                                       // same numbering as the rotary cursor
-      if (sel != 20 && (band < BAND_GAP ? sel > 19 : sel > 4)) return;
+    if (BWtune) {                                                         // BW selector
+      byte sel = 0;
+      for (byte i = 1; i <= BWSelectorOK() && !sel; i++) {                // same numbering as the rotary cursor
+        int bx, by, bw, bh;
+        BWButtonRect(i, bx, by, bw, bh);
+        if (BWSlotUsed(i) && x > bx && x < bx + bw && y > by && y < by + bh) sel = i;
+      }
+      if (!sel) return;
       BWsettemp = sel;
-      if (sel == 20) {
+      if (sel == BWSelectorOK()) {
         leave = true;
         BWSelectorClose(true);
       } else {
-        if (sel == 18 || sel == 19) BWSelectorToggle(sel == 18); else BWSelectorPreview();
+        if (BWOption(sel)) {
+          BWOptionChange(sel);
+          if (!BWtune) return;                                                                    // Search closes the selector
+        } else if (BWSelectorModeAt(sel) != 255) BWSelectorDemod(BWSelectorModeAt(sel));
+        else if (band < BAND_GAP && (sel == BW_FM_IMS || sel == BW_FM_EQ)) BWSelectorToggle(sel == BW_FM_IMS);
+        else BWSelectorPreview();
         showBWSelector();
       }
       return;
@@ -166,9 +121,9 @@ void doTouchEvent(uint16_t x, uint16_t y) {
 
     if (!BWtune && !menu && !advancedRDS && !seek && !afscreen && !rdsstatscreen) {   // Normal radio mode
       if (band == BAND_SW && showSWMIBand && x >= 46 && x < 93 && y >= 46 && y < 65 && SpectrumSWGrid()) return;   // Metre band label: the grid
-      if (x > 0 && x < 320 && y > 180 && y < 240 && band < BAND_GAP) {    // -----------------
+      if (x > 0 && x < 320 && y > 180 && y < 240 && band < BAND_GAP) {
         leave = true;
-        BuildAdvancedRDS();                                               // Switch to Advanced RDS View
+        BuildAdvancedRDS();
         return;
       } else if (x > 60 && x < 240 && y > 40 && y < 100) {
         touchrepeat = false;
@@ -179,17 +134,17 @@ void doTouchEvent(uint16_t x, uint16_t y) {
         }
         return;
       } else if (x > 0 && x < 30 && y > 25 && y < 90) {
-        doTuneMode();                                                     // Toggle tune mode
+        doTuneMode();
         return;
       } else if (x > 250 && x < 320 && y > 50 && y < 80) {
-        toggleiMSEQ();                                                    // Toggle iMQ/EQ
+        toggleiMSEQ();
       }
     }
 
     if (!BWtune && !menu && advancedRDS && !seek && !afscreen) {          // Advanced RDS mode
-      if (x > 0 && x < 320 && y > 120 && y < 170) {                       // -----------------
+      if (x > 0 && x < 320 && y > 120 && y < 170) {                       // Back to the normal radio view
         leave = true;
-        BuildDisplay();                                                   // Switch to normal radio view
+        BuildDisplay();
         SelectBand();
         return;
       } else if (x > 0 && x < 320 && y > 180 && y < 240) {

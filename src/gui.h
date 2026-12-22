@@ -8,7 +8,6 @@
 #include "tft_panel.h"
 #include "TEF668X.h"
 #include "WiFiConnect.h"
-#include "menugraphics.h"
 
 
 extern bool advancedRDS;
@@ -32,8 +31,8 @@ extern bool freqkeypadtune;
 extern bool freqBandPicker;
 extern byte freqPickerCount;
 extern byte freqPickerSel;
-extern byte freqPickerBands[5];
-extern int freqPickerFreqs[5];
+extern byte freqPickerBands[];
+extern int freqPickerFreqs[];
 extern bool clockampm;
 extern bool compressedold;
 extern bool dropout;
@@ -42,6 +41,7 @@ extern bool dynamicspi;
 extern byte audiofeedback;
 extern bool fmsi;
 extern bool fullsearchrds;
+extern bool hasFMSI;
 extern bool hasafold;
 extern bool haseonold;
 extern bool hasrtplusold;
@@ -124,6 +124,8 @@ extern byte mempionly;
 extern byte memstartpos;
 extern byte memstoppos;
 extern byte menuitem;
+extern void OpenGames();
+extern void AboutTick();
 extern byte menupage;
 extern byte MSold;
 extern byte poweroptions;
@@ -242,11 +244,12 @@ void BuildAFScreen();
 void BuildRDSStatScreen();
 void BuildMenu();
 void MenuPageBackground();                                                                       // The background picture of a menu page
-void MenuLineBackground(byte position, bool selected);
-void MenuButtonBackground();                                                                     // PSSprite: the background of a menu button of the touch model                                           // FullLineSprite: the background of a menu row, with the selector bar
+void MenuLineBackground(byte position, bool selected);                                           // FullLineSprite: the background of a menu row, with the selector bar
+void MenuButtonBackground();                                                                     // PSSprite: the background of a menu button of the touch model
 void BuildAdvancedRDS();
 extern bool modLevelForceRedraw;
 void BuildDisplay();
+void DrawModScale(bool active);
 void BuildBWSelector();
 void MenuUpDown(bool dir);
 void DoMenu();
@@ -256,12 +259,25 @@ byte SquelchMode();
 void SetSquelchMode(byte mode);
 int SquelchLevelValue();
 void DrawSquelchMode(TFT_eSprite &spr, int x, int y, uint8_t datum);
-void drawButton(const char* text, byte button_number, bool active, bool selected, int yOffset = 0, bool showUnderline = true, int spacingY = 10);
+void drawButton(const char* text, int x, int y, int w, int h, bool active, bool selected, bool showUnderline);
 String removeNewline(String inputString);
 String shortLine(String text);
 void showMenuOpenTouchButtons();
 void showBWSelector();
+byte BWSelectorOK();
+byte BWPosition(byte filter);
+bool BWSlotUsed(byte sel);
+byte BWSelectorModeAt(byte sel);
+void BWButtonRect(byte sel, int &x, int &y, int &w, int &h);
+const char *BWLabelAM(byte button);
+byte SelectorMode(byte index);
+byte BWOption(byte sel);
+void drawBWButton(byte sel, bool selected);
+byte &Demod();
+extern const uint16_t popupbackground[], popupbackground_wo[];                                  // menugraphics.h, only once in the flash
 void BuildFreqKeypad();
+String AirFrequencyText(unsigned int freq);
+bool AMBandEnabled(byte b);
 void showFreqKeypad();
 void BuildFreqBandPicker();
 void showFreqBandPicker();
@@ -292,7 +308,7 @@ extern uint8_t doAutoMemory(uint16_t startfreq, uint16_t stopfreq, uint8_t start
 extern void ClearMemoryRange(uint8_t start, uint8_t stop);
 extern bool handleCreateNewLogbook();
 extern const char* textUI(uint16_t number);
-// Screen and Device settings pages (gui.cpp), startup functions reachable from the menu.
+// Device settings page: the startup functions, reachable from the menu
 extern byte displayflip;
 extern byte rotarymode;
 extern bool invertdisplay;

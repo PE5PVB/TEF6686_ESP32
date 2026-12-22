@@ -14,8 +14,6 @@
 // it polls the keys itself and returns to the menu when done. Its own chrome keeps fixed
 // colours so the preview is the only place where the theme shows.
 
-bool themeeditor;
-
 #define ROLES   22
 #define SMOOTHS 10
 #define NAME_MAX 12
@@ -700,7 +698,6 @@ static void SaveCurrentTheme() {
 // New, Edit or Delete a slot. A new theme starts from a factory theme; editing walks the
 // groups of roles, the name and the save and reset rows.
 static void Editor() {
-  themeeditor = true;
   Release();
   for (;;) {
     String actions[] = {textUI(364), textUI(365), textUI(366)};
@@ -778,7 +775,6 @@ static void Editor() {
         SaveCurrentTheme();
         cueConfirm();
         Release();
-        themeeditor = false;
         return;
       }
       int start = groupStart[group], size = groupStart[group + 1] - start, field = 0;
@@ -787,7 +783,6 @@ static void Editor() {
     }
   }
   Release();
-  themeeditor = false;
 }
 
 void ThemeMenuLeave() {

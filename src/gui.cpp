@@ -1,10 +1,14 @@
 #include "gui.h"
+#include "menugraphics.h"
 #include "spectrum.h"
 #include "theme_editor.h"
 #include "rds.h"
 #include "constants.h"
 #include "audiocues.h"
 #include "eibi.h"
+#include "cw.h"
+#include "splash.h"
+#include "Tuner_Interface.h"
 #include <WiFi.h>
 #include <Wire.h>
 #include <EEPROM.h>
@@ -16,6 +20,18 @@ long NTPoffsetSeconds() {
   return NTPoffset < 0 ? -seconds : seconds;
 }
 
+// The AM bands that are switched on, e.g. "LW,MW,VHF"
+static String AMBandText() {
+  static const uint16_t names[] = {102, 103, 104, 223};                                         // LW, MW, SW, VHF
+  String text;
+  for (byte i = 0; i < 4; i++) {
+    if (!AMBandEnabled(BAND_LW + i)) continue;
+    if (text.length()) text += ",";
+    text += textUI(names[i]);
+  }
+  return text.length() ? text : String(textUI(83));
+}
+
 // +1, -3:30, +5:45
 String UTCoffsetText(long seconds) {
   long minutes = abs(seconds) / 60;
@@ -24,13 +40,11 @@ String UTCoffsetText(long seconds) {
   return text;
 }
 
-// Off, On or On + morse
 static String AudioFeedbackText() {
   return textUI(audiofeedback == AUDIO_MORSE ? 351 : audiofeedback ? 31 : 30);
 }
 
 extern mem presets[];
-bool setWiFiConnectParam = false;
 
 void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de/online/rgb565-color-picker/
   switch (ThemeBase()) {
@@ -620,14 +634,11 @@ void doTheme() {  // Use this to put your own colors in: http://www.barth-dev.de
 }
 
 void BuildRDSStatScreen() {
-  // Only build screen if not already active
   if (!rdsstatscreen) {
-    // Set page flags
     afscreen      = false;
     advancedRDS   = false;
     rdsstatscreen = true;
 
-    // --- Draw frame and static lines ---
     tft.fillScreen(BackgroundColor);
     tft.drawRect(0, 0, 320, 240, FrameColor);
     tft.drawLine(0, 30, 320, 30, FrameColor);
@@ -642,10 +653,8 @@ void BuildRDSStatScreen() {
     tft.drawLine(160, 50, 160, 218, FrameColor);
     tft.drawLine(240, 50, 240, 218, FrameColor);
 
-    // --- Column headers ---
     tftPrint(ALEFT, "kHz", 205, 4, ActiveColor, ActiveColorSmooth, 28);
 
-    // --- Labels above packet columns ---
     tftPrint(ALEFT, "ERRORS", 3, 34, ActiveColor, ActiveColorSmooth, 16);
     tftPrint(ALEFT, "A:", 66, 34, ActiveColor, ActiveColorSmooth, 16);
     tftPrint(ALEFT, "B:", 104, 34, ActiveColor, ActiveColorSmooth, 16);
@@ -653,11 +662,9 @@ void BuildRDSStatScreen() {
     tftPrint(ALEFT, "D:", 180, 34, ActiveColor, ActiveColorSmooth, 16);
     tftPrint(ALEFT, "BER", 250, 34, ActiveColor, ActiveColorSmooth, 16);
 
-    // --- Group labels setup ---
-    const uint16_t xcol[4] = {10, 90, 170, 250};       // column X positions
-    const uint16_t rowY[8] = {56, 76, 96, 116, 136, 156, 176, 196}; // row Y positions
+    const uint16_t xcol[4] = {10, 90, 170, 250};
+    const uint16_t rowY[8] = {56, 76, 96, 116, 136, 156, 176, 196};
 
-    // Labels for each group (A/B)
     const char* const groups[16][2] = {
       {"0A", "0B"}, {"1A", "1B"}, {"2A", "2B"}, {"3A", "3B"},
       {"4A", "4B"}, {"5A", "5B"}, {"6A", "6B"}, {"7A", "7B"},
@@ -665,27 +672,24 @@ void BuildRDSStatScreen() {
       {"12A", "12B"}, {"13A", "13B"}, {"14A", "14B"}, {"15A", "15B"}
     };
 
-    // --- Draw group labels in columns with correct Y positions ---
-    for (uint8_t col = 0; col < 4; col++) {      // 4 columns
-      for (uint8_t row = 0; row < 4; row++) {    // 4 groups per column
-        uint8_t g = col * 4 + row;               // group index 0..15
-        tftPrint(ALEFT, groups[g][0], xcol[col], rowY[row * 2], ActiveColor, ActiveColorSmooth, 16);   // A
-        tftPrint(ALEFT, groups[g][1], xcol[col], rowY[row * 2 + 1], ActiveColor, ActiveColorSmooth, 16); // B
+    for (uint8_t col = 0; col < 4; col++) {      // 4 groups per column, each with an A and a B row
+      for (uint8_t row = 0; row < 4; row++) {
+        uint8_t g = col * 4 + row;
+        tftPrint(ALEFT, groups[g][0], xcol[col], rowY[row * 2], ActiveColor, ActiveColorSmooth, 16);
+        tftPrint(ALEFT, groups[g][1], xcol[col], rowY[row * 2 + 1], ActiveColor, ActiveColorSmooth, 16);
       }
     }
 
     StatCursorDraw();                                                                           // The selected group stays selected
 
-    // --- Draw 0.0 % in four columns ---
     const uint16_t pctX[4] = {70, 150, 230, 310};
     for (uint8_t c = 0; c < 4; c++) {
       for (uint8_t y = 56; y < 216; y += 20) {
-        tftPrint(ARIGHT, "0.0", pctX[c] - 10, y, GreyoutColor, BackgroundColor, 16); // placeholder value
+        tftPrint(ARIGHT, "0.0", pctX[c] - 10, y, GreyoutColor, BackgroundColor, 16);
         tftPrint(ACENTER, "%", pctX[c], y, GreyoutColor, BackgroundColor, 16);
       }
     }
 
-    // --- Reset stored states ---
     RDSstatusold      = !RDSstatusold;
     Stereostatusold   = false;
     BWreset           = true;
@@ -698,7 +702,6 @@ void BuildRDSStatScreen() {
     dropout           = false;
     rdsreset          = true;
 
-    // --- Clear previous RDS block counters ---
     for (int x = 0; x < 33; x++) {
       processed_rdsblocksold[x] = 0;
       blockcounterold[x]       = 0;
@@ -972,7 +975,7 @@ void ShowOneLine(byte position, byte item, bool selected) {
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
           FullLineSprite.drawString("MHz", 298, 2);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          FullLineSprite.drawString(String(LowEdgeSet / 10 + ConverterSet, DEC) + "." + String(LowEdgeSet % 10 + ConverterSet, DEC), 258, 2);
+          FullLineSprite.drawString(String(LowEdgeSet / 10 + ConverterSet, DEC) + "." + String(LowEdgeSet % 10, DEC), 258, 2);
           break;
 
         case AMSETTINGS:
@@ -1016,7 +1019,7 @@ void ShowOneLine(byte position, byte item, bool selected) {
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
           FullLineSprite.drawString("MHz", 298, 2);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          FullLineSprite.drawString(String(memstartfreq / 10 + ConverterSet, DEC) + "." + String(memstartfreq % 10 + ConverterSet, DEC), 258, 2);
+          FullLineSprite.drawString(String(memstartfreq / 10 + ConverterSet, DEC) + "." + String(memstartfreq % 10, DEC), 258, 2);
           break;
       }
       break;
@@ -1084,7 +1087,7 @@ void ShowOneLine(byte position, byte item, bool selected) {
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
           FullLineSprite.drawString("MHz", 298, 2);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          FullLineSprite.drawString(String(HighEdgeSet / 10 + ConverterSet, DEC) + "." + String(HighEdgeSet % 10 + ConverterSet, DEC), 258, 2);
+          FullLineSprite.drawString(String(HighEdgeSet / 10 + ConverterSet, DEC) + "." + String(HighEdgeSet % 10, DEC), 258, 2);
           break;
 
         case AMSETTINGS:
@@ -1128,7 +1131,7 @@ void ShowOneLine(byte position, byte item, bool selected) {
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
           FullLineSprite.drawString("MHz", 298, 2);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          FullLineSprite.drawString(String(memstopfreq / 10 + ConverterSet, DEC) + "." + String(memstopfreq % 10 + ConverterSet, DEC), 258, 2);
+          FullLineSprite.drawString(String(memstopfreq / 10 + ConverterSet, DEC) + "." + String(memstopfreq % 10, DEC), 258, 2);
           break;
       }
       break;
@@ -1617,39 +1620,8 @@ void ShowOneLine(byte position, byte item, bool selected) {
 
           FullLineSprite.setTextDatum(TR_DATUM);
           FullLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-#ifdef HAS_AIR_BAND
-          switch (bandAM) {
-            case AM_BAND_ALL: FullLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104) + String(",") + textUI(223), 298, 2); break;
-            case AM_BAND_LW_MW_SW: FullLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104), 298, 2); break;
-            case AM_BAND_LW_MW_AIR: FullLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(223), 298, 2); break;
-            case AM_BAND_LW_SW_AIR: FullLineSprite.drawString(textUI(102) + String(",") + textUI(104) + String(",") + textUI(223), 298, 2); break;
-            case AM_BAND_MW_SW_AIR: FullLineSprite.drawString(textUI(103) + String(",") + textUI(104) + String(",") + textUI(223), 298, 2); break;
-            case AM_BAND_LW_MW: FullLineSprite.drawString(textUI(102) + String(",") + textUI(103), 298, 2); break;
-            case AM_BAND_LW_SW: FullLineSprite.drawString(textUI(102) + String(",") + textUI(104), 298, 2); break;
-            case AM_BAND_LW_AIR: FullLineSprite.drawString(textUI(102) + String(",") + textUI(223), 298, 2); break;
-            case AM_BAND_MW_SW: FullLineSprite.drawString(textUI(103) + String(",") + textUI(104), 298, 2); break;
-            case AM_BAND_MW_AIR: FullLineSprite.drawString(textUI(103) + String(",") + textUI(223), 298, 2); break;
-            case AM_BAND_SW_AIR: FullLineSprite.drawString(textUI(104) + String(",") + textUI(223), 298, 2); break;
-            case AM_BAND_LW: FullLineSprite.drawString(textUI(102), 298, 2); break;
-            case AM_BAND_MW: FullLineSprite.drawString(textUI(103), 298, 2); break;
-            case AM_BAND_SW: FullLineSprite.drawString(textUI(104), 298, 2); break;
-            case AM_BAND_AIR: FullLineSprite.drawString(textUI(223), 298, 2); break;
-            case AM_BAND_NONE: FullLineSprite.drawString(textUI(83), 298, 2); break;
-          }
+          FullLineSprite.drawString(AMBandText(), 298, 2);
           break;
-#else
-          switch (bandAM) {
-            case AM_BAND_ALL: FullLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104), 298, 2); break;
-            case AM_BAND_LW_MW: FullLineSprite.drawString(textUI(102) + String(",") + textUI(103), 298, 2); break;
-            case AM_BAND_LW_SW: FullLineSprite.drawString(textUI(102) + String(",") + textUI(104), 298, 2); break;
-            case AM_BAND_MW_SW: FullLineSprite.drawString(textUI(103) + String(",") + textUI(104), 298, 2); break;
-            case AM_BAND_LW: FullLineSprite.drawString(textUI(102), 298, 2); break;
-            case AM_BAND_MW: FullLineSprite.drawString(textUI(103), 298, 2); break;
-            case AM_BAND_SW: FullLineSprite.drawString(textUI(104), 298, 2); break;
-            case AM_BAND_NONE: FullLineSprite.drawString(textUI(83), 298, 2); break;
-          }
-          break;
-#endif
 
         case DISPLAYSETTINGS:
           FullLineSprite.setTextDatum(TL_DATUM);
@@ -1828,7 +1800,7 @@ void ShowOneLine(byte position, byte item, bool selected) {
         case INDEX:
           FullLineSprite.setTextDatum(TC_DATUM);
           FullLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-          FullLineSprite.drawString(removeNewline(textUI(70)), 152, 2);
+          FullLineSprite.drawString(removeNewline(textUI(386)), 152, 2);
           break;
 
         case MAINSETTINGS:
@@ -1918,7 +1890,14 @@ void MenuButtonBackground() {
   }
 }
 
-void ShowOneButton(byte position, byte item, bool selected) {
+// Two columns of five buttons, of six on a page with more than ten items
+void MenuButtonPlace(byte item, int &x, int &y) {
+  const byte rows = items[menupage] > 10 ? 6 : 5;
+  x = item < rows ? 8 : 163;
+  y = 38 + item % rows * (rows == 6 ? 33 : 40);
+}
+
+void ShowOneButton(byte item, bool selected) {
   MenuButtonBackground();
 
   int setupLabel = SetupMenuLabel(menupage, item);
@@ -2076,7 +2055,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString("MHz", 77, 15);
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
           PSSprite.setTextDatum(TR_DATUM);
-          PSSprite.drawString(String(LowEdgeSet / 10 + ConverterSet, DEC) + "." + String(LowEdgeSet % 10 + ConverterSet, DEC), 73, 15);
+          PSSprite.drawString(String(LowEdgeSet / 10 + ConverterSet, DEC) + "." + String(LowEdgeSet % 10, DEC), 73, 15);
           break;
 
         case AMSETTINGS:
@@ -2125,7 +2104,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString("MHz", 77, 15);
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
           PSSprite.setTextDatum(TR_DATUM);
-          PSSprite.drawString(String(memstartfreq / 10 + ConverterSet, DEC) + "." + String(memstartfreq % 10 + ConverterSet, DEC), 73, 15);
+          PSSprite.drawString(String(memstartfreq / 10 + ConverterSet, DEC) + "." + String(memstartfreq % 10, DEC), 73, 15);
           break;
       }
       break;
@@ -2196,7 +2175,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString("MHz", 77, 15);
           PSSprite.setTextDatum(TR_DATUM);
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          PSSprite.drawString(String(HighEdgeSet / 10 + ConverterSet, DEC) + "." + String(HighEdgeSet % 10 + ConverterSet, DEC), 73, 15);
+          PSSprite.drawString(String(HighEdgeSet / 10 + ConverterSet, DEC) + "." + String(HighEdgeSet % 10, DEC), 73, 15);
           break;
 
         case AMSETTINGS:
@@ -2238,7 +2217,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString("MHz", 77, 15);
           PSSprite.setTextDatum(TR_DATUM);
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-          PSSprite.drawString(String(memstopfreq / 10 + ConverterSet, DEC) + "." + String(memstopfreq % 10 + ConverterSet, DEC), 73, 15);
+          PSSprite.drawString(String(memstopfreq / 10 + ConverterSet, DEC) + "." + String(memstopfreq % 10, DEC), 73, 15);
           break;
       }
       break;
@@ -2745,39 +2724,8 @@ void ShowOneButton(byte position, byte item, bool selected) {
           PSSprite.drawString(shortLine(removeNewline(textUI(101))), 75, 1);
 
           PSSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-#ifdef HAS_AIR_BAND
-          switch (bandAM) {
-            case AM_BAND_ALL: PSSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104) + String(",") + textUI(223), 75, 15); break;
-            case AM_BAND_LW_MW_SW: PSSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104), 75, 15); break;
-            case AM_BAND_LW_MW_AIR: PSSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(223), 75, 15); break;
-            case AM_BAND_LW_SW_AIR: PSSprite.drawString(textUI(102) + String(",") + textUI(104) + String(",") + textUI(223), 75, 15); break;
-            case AM_BAND_MW_SW_AIR: PSSprite.drawString(textUI(103) + String(",") + textUI(104) + String(",") + textUI(223), 75, 15); break;
-            case AM_BAND_LW_MW: PSSprite.drawString(textUI(102) + String(",") + textUI(103), 75, 15); break;
-            case AM_BAND_LW_SW: PSSprite.drawString(textUI(102) + String(",") + textUI(104), 75, 15); break;
-            case AM_BAND_LW_AIR: PSSprite.drawString(textUI(102) + String(",") + textUI(223), 75, 15); break;
-            case AM_BAND_MW_SW: PSSprite.drawString(textUI(103) + String(",") + textUI(104), 75, 15); break;
-            case AM_BAND_MW_AIR: PSSprite.drawString(textUI(103) + String(",") + textUI(223), 75, 15); break;
-            case AM_BAND_SW_AIR: PSSprite.drawString(textUI(104) + String(",") + textUI(223), 75, 15); break;
-            case AM_BAND_LW: PSSprite.drawString(textUI(102), 75, 15); break;
-            case AM_BAND_MW: PSSprite.drawString(textUI(103), 75, 15); break;
-            case AM_BAND_SW: PSSprite.drawString(textUI(104), 75, 15); break;
-            case AM_BAND_AIR: PSSprite.drawString(textUI(223), 75, 15); break;
-            case AM_BAND_NONE: PSSprite.drawString(textUI(83), 75, 15); break;
-          }
+          PSSprite.drawString(AMBandText(), 75, 15);
           break;
-#else
-          switch (bandAM) {
-            case AM_BAND_ALL: PSSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104), 75, 15); break;
-            case AM_BAND_LW_MW: PSSprite.drawString(textUI(102) + String(",") + textUI(103), 75, 15); break;
-            case AM_BAND_LW_SW: PSSprite.drawString(textUI(102) + String(",") + textUI(104), 75, 15); break;
-            case AM_BAND_MW_SW: PSSprite.drawString(textUI(103) + String(",") + textUI(104), 75, 15); break;
-            case AM_BAND_LW: PSSprite.drawString(textUI(102), 75, 15); break;
-            case AM_BAND_MW: PSSprite.drawString(textUI(103), 75, 15); break;
-            case AM_BAND_SW: PSSprite.drawString(textUI(104), 75, 15); break;
-            case AM_BAND_NONE: PSSprite.drawString(textUI(83), 75, 15); break;
-          }
-          break;
-#endif
 
         case DISPLAYSETTINGS:
           PSSprite.setTextDatum(TC_DATUM);
@@ -2950,7 +2898,7 @@ void ShowOneButton(byte position, byte item, bool selected) {
         case INDEX:
           PSSprite.setTextDatum(TC_DATUM);
           PSSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-          PSSprite.drawString(shortLine(removeNewline(textUI(70))), 75, 8);
+          PSSprite.drawString(shortLine(removeNewline(textUI(386))), 75, 8);
           break;
 
         case MAINSETTINGS:
@@ -3035,17 +2983,17 @@ void ShowOneButton(byte position, byte item, bool selected) {
       }
       break;
   }
-  PSSprite.pushSprite((position > ITEM5 ? 163 : 8), (position * 2) - 22 - (position > ITEM5 ? 200 : 0));
+  int x, y;
+  MenuButtonPlace(item, x, y);
+  PSSprite.pushSprite(x, y);
   if (selected) {
-    tft.drawRect((position > ITEM5 ? 163 : 8),
-                 (position * 2) - 22 - (position > ITEM5 ? 200 : 0), 150, 32, PrimaryColor);
-    tft.drawRect((position > ITEM5 ? 164 : 9),
-                 (position * 2) - 21 - (position > ITEM5 ? 200 : 0), 148, 30, PrimaryColor);
+    tft.drawRect(x, y, 150, 32, PrimaryColor);
+    tft.drawRect(x + 1, y + 1, 148, 30, PrimaryColor);
   }
 }
 
 void BuildBWSelector() {
-  BWsettemp = (band < BAND_GAP && BWset == 0) ? 17 : BWset;  // Auto has cursor position 17
+  BWsettemp = BWPosition(BWset);
   switch (ThemeBase()) {
     case 7: tft.pushImage (0, 0, 320, 240, configurationbackground_wo); break;
     default: tft.pushImage (0, 0, 320, 240, configurationbackground); break;
@@ -3055,17 +3003,7 @@ void BuildBWSelector() {
 }
 
 void showBWSelector() {
-  if (band < BAND_GAP) {
-    for (int x = 0; x < 17; x++) drawButton(BWButtonLabelsFM[x], x, (BWsetOpen == x + 1 || (BWsetOpen == 0 && x == 16) ? true : false), false);
-    drawButton(BWButtonLabelsFM[17], 17, (!iMSset ? true : false), false);
-    drawButton(BWButtonLabelsFM[18], 18, (!EQset ? true : false), false);
-    drawButton("OK", 19, false, false);
-  } else {
-    for (int x = 0; x < 4; x++) {
-      drawButton(BWButtonLabelsAM[x], x, (BWsetOpen == x + 1 ? true : false), false);
-    }
-    drawButton("OK", 19, false, false);
-  }
+  for (byte sel = 1; sel <= BWSelectorOK(); sel++) if (BWSlotUsed(sel)) drawBWButton(sel, false);
 }
 
 void BuildFreqKeypad() {
@@ -3079,12 +3017,12 @@ void BuildFreqKeypad() {
 
 // Band validity for the digits entered so far; also returns the frequency the
 // selected band would tune to (0 = none).
-static int FreqInputMatches(bool validBands[5]) {
-  byte matches[5];
-  int freqs[5];
+static int FreqInputMatches(bool validBands[FREQ_INPUT_BANDS]) {
+  byte matches[FREQ_INPUT_BANDS];
+  int freqs[FREQ_INPUT_BANDS];
   byte count = FindBandMatches(freq_in, matches, freqs);
   int normalized = 0;
-  for (byte i = 0; i < 5; i++) {
+  for (byte i = 0; i < FREQ_INPUT_BANDS; i++) {
     validBands[i] = !freq_in;
     for (byte j = 0; j < count; j++) if (matches[j] == freqInputBands[i]) validBands[i] = true;
   }
@@ -3098,18 +3036,18 @@ static void drawFreqInputBand(byte i, bool valid) {
   bool selected = freqInputBand == freqInputBands[i];
   tft.fillRect(bounds.x, bounds.y, bounds.w, bounds.h, selected ? FrameColor : BackgroundColor);
   tft.drawRect(bounds.x, bounds.y, bounds.w, bounds.h, freqKeyFocus == i ? PrimaryColor : GreyoutColor);
-  if (selected) tft.fillRect(bounds.x + 15, 91, 28, 2, PrimaryColor);
-  tftPrint(ACENTER, freqInputBandNames[i], bounds.x + 29, 73,
+  if (selected) tft.fillRect(bounds.x + bounds.w / 2 - 14, 91, 28, 2, PrimaryColor);
+  tftPrint(ACENTER, freqInputBandNames[i], bounds.x + bounds.w / 2, 73,
            valid ? ActiveColor : GreyoutColor, selected ? FrameColor : BackgroundColor, 16);
 }
 
 static void drawFreqInputKey(byte key) {
-  if (!FreqInputControlVisible(key + 5)) return;
-  const FreqInputRect bounds = FreqInputBounds(key + 5);
+  if (!FreqInputControlVisible(key + FREQ_INPUT_BANDS)) return;
+  const FreqInputRect bounds = FreqInputBounds(key + FREQ_INPUT_BANDS);
   const int x = bounds.x + 2, y = bounds.y + 2;
   tft.fillRect(bounds.x, bounds.y, bounds.w, bounds.h, BackgroundColor);
   tft.drawRect(bounds.x, bounds.y, bounds.w, bounds.h,
-               freqKeyFocus == key + 5 ? PrimaryColor : GreyoutColor);
+               freqKeyFocus == key + FREQ_INPUT_BANDS ? PrimaryColor : GreyoutColor);
   tft.pushImage(x, y, 70, 30, ThemeBase() == 7 ? bwselector_wo : bwselector);
   if (key == 14) {
     // Draw <- on one centerline; font glyph baselines differ between languages.
@@ -3125,31 +3063,31 @@ static void drawFreqInputKey(byte key) {
 
 // One control only: used when the rotary focus moves, so the rest stays untouched.
 void drawFreqInputControl(byte focus) {
-  if (focus < 5) {
-    bool valid[5];
+  if (focus < FREQ_INPUT_BANDS) {
+    bool valid[FREQ_INPUT_BANDS];
     FreqInputMatches(valid);
     drawFreqInputBand(focus, valid[focus]);
   } else {
-    drawFreqInputKey(focus - 5);
+    drawFreqInputKey(focus - FREQ_INPUT_BANDS);
   }
 }
 
 // Preview line and band row: everything that depends on the digits or the band.
 void showFreqInputStatus() {
-  bool valid[5];
+  bool valid[FREQ_INPUT_BANDS];
   int normalized = FreqInputMatches(valid);
   tft.fillRect(4, 30, 312, 34, BackgroundColor);
-  // Show exactly what will be tuned, in addition to the digits being entered.
   String preview = String(freq_in);
   if (normalized) {
     preview += " > ";
     if (freqInputBand < BAND_GAP) preview += String(normalized / 100.0, 2) + " MHz";
+    else if (freqInputBand == BAND_AIR) preview += AirFrequencyText(normalized) + " MHz";
     else preview += String(normalized) + " kHz";
   }
   tftPrint(ACENTER, preview, 160, 39,
            normalized || !freq_in ? PrimaryColor : SignificantColor,
            PrimaryColorSmooth, 16);
-  for (byte i = 0; i < 5; i++) drawFreqInputBand(i, valid[i]);
+  for (byte i = 0; i < FREQ_INPUT_BANDS; i++) drawFreqInputBand(i, valid[i]);
 }
 
 void showFreqKeypad() {
@@ -3166,10 +3104,8 @@ void BuildFreqBandPicker() {
   showFreqBandPicker();
 }
 
-// Row positions for the frequency band picker. gui.cpp draws with this and
-// touch.cpp hit tests with it, so the two cannot drift apart. The rows are
-// centred above the hint line at the bottom, and the spacing is tightened if
-// there are too many matches to fit.
+// Row positions of the frequency band picker, shared by the drawing here and the hit test in touch.cpp.
+// The rows are centred above the hint line; the spacing is tightened when they do not fit.
 void FreqBandPickerLayout(int &startY, int &pitch) {
   const int span = FREQPICKER_HINT_Y - FREQPICKER_TOP;
   pitch = FREQPICKER_ROW_H + 8;
@@ -3198,17 +3134,22 @@ void showFreqBandPicker() {
       case BAND_LW:   label = "LW " + String(f) + " kHz"; break;
       case BAND_MW:   label = "MW " + String(f) + " kHz"; break;
       case BAND_SW:   label = "SW " + String(f) + " kHz"; break;
+      case BAND_AIR:  label = "VHF " + AirFrequencyText(f) + " MHz"; break;
     }
     bool selected = (i == freqPickerSel);
     tftPrint(ACENTER, label, 160, y + 8, selected ? PrimaryColor : ActiveColor, selected ? PrimaryColorSmooth : ActiveColorSmooth, 16);
   }
 
-  // Tells the user how to get out. Needed on sets without a touch screen,
-  // where nothing on this screen can be tapped.
+  // How to get out: without a touch screen nothing here can be tapped
   tftPrint(ACENTER, textUI(184), 160, FREQPICKER_HINT_Y, SecondaryColor, SecondaryColorSmooth, 16);
 }
 
 static byte DeviceItemCount();
+
+// The choices behind AM_BAND_NONE need the air band
+static byte AMBandChoices() {
+  return AirBandAvailable() ? AM_BAND_CNT : AM_BAND_NONE + 1;
+}
 
 void BuildMenu() {
   items[DEVICESETTINGS] = DeviceItemCount();                                                   // Touch rows only on a touch model, SPI speed only where supported
@@ -3236,27 +3177,9 @@ void BuildMenu() {
     tft.drawRoundRect(4, 4, 15, 20, 3, ActiveColor);
     tft.fillTriangle(12, 8, 8, 14, 12, 20, (ThemeBase() == 7 ? White : ActiveColor));
 
-    if (items[menupage] > 0) ShowOneButton(ITEM1, 0, false);
-    if (items[menupage] > 1) ShowOneButton(ITEM2, 1, false);
-    if (items[menupage] > 2) ShowOneButton(ITEM3, 2, false);
-    if (items[menupage] > 3) ShowOneButton(ITEM4, 3, false);
-    if (items[menupage] > 4) ShowOneButton(ITEM5, 4, false);
-    if (items[menupage] > 5) ShowOneButton(ITEM6, 5, false);
-    if (items[menupage] > 6) ShowOneButton(ITEM7, 6, false);
-    if (items[menupage] > 7) ShowOneButton(ITEM8, 7, false);
-    if (items[menupage] > 8) ShowOneButton(ITEM9, 8, false);
-    if (items[menupage] > 9) ShowOneButton(ITEM10, 9, false);
+    for (byte i = 0; i < items[menupage]; i++) ShowOneButton(i, false);
   } else {
-    ShowOneLine(ITEM1, 0, (menuoption == ITEM1 ? true : false));
-    ShowOneLine(ITEM2, 1, (menuoption == ITEM2 ? true : false));
-    ShowOneLine(ITEM3, 2, (menuoption == ITEM3 ? true : false));
-    ShowOneLine(ITEM4, 3, (menuoption == ITEM4 ? true : false));
-    ShowOneLine(ITEM5, 4, (menuoption == ITEM5 ? true : false));
-    ShowOneLine(ITEM6, 5, (menuoption == ITEM6 ? true : false));
-    ShowOneLine(ITEM7, 6, (menuoption == ITEM7 ? true : false));
-    ShowOneLine(ITEM8, 7, (menuoption == ITEM8 ? true : false));
-    ShowOneLine(ITEM9, 8, (menuoption == ITEM9 ? true : false));
-    ShowOneLine(ITEM10, 9, (menuoption == ITEM10 ? true : false));
+    for (byte i = 0; i < 10; i++) ShowOneLine(ITEM1 + i * ITEM_GAP, i, i == menuitem);
   }
 
   analogWrite(SMETERPIN, 0);
@@ -3396,6 +3319,32 @@ void BuildAdvancedRDS() {
   xPos5 = 0;
 }
 
+// The scale of the modulation meter: the peak deviation on FM, 0 - 100 kHz, the modulation on AM, 0 - 120 %
+void DrawModScale(bool active) {
+  uint16_t color = active ? ActiveColor : GreyoutColor, smooth = active ? ActiveColorSmooth : BackgroundColor;
+  tft.fillRect(16, 141, 178, 19, BackgroundColor);
+  tft.drawLine(16, 143, 189, 143, color);
+  tft.fillRect(1, 127, 13, 17, BackgroundColor);                                                 // The letter changes with the band
+  tftPrint(ACENTER, band < BAND_GAP ? "\xCE\x94" : "M", 7, 128, color, smooth, 16);            // FM: a capital delta, the deviation; AM bands: the modulation
+  if (band < BAND_GAP) {
+    for (byte kHz = 5; kHz <= 95; kHz += 5) {
+      int x = 16 + 2 * (kHz * 86 / 100);
+      tft.fillRect(x, 141, 2, 2, active ? (kHz >= 75 ? BarSignificantColor : ModBarInsignificantColor) : GreyoutColor);
+      if (kHz % 15 == 0) tftPrint(ACENTER, String(kHz), x + 1, 144, color, smooth, 16);
+    }
+  } else {
+    for (byte segments = 0; segments < 84; segments++) {
+      bool high = segments > 54;
+      if (high ? (segments - 53) % 10 == 0 : (segments + 1) % 6 == 0) tft.fillRect(22 + 2 * segments, 141, 2, 2, active ? (high ? BarSignificantColor : ModBarInsignificantColor) : GreyoutColor);
+    }
+    tftPrint(ALEFT, "10", 24, 144, color, smooth, 16);
+    tftPrint(ALEFT, "30", 54, 144, color, smooth, 16);
+    tftPrint(ALEFT, "50", 84, 144, color, smooth, 16);
+    tftPrint(ALEFT, "70", 114, 144, color, smooth, 16);
+    tftPrint(ALEFT, "100", 160, 144, color, smooth, 16);
+  }
+}
+
 void BuildDisplay() {
   afscreen = false;
   rdsstatscreen = false;
@@ -3422,19 +3371,13 @@ void BuildDisplay() {
   tft.drawLine(257, 144, 257, 180, FrameColor);
   tft.drawLine(248, 30, 248, 0, FrameColor);
 
-  if (!showmodulation) tft.drawLine(16, 143, 189, 143, GreyoutColor); else tft.drawLine(16, 143, 189, 143, ActiveColor);
+  DrawModScale(showmodulation);
 
   for (byte segments = 0; segments < 84; segments++) {
     if (segments > 54) {
-      if (((segments - 53) % 10) == 0) {
-        tft.fillRect(22 + (2 * segments), 112, 2, 2, BarSignificantColor);
-        if (!showmodulation) tft.fillRect(22 + (2 * segments), 141, 2, 2, GreyoutColor); else tft.fillRect(22 + (2 * segments), 141, 2, 2, BarSignificantColor);
-      }
+      if (((segments - 53) % 10) == 0) tft.fillRect(22 + (2 * segments), 112, 2, 2, BarSignificantColor);
     } else {
-      if (((segments + 1) % 6) == 0) {
-        tft.fillRect(22 + (2 * segments), 112, 2, 2, BarInsignificantColor);
-        if (!showmodulation) tft.fillRect(22 + (2 * segments), 141, 2, 2, GreyoutColor); else tft.fillRect(22 + (2 * segments), 141, 2, 2, BarInsignificantColor);
-      }
+      if (((segments + 1) % 6) == 0) tft.fillRect(22 + (2 * segments), 112, 2, 2, BarInsignificantColor);
     }
   }
 
@@ -3454,22 +3397,6 @@ void BuildDisplay() {
   tftPrint(ALEFT, "9", 101, 115, ActiveColor, ActiveColorSmooth, 16);
   tftPrint(ALEFT, "+10", 127, 115, ActiveColor, ActiveColorSmooth, 16);
   tftPrint(ALEFT, "+30", 160, 115, ActiveColor, ActiveColorSmooth, 16);
-
-  if (!showmodulation) {
-    tftPrint(ACENTER, "A", 7, 128, GreyoutColor, BackgroundColor, 16);
-    tftPrint(ALEFT, "10", 24, 144, GreyoutColor, BackgroundColor, 16);
-    tftPrint(ALEFT, "30", 54, 144, GreyoutColor, BackgroundColor, 16);
-    tftPrint(ALEFT, "50", 84, 144, GreyoutColor, BackgroundColor, 16);
-    tftPrint(ALEFT, "70", 114, 144, GreyoutColor, BackgroundColor, 16);
-    tftPrint(ALEFT, "100", 160, 144, GreyoutColor, BackgroundColor, 16);
-  } else {
-    tftPrint(ACENTER, "A", 7, 128, ActiveColor, ActiveColorSmooth, 16);
-    tftPrint(ALEFT, "10", 24, 144, ActiveColor, ActiveColorSmooth, 16);
-    tftPrint(ALEFT, "30", 54, 144, ActiveColor, ActiveColorSmooth, 16);
-    tftPrint(ALEFT, "50", 84, 144, ActiveColor, ActiveColorSmooth, 16);
-    tftPrint(ALEFT, "70", 114, 144, ActiveColor, ActiveColorSmooth, 16);
-    tftPrint(ALEFT, "100", 160, 144, ActiveColor, ActiveColorSmooth, 16);
-  }
 
   tftPrint(ARIGHT, "kHz", 246, 4, ActiveColor, ActiveColorSmooth, 28);
   tftPrint(ARIGHT, unitString[unit], 316, 128, ActiveColor, ActiveColorSmooth, 16);
@@ -3522,10 +3449,9 @@ void BuildDisplay() {
   MPold = 99;
   USold = 99;
   EibiInvalidate();
+  CWInvalidate();
 }
 
-// Named choices report their current value; numeric editors retain direction cues.
-// Called after rendering, both on entry and after an edit. It never changes settings.
 static bool clearconfirm;                                // yes / no selection of a clear prompt
 static bool cleardone;                                   // clear result is on screen, next press closes the popup
 
@@ -3585,6 +3511,8 @@ static bool CueMenuToggle(bool on) {
   cueOnOff(on);
   return true;
 }
+// Audio cue for the value now on screen, on entry and after an edit. Named choices report their value;
+// false for a numeric editor, which keeps the direction cue. Never changes a setting.
 static bool CueMenuValue(byte previousAudiofeedback) {
   switch (menupage) {
     case MAINSETTINGS:
@@ -3601,7 +3529,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
           return false;
         case ITEM4: return CueMenuChoice(SquelchMode(), SQUELCH_MODE_COUNT);
         case ITEM7: return CueMenuChoice(bandFM, FM_BAND_CNT);
-        case ITEM8: return CueMenuChoice(bandAM, AM_BAND_CNT);
+        case ITEM8: return CueMenuChoice(bandAM, AMBandChoices());
         case ITEM9: return CueMenuChoice(longbandpress, 3);
         case ITEM10: return CueMenuChoice(radio.rds.region, 4);
       }
@@ -3646,7 +3574,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
         case ITEM6: return CueMenuToggle(softmutefm);
         case ITEM8: return CueMenuChoice(fmdefaultstepsize, 3);
         case ITEM9:
-          if (!fullsearchrds) { cueError(); return true; }
+          if (!hasFMSI) { cueError(); return true; }
           return CueMenuToggle(fmsi);
       }
       break;
@@ -3670,7 +3598,7 @@ static bool CueMenuValue(byte previousAudiofeedback) {
       break;
     case DXMODE:
       switch (menuoption) {
-        case ITEM5: return CueMenuChoice(scanmem, 2);  // memory scan behaviour
+        case ITEM5: return CueMenuChoice(scanmem, 2);
         case ITEM6: return CueMenuChoice(scancancel, 3);
         case ITEM7: return CueMenuToggle(scanmute);
         case ITEM8: return CueMenuToggle(autolog);
@@ -3689,54 +3617,23 @@ static bool CueMenuValue(byte previousAudiofeedback) {
   return false;
 }
 
+// Band edge in 0.1 MHz: up by one, down by ten, with a stop at the low limit before it wraps
+static void StepEdge(unsigned int &edge, bool up, unsigned int low, unsigned int high) {
+  if (up) edge = edge >= high ? low : edge + 1;
+  else edge = edge <= low ? high : max(edge - 10, low);
+}
+
 void MenuUpDown(bool dir) {
   if (menuopen && IsSetupPage(menupage)) { AdjustSetupMenu(dir); return; }
   if (!menuopen) {
-    if (hardwaremodel == PORTABLE_TOUCH_ILI9341) ShowOneButton(menuoption, menuitem, false); else ShowOneLine(menuoption, menuitem, false);
+    if (hardwaremodel == PORTABLE_TOUCH_ILI9341) ShowOneButton(menuitem, false); else ShowOneLine(menuoption, menuitem, false);
 
-    if (hardwaremodel == BASE_ILI9341) {
-      if (dir) {
-        menuoption += ITEM_GAP;
-        menuitem++;
-        if (menuitem > items[menupage] - 1) {
-          menuitem = 0;
-          menuoption = ITEM1;
-        }
-      } else {
-        menuoption -= ITEM_GAP;
-        menuitem--;
-        if (menuitem > 10) {
-          menuoption = ITEM10;
-          menuitem = 9;
-          while (menuitem > items[menupage] - 1) {
-            menuoption -= ITEM_GAP;
-            menuitem --;
-          }
-        }
-      }
-    } else {
-      if (dir) {
-        menuoption -= ITEM_GAP;
-        menuitem--;
-        if (menuitem > 10) {
-          menuoption = ITEM10;
-          menuitem = 9;
-          while (menuitem > items[menupage] - 1) {
-            menuoption -= ITEM_GAP;
-            menuitem --;
-          }
-        }
-      } else {
-        menuoption += ITEM_GAP;
-        menuitem++;
-        if (menuitem > items[menupage] - 1) {
-          menuitem = 0;
-          menuoption = ITEM1;
-        }
-      }
-    }
+    const byte count = items[menupage];
+    if (dir == (hardwaremodel == BASE_ILI9341)) menuitem = (menuitem + 1) % count;
+    else menuitem = (menuitem + count - 1) % count;
+    menuoption = ITEM1 + menuitem * ITEM_GAP;
 
-    if (hardwaremodel == PORTABLE_TOUCH_ILI9341) ShowOneButton(menuoption, menuitem, true); else ShowOneLine(menuoption, menuitem, true);
+    if (hardwaremodel == PORTABLE_TOUCH_ILI9341) ShowOneButton(menuitem, true); else ShowOneLine(menuoption, menuitem, true);
     cuePosition(menuitem, items[menupage]);
   } else {
     const byte previousAudiofeedback = audiofeedback;
@@ -3858,43 +3755,13 @@ void MenuUpDown(bool dir) {
           case ITEM8:
             if (dir) {
               bandAM++;
-              if (bandAM > AM_BAND_CNT - 1) bandAM = AM_BAND_ALL;
+              if (bandAM >= AMBandChoices()) bandAM = AM_BAND_ALL;
             } else {
               bandAM--;
-              if (bandAM > AM_BAND_CNT) bandAM = AM_BAND_NONE;
+              if (bandAM >= AMBandChoices()) bandAM = AMBandChoices() - 1;
             }
 
-#ifdef HAS_AIR_BAND
-            switch (bandAM) {
-              case AM_BAND_ALL: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_LW_MW_SW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_LW_MW_AIR: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_LW_SW_AIR: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(104) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_MW_SW_AIR: OneBigLineSprite.drawString(textUI(103) + String(",") + textUI(104) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_LW_MW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103), 135, 0); break;
-              case AM_BAND_LW_SW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_LW_AIR: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_MW_SW: OneBigLineSprite.drawString(textUI(103) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_MW_AIR: OneBigLineSprite.drawString(textUI(103) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_SW_AIR: OneBigLineSprite.drawString(textUI(104) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_LW: OneBigLineSprite.drawString(textUI(102), 135, 0); break;
-              case AM_BAND_MW: OneBigLineSprite.drawString(textUI(103), 135, 0); break;
-              case AM_BAND_SW: OneBigLineSprite.drawString(textUI(104), 135, 0); break;
-              case AM_BAND_AIR: OneBigLineSprite.drawString(textUI(223), 135, 0); break;
-              case AM_BAND_NONE: OneBigLineSprite.drawString(textUI(83), 135, 0); break;
-            }
-#else
-            switch (bandAM) {
-              case AM_BAND_ALL: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_LW_MW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103), 135, 0); break;
-              case AM_BAND_LW_SW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_MW_SW: OneBigLineSprite.drawString(textUI(103) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_LW: OneBigLineSprite.drawString(textUI(102), 135, 0); break;
-              case AM_BAND_MW: OneBigLineSprite.drawString(textUI(103), 135, 0); break;
-              case AM_BAND_SW: OneBigLineSprite.drawString(textUI(104), 135, 0); break;
-              case AM_BAND_NONE: OneBigLineSprite.drawString(textUI(83), 135, 0); break;
-            }
-#endif
+            OneBigLineSprite.drawString(AMBandText(), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -4360,10 +4227,12 @@ void MenuUpDown(bool dir) {
             }
 
             if (ConverterSet >= 200) {
+              Tuner_Lock();                        // The bus of the tuner
               Wire.beginTransmission(0x12);
               Wire.write(ConverterSet >> 8);
               Wire.write(ConverterSet & (0xFF));
               Wire.endTransmission();
+              Tuner_Unlock();
               af = 0;                              // AF cannot work behind a converter
               radio.rds.afreg = false;
             }
@@ -4378,38 +4247,26 @@ void MenuUpDown(bool dir) {
             break;
 
           case ITEM2:
-            if (dir) {
-              LowEdgeSet ++;
-              if (LowEdgeSet > 1070) (TEF == 205 ? LowEdgeSet = 640 : LowEdgeSet = 650);
-            } else {
-              LowEdgeSet -= 10;
-              if ((TEF == 205 ? LowEdgeSet < 640 : LowEdgeSet < 650)) LowEdgeSet = 1079;
-            }
+            StepEdge(LowEdgeSet, dir, FREQ_FM_LOW_EDGE_MIN / 10, FREQ_FM_HIGH_EDGE_MAX / 10 - 10);
 
             OneBigLineSprite.setTextDatum(TL_DATUM);
             OneBigLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
             OneBigLineSprite.drawString("MHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString(String(LowEdgeSet / 10 + ConverterSet, DEC) + "." + String(LowEdgeSet % 10 + ConverterSet, DEC), 135, 0);
+            OneBigLineSprite.drawString(String(LowEdgeSet / 10 + ConverterSet, DEC) + "." + String(LowEdgeSet % 10, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
           case ITEM3:
-            if (dir) {
-              HighEdgeSet ++;
-              if (HighEdgeSet > 1080) HighEdgeSet = 660;
-            } else {
-              HighEdgeSet -= 10;
-              if (HighEdgeSet < 660) HighEdgeSet = 1080;
-            }
+            StepEdge(HighEdgeSet, dir, FREQ_FM_LOW_EDGE_MIN / 10 + 10, FREQ_FM_HIGH_EDGE_MAX / 10);
 
             OneBigLineSprite.setTextDatum(TL_DATUM);
             OneBigLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
             OneBigLineSprite.drawString("MHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString(String(HighEdgeSet / 10 + ConverterSet, DEC) + "." + String(HighEdgeSet % 10 + ConverterSet, DEC), 135, 0);
+            OneBigLineSprite.drawString(String(HighEdgeSet / 10 + ConverterSet, DEC) + "." + String(HighEdgeSet % 10, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -4466,7 +4323,7 @@ void MenuUpDown(bool dir) {
               }
             } else {
               fmnb --;
-              if (fmnb > 150 || fmnb <= 50) {
+              if (fmnb > 150 || fmnb < 50) {
                 if (fmnb > 150) fmnb = 150; else fmnb = 0;
               }
             }
@@ -4505,11 +4362,11 @@ void MenuUpDown(bool dir) {
             break;
 
           case ITEM9:
-            if (fullsearchrds) {
+            if (hasFMSI) {
               fmsi = !fmsi;
               OneBigLineSprite.drawString((fmsi ? textUI(31) : textUI(30)), 135, 0);
               OneBigLineSprite.pushSprite(24, 118);
-              if (fmsi) radio.setFMSI(2); else radio.setFMSI(1);
+              radio.setFMSI(fmsi ? 2 : 1);
             }
             break;
 
@@ -4546,7 +4403,7 @@ void MenuUpDown(bool dir) {
               }
             } else {
               amnb --;
-              if (amnb > 150 || amnb <= 50) {
+              if (amnb > 150 || amnb < 50) {
                 if (amnb > 150) amnb = 150; else amnb = 0;
               }
             }
@@ -4607,7 +4464,7 @@ void MenuUpDown(bool dir) {
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
             OneBigLineSprite.drawString((amcodect != 0 ? String(amcodect, DEC) : textUI(30)), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
-            if (band > BAND_GAP) radio.setAMCoChannel(amcodect, amcodectcount);
+            if (band > BAND_GAP && band != BAND_AIR) radio.setAMCoChannel(amcodect, amcodectcount);
             break;
 
           case ITEM6:
@@ -4621,7 +4478,7 @@ void MenuUpDown(bool dir) {
 
             OneBigLineSprite.drawString(String(amcodectcount, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
-            if (band > BAND_GAP) radio.setAMCoChannel(amcodect, amcodectcount);
+            if (band > BAND_GAP && band != BAND_AIR) radio.setAMCoChannel(amcodect, amcodectcount);
             break;
 
           case ITEM7:
@@ -4640,7 +4497,7 @@ void MenuUpDown(bool dir) {
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
             OneBigLineSprite.drawString((amgain != 0 ? String(amgain, DEC) : textUI(30)), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
-            if (band > BAND_GAP) radio.setAMAttenuation(amgain);
+            if (band > BAND_GAP && band != BAND_AIR) radio.setAMAttenuation(amgain);
             break;
 
           case ITEM8:
@@ -4889,38 +4746,26 @@ void MenuUpDown(bool dir) {
       case AUTOMEM:
         switch (menuoption) {
           case ITEM2:
-            if (dir) {
-              memstartfreq ++;
-              if (memstartfreq > 1070) (TEF == 205 ? memstartfreq = 640 : memstartfreq = 650);
-            } else {
-              memstartfreq -= 10;
-              if ((TEF == 205 ? memstartfreq < 640 : memstartfreq < 650)) memstartfreq = 1079;
-            }
+            StepEdge(memstartfreq, dir, FREQ_FM_LOW_EDGE_MIN / 10, FREQ_FM_HIGH_EDGE_MAX / 10 - 10);
 
             OneBigLineSprite.setTextDatum(TL_DATUM);
             OneBigLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
             OneBigLineSprite.drawString("MHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString(String(memstartfreq / 10 + ConverterSet, DEC) + "." + String(memstartfreq % 10 + ConverterSet, DEC), 135, 0);
+            OneBigLineSprite.drawString(String(memstartfreq / 10 + ConverterSet, DEC) + "." + String(memstartfreq % 10, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
           case ITEM3:
-            if (dir) {
-              memstopfreq ++;
-              if (memstopfreq > 1080) memstopfreq = 660;
-            } else {
-              memstopfreq -= 10;
-              if (memstopfreq < 660) memstopfreq = 1080;
-            }
+            StepEdge(memstopfreq, dir, FREQ_FM_LOW_EDGE_MIN / 10 + 10, FREQ_FM_HIGH_EDGE_MAX / 10);
 
             OneBigLineSprite.setTextDatum(TL_DATUM);
             OneBigLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
             OneBigLineSprite.drawString("MHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString(String(memstopfreq / 10 + ConverterSet, DEC) + "." + String(memstopfreq % 10 + ConverterSet, DEC), 135, 0);
+            OneBigLineSprite.drawString(String(memstopfreq / 10 + ConverterSet, DEC) + "." + String(memstopfreq % 10, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -5012,18 +4857,13 @@ void showMenuOpenTouchButtons() {
 }
 
 void DoMenu() {
-  if (!menuopen) {
-    int child = -1;
-    if (menupage == MAINSETTINGS && menuitem == 0) child = DEVICESETTINGS;
-    if (child >= 0) {
-      cueOpen();
-      menupage = child;
-      menuitem = 0;
-      menuoption = ITEM1;
-      submenu = true;
-      BuildMenu();
-      return;
-    }
+  if (!menuopen && menupage == MAINSETTINGS && menuitem == 0) {
+    cueOpen();
+    menupage = DEVICESETTINGS;
+    menuoption = ITEM1;
+    submenu = true;
+    BuildMenu();
+    return;
   }
   if (IsSetupPage(menupage)) {
     if (menuopen) AcceptSetupMenu(); else OpenSetupMenu();
@@ -5058,113 +4898,29 @@ void DoMenu() {
     OneBigLineSprite.setTextDatum(TC_DATUM);
 
     switch (menupage) {
-      case INDEX:
+      case INDEX: {
+        byte target = INDEX;
         switch (menuoption) {
-          case ITEM1:
-            menupage = MAINSETTINGS;
-            menuoption = ITEM1;
-            menuitem = 0;
-            submenu = true;
-            BuildMenu();
-            break;
+          case ITEM1: target = MAINSETTINGS; break;
+          case ITEM2: target = AUDIOSETTINGS; break;
+          case ITEM3: target = DISPLAYSETTINGS; break;
+          case ITEM4: target = RDSSETTINGS; break;
+          case ITEM5: target = FMSETTINGS; break;
+          case ITEM6: target = AMSETTINGS; break;
+          case ITEM7: target = CONNECTIVITY; break;
+          case ITEM8: target = DXMODE; break;
+          case ITEM9: target = AUTOMEM; break;
 
-          case ITEM2:
-            menupage = AUDIOSETTINGS;
-            menuoption = ITEM1;
-            menuitem = 0;
-            submenu = true;
-            BuildMenu();
-            break;
-
-          case ITEM3:
-            menupage = DISPLAYSETTINGS;
-            menuoption = ITEM1;
-            menuitem = 0;
-            submenu = true;
-            BuildMenu();
-            break;
-
-          case ITEM4:
-            menupage = RDSSETTINGS;
-            menuoption = ITEM1;
-            menuitem = 0;
-            submenu = true;
-            BuildMenu();
-            break;
-
-          case ITEM5:
-            menupage = FMSETTINGS;
-            menuoption = ITEM1;
-            menuitem = 0;
-            submenu = true;
-            BuildMenu();
-            break;
-
-          case ITEM6:
-            menupage = AMSETTINGS;
-            menuoption = ITEM1;
-            menuitem = 0;
-            submenu = true;
-            BuildMenu();
-            break;
-
-          case ITEM7:
-            menupage = CONNECTIVITY;
-            menuoption = ITEM1;
-            menuitem = 0;
-            submenu = true;
-            BuildMenu();
-            break;
-
-          case ITEM8:
-            menupage = DXMODE;
-            menuoption = ITEM1;
-            menuitem = 0;
-            submenu = true;
-            BuildMenu();
-            break;
-
-          case ITEM9:
-            menupage = AUTOMEM;
-            menuoption = ITEM1;
-            menuitem = 0;
-            submenu = true;
-            BuildMenu();
-            break;
-
-          case ITEM10:
-            menuopen = true;
-            tft.drawRoundRect(10, 6, 300, 230, 5, ActiveColor);
-            tft.fillRoundRect(12, 8, 296, 226, 5, BackgroundColor);
-            tftPrint(ACENTER, textUI(71), 155, 13, ActiveColor, ActiveColorSmooth, 28);
-            tftPrint(ACENTER, textUI(72), 155, 55, ActiveColor, ActiveColorSmooth, 28);
-            tftPrint(ACENTER, "PE5PVB", 155, 38, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ARIGHT, "ohmytime", 145, 80, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ARIGHT, "HyperDX", 145, 95, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ALEFT, "MCelliotG", 155, 80, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ALEFT, "andimik", 155, 95, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ARIGHT, "DXHR05", 145, 110, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ARIGHT, "NoobishSVK", 145, 125, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ALEFT, "yo2ldk", 155, 110, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ALEFT, "Justin_Peng(Portable)", 155, 125, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ARIGHT, "Overland DX", 145, 140, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ALEFT, "elektronik232", 155, 140, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ARIGHT, "KOTYA8", 145, 155, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ALEFT, "mrwish7", 155, 155, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ARIGHT, "lxsxl", 145, 170, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ALEFT, "leryfm", 155, 170, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ARIGHT, "marsel90-1", 145, 185, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ALEFT, "lawendel", 155, 185, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ARIGHT, "KB8U", 145, 200, PrimaryColor, PrimaryColorSmooth, 16);
-            tftPrint(ACENTER, "github.com/PE5PVB/TEF6686_ESP32", 155, 215, ActiveColor, ActiveColorSmooth, 16);
-            if (hardwaremodel == PORTABLE_TOUCH_ILI9341) {
-              tft.fillRoundRect(240, 36, 60, 40, 6, FrameColor);
-              tft.drawRoundRect(240, 36, 60, 40, 6, ActiveColor);
-              tftPrint(ACENTER, "OK", 270, 44, (ThemeBase() == 7 ? White : ActiveColor), ActiveColorSmooth, 28);
-            }
-            break;
+          case ITEM10: OpenGames(); break;
         }
-        break;
+        if (target != INDEX) {
+          menupage = target;
+          menuoption = ITEM1;
+          menuitem = 0;
+          submenu = true;
+          BuildMenu();
+        }
+      } break;
 
       case MAINSETTINGS:
         switch (menuoption) {
@@ -5241,37 +4997,7 @@ void DoMenu() {
           case ITEM8:
             Infoboxprint(textUI(101));
 
-#ifdef HAS_AIR_BAND
-            switch (bandAM) {
-              case AM_BAND_ALL: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_LW_MW_SW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_LW_MW_AIR: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_LW_SW_AIR: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(104) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_MW_SW_AIR: OneBigLineSprite.drawString(textUI(103) + String(",") + textUI(104) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_LW_MW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103), 135, 0); break;
-              case AM_BAND_LW_SW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_LW_AIR: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_MW_SW: OneBigLineSprite.drawString(textUI(103) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_MW_AIR: OneBigLineSprite.drawString(textUI(103) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_SW_AIR: OneBigLineSprite.drawString(textUI(104) + String(",") + textUI(223), 135, 0); break;
-              case AM_BAND_LW: OneBigLineSprite.drawString(textUI(102), 135, 0); break;
-              case AM_BAND_MW: OneBigLineSprite.drawString(textUI(103), 135, 0); break;
-              case AM_BAND_SW: OneBigLineSprite.drawString(textUI(104), 135, 0); break;
-              case AM_BAND_AIR: OneBigLineSprite.drawString(textUI(223), 135, 0); break;
-              case AM_BAND_NONE: OneBigLineSprite.drawString(textUI(83), 135, 0); break;
-            }
-#else
-            switch (bandAM) {
-              case AM_BAND_ALL: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_LW_MW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(103), 135, 0); break;
-              case AM_BAND_LW_SW: OneBigLineSprite.drawString(textUI(102) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_MW_SW: OneBigLineSprite.drawString(textUI(103) + String(",") + textUI(104), 135, 0); break;
-              case AM_BAND_LW: OneBigLineSprite.drawString(textUI(102), 135, 0); break;
-              case AM_BAND_MW: OneBigLineSprite.drawString(textUI(103), 135, 0); break;
-              case AM_BAND_SW: OneBigLineSprite.drawString(textUI(104), 135, 0); break;
-              case AM_BAND_NONE: OneBigLineSprite.drawString(textUI(83), 135, 0); break;
-            }
-#endif
+            OneBigLineSprite.drawString(AMBandText(), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -5596,7 +5322,7 @@ void DoMenu() {
             OneBigLineSprite.drawString("MHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString(String(LowEdgeSet / 10 + ConverterSet, DEC) + "." + String(LowEdgeSet % 10 + ConverterSet, DEC), 135, 0);
+            OneBigLineSprite.drawString(String(LowEdgeSet / 10 + ConverterSet, DEC) + "." + String(LowEdgeSet % 10, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -5608,7 +5334,7 @@ void DoMenu() {
             OneBigLineSprite.drawString("MHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString(String(HighEdgeSet / 10 + ConverterSet, DEC) + "." + String(HighEdgeSet % 10 + ConverterSet, DEC), 135, 0);
+            OneBigLineSprite.drawString(String(HighEdgeSet / 10 + ConverterSet, DEC) + "." + String(HighEdgeSet % 10, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -5673,7 +5399,7 @@ void DoMenu() {
             break;
 
           case ITEM9:
-            if (fullsearchrds) {
+            if (hasFMSI) {
               Infoboxprint(textUI(206));
 
               OneBigLineSprite.drawString((fmsi ? textUI(31) : textUI(30)), 135, 0);
@@ -5826,15 +5552,12 @@ void DoMenu() {
               WiFiConnectParam RabbitearsUser_input("RabbitearsUser", textUI(322), rabbitearsuser, 9);
               WiFiConnectParam RabbitearsPassword_text(textUI(321));
               WiFiConnectParam RabbitearsPassword_input("RabbitearsPassword", textUI(306), rabbitearspw, 9);
-              if (!setWiFiConnectParam) {
-                wc.addParameter(&XDRGTK_key_text);
-                wc.addParameter(&XDRGTK_key_input);
-                wc.addParameter(&RabbitearsUser_text);
-                wc.addParameter(&RabbitearsUser_input);
-                wc.addParameter(&RabbitearsPassword_text);
-                wc.addParameter(&RabbitearsPassword_input);
-                setWiFiConnectParam = true;
-              }
+              wc.addParameter(&XDRGTK_key_text);
+              wc.addParameter(&XDRGTK_key_input);
+              wc.addParameter(&RabbitearsUser_text);
+              wc.addParameter(&RabbitearsUser_input);
+              wc.addParameter(&RabbitearsPassword_text);
+              wc.addParameter(&RabbitearsPassword_input);
               wc.setStaticIP(wifiStaticIP, wifiIP, wifiGateway, wifiSubnet);
               tftPrint(ACENTER, textUI(32), 155, 202, ActiveColor, ActiveColorSmooth, 16);
               wc.startConfigurationPortal(MODEBUTTON);
@@ -6047,7 +5770,7 @@ void DoMenu() {
             OneBigLineSprite.drawString("MHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString(String(memstartfreq / 10 + ConverterSet, DEC) + "." + String(memstartfreq % 10 + ConverterSet, DEC), 135, 0);
+            OneBigLineSprite.drawString(String(memstartfreq / 10 + ConverterSet, DEC) + "." + String(memstartfreq % 10, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -6059,7 +5782,7 @@ void DoMenu() {
             OneBigLineSprite.drawString("MHz", 155, 0);
             OneBigLineSprite.setTextDatum(TR_DATUM);
             OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
-            OneBigLineSprite.drawString(String(memstopfreq / 10 + ConverterSet, DEC) + "." + String(memstopfreq % 10 + ConverterSet, DEC), 135, 0);
+            OneBigLineSprite.drawString(String(memstopfreq / 10 + ConverterSet, DEC) + "." + String(memstopfreq % 10, DEC), 135, 0);
             OneBigLineSprite.pushSprite(24, 118);
             break;
 
@@ -6278,62 +6001,42 @@ String removeNewline(String inputString) {
   return outputString;
 }
 
-void drawButton(const char* text, byte button_number, bool active, bool selected, int yOffset, bool showUnderline, int spacingY) {
-  const int buttonWidth = 70;
-  const int buttonHeight = 30;
-  const int spacingX = 10;
-  const int numColumns = 4;
-  const int numRows = 5;
+// A button of the bandwidth selector. The picture is 70 x 30; a smaller button takes its four corners
+void drawButton(const char* text, int x, int y, int w, int h, bool active, bool selected, bool showUnderline) {
+  const uint16_t outline = selected ? PrimaryColor : BackgroundColor;
+  tft.drawRect(x - 2, y - 2, w + 4, h + 4, outline);
+  tft.drawRect(x - 1, y - 1, w + 2, h + 2, outline);
 
-  const int startX = 6;
-  const int startY = 35 + yOffset;
-
-  if (button_number >= numColumns * numRows) return;
-
-  int row = button_number / numColumns;
-  int col = button_number % numColumns;
-
-  int x = startX + col * (buttonWidth + spacingX);
-  int y = startY + row * (buttonHeight + spacingY);
-
-  // Draw the selection outline
-  if (selected) {
-    tft.drawRect(x - 2, y - 2, buttonWidth + 4, buttonHeight + 4, PrimaryColor);
-    tft.drawRect(x - 1, y - 1, buttonWidth + 2, buttonHeight + 2, PrimaryColor);
+  const uint16_t *picture = ThemeBase() == 7 ? bwselector_wo : bwselector;
+  if (w == 70 && h == 30) {
+    tft.pushImage(x, y, 70, 30, picture);
   } else {
-    tft.drawRect(x - 2, y - 2, buttonWidth + 4, buttonHeight + 4, BackgroundColor);
-    tft.drawRect(x - 1, y - 1, buttonWidth + 2, buttonHeight + 2, BackgroundColor);
+    const int left = w / 2, top = h / 2;
+    for (byte corner = 0; corner < 4; corner++) {
+      const bool right = corner & 1, low = corner & 2;
+      tft.setViewport(x + (right ? left : 0), y + (low ? top : 0), right ? w - left : left, low ? h - top : top);
+      tft.pushImage(right ? w - left - 70 : 0, low ? h - top - 30 : 0, 70, 30, picture);
+    }
+    tft.resetViewport();
   }
 
-
-  // Draw the button fill
-  tft.pushImage (x, y, 70, 30, (ThemeBase() == 7 ? bwselector_wo : bwselector));
-
-
-  // Draw the small line at the bottom (narrower, centered, and 3px up)
-  int lineHeight = 4;                         // Height of the bottom line
-  int lineWidth = (buttonWidth / 2) - 6;      // Half the button width, minus 6px
-  int lineX = x + (buttonWidth - lineWidth) / 2; // Center the line horizontally
-  int lineY = y + buttonHeight - lineHeight - 3; // Move the line 3px up
-  if (button_number != 19 && showUnderline) tft.fillRect(lineX, lineY, lineWidth, lineHeight, (active ? InsignificantColor : GreyoutColor));
-
-  // Draw the button text
-  tftPrint(ACENTER, text, x + buttonWidth / 2, y + (buttonHeight / 4) - 2, ActiveColor, ActiveColorSmooth, 16);
+  int lineWidth = w / 2 - 6;                  // The line at the bottom: half the width, centred
+  if (showUnderline) tft.fillRect(x + (w - lineWidth) / 2, y + h - 7, lineWidth, 4, active ? InsignificantColor : GreyoutColor);
+  tftPrint(ACENTER, text, x + w / 2, y + h / 4 - 2, ActiveColor, ActiveColorSmooth, 16);
 }
 
 String shortLine(String text) {
   String tempText = text;
 
-  if (PSSprite.textWidth(tempText + "...") > 155) { // Include "..." in width check
+  if (PSSprite.textWidth(tempText + "...") > 155) {
     while (PSSprite.textWidth(tempText + "...") > 155 && tempText.length() > 0) {
-      // Safely remove the last UTF-8 character
       int lastCharIndex = tempText.length() - 1;
       while (lastCharIndex > 0 && (tempText[lastCharIndex] & 0xC0) == 0x80) {
-        lastCharIndex--; // Skip over continuation bytes
+        lastCharIndex--;                          // A UTF-8 character goes as a whole
       }
-      tempText = tempText.substring(0, lastCharIndex); // Remove last character
+      tempText = tempText.substring(0, lastCharIndex);
     }
-    text = tempText + "..."; // Add "..." to the truncated text
+    text = tempText + "...";
   }
   return text;
 }
@@ -6350,12 +6053,9 @@ int SetupMenuTitle(byte page) {
   if (page == DEVICESETTINGS) return 335;
   return 189 + page - 1;
 }
-// Device: hardware model, reverse encoder, optical encoder, invert colours, 180 degree flip,
-//         ARS display, analog meter full scale, touch calibration (resistive touch model),
-//         factory reset, SPI speed (when dynamic).
-enum DeviceRowId { DEV_MODEL, DEV_REVERSE, DEV_OPTICAL, DEV_INVERT, DEV_FLIP, DEV_ARS, DEV_METER, DEV_CALIBRATE, DEV_RESET, DEV_SPI, DEV_NONE };
+enum DeviceRowId { DEV_MODEL, DEV_REVERSE, DEV_OPTICAL, DEV_INVERT, DEV_FLIP, DEV_ARS, DEV_METER, DEV_CALIBRATE, DEV_RESET, DEV_SPI, DEV_ABOUT, DEV_NONE };
 static byte DeviceRow(byte item) {                       // Row id of the n-th row on the page, DEV_NONE past the end
-  static const byte rows[] = {DEV_MODEL, DEV_REVERSE, DEV_OPTICAL, DEV_INVERT, DEV_FLIP, DEV_ARS, DEV_METER, DEV_CALIBRATE, DEV_RESET, DEV_SPI};
+  static const byte rows[] = {DEV_MODEL, DEV_REVERSE, DEV_OPTICAL, DEV_INVERT, DEV_FLIP, DEV_ARS, DEV_METER, DEV_CALIBRATE, DEV_RESET, DEV_SPI, DEV_ABOUT};
   for (byte r : rows) {
 #ifdef ATTAKY
     if (r == DEV_CALIBRATE) continue;                                                          // The capacitive panel needs no calibration
@@ -6378,7 +6078,7 @@ static bool SetupIsAction(byte page, byte item) {        // yes / no prompts
 }
 int SetupMenuLabel(byte page, byte item) {
   if (page == MAINSETTINGS && item == 0) return 334;
-  static const int device[] = {108, 338, 339, 341, 340, 350, 342, 283, 343, 81};
+  static const int device[] = {108, 338, 339, 341, 340, 350, 342, 283, 343, 81, 70};
   if (page == DEVICESETTINGS && DeviceRow(item) != DEV_NONE) return device[DeviceRow(item)];
   return 0;
 }
@@ -6408,7 +6108,7 @@ static String SetupValueText(byte page, byte item, byte value) {
   return textUI(value ? 31 : 30);
 }
 String SetupMenuValue(byte page, byte item) {
-  if (!IsSetupPage(page) || SetupIsAction(page, item) || DeviceRow(item) == DEV_METER) return "";
+  if (!IsSetupPage(page) || SetupIsAction(page, item) || DeviceRow(item) == DEV_METER || DeviceRow(item) == DEV_ABOUT) return "";
   return SetupValueText(page, item, SetupCurrentValue(page, item));
 }
 static void DrawSetupValue() {
@@ -6453,9 +6153,8 @@ void DrawSetupTitle(String text, int y, int color, int smoothColor) {
   }
 }
 void SetupPrompt(int label) {
-  // Clear the title band first: a one-line prompt sits on the row where a two-line
-  // prompt has its second line, so without this the texts overlap (issue #968).
-  // The value row and the touch buttons below are left alone.
+  // Clear only the title band: a one-line prompt sits on the second row of a two-line one,
+  // so the texts would overlap (issue #968)
   tft.setViewport(13, 30, 292, 88);
   tft.pushImage(0, 0, 292, 170, ThemeBase() == 7 ? popupbackground_wo : popupbackground);
   tft.resetViewport();
@@ -6477,11 +6176,84 @@ static void CueSetupValue() {
   const byte count = SetupValueCount();
   if (count == 2) cueOnOff(setupValue); else cuePosition(setupValue, count);
 }
+// Contributors as on GitHub (the list of the repository, by number of commits), after the names that were here before
+static const char *const contributors[] = {
+  "ohmytime", "HyperDX", "MCelliotG", "andimik", "DXHR05", "NoobishSVK", "yo2ldk", "Justin_Peng(Portable)", "Overland DX",
+  "elektronik232", "KOTYA8", "mrwish7", "lxsxl", "leryfm", "marsel90-1", "lawendel", "KB8U",
+  "kazek", "flyoob", "jayyysmith1103", "dxsphere", "asherrf", "DitraXp", "AmateurAudioDude", "djgraco", "Chuterix", "kkonradpl",
+  "KubaPro010", "barteqcz", "ModesevenTM", "ryanginn", "fmslobozia", "StefCoders", "LucasGallone", "josepacelli", "simsnet",
+  "zeevy", "clorenz", "Koishii"
+};
+static const byte CONTRIBUTORS = sizeof(contributors) / sizeof(contributors[0]);
+static const int TICKER_Y = 60, TICKER_GAP = 34, TICKER_MS = 8;                               // One pixel every 14 ms
+static bool aboutShown;
+static int tickerLeft, tickerWidth, tickerTotal, tickerOffset;
+static int tickerPos[CONTRIBUTORS + 1], tickerItemWidth[CONTRIBUTORS + 1];                    // Item 0 is the heading
+static unsigned long tickerAt;
+
+static const char *TickerText(byte item) {
+  return item ? contributors[item - 1] : textUI(72);
+}
+
+// The names run through in FONT28, endlessly; the heading is part of the line
+void AboutTick() {
+  if (!aboutShown) return;
+  if (millis() - tickerAt < TICKER_MS) return;
+  tickerAt = millis();                                                                         // One pixel a step: a slow pass of the loop slows it down, it does not skip
+  if (++tickerOffset >= tickerTotal - tickerWidth) tickerOffset = -tickerWidth;                 // The next round starts as the first: the heading comes in from the right
+  const int offset = tickerOffset;
+  OneBigLineSprite.fillSprite(BackgroundColor);
+  OneBigLineSprite.setTextDatum(TL_DATUM);
+  for (byte copy = 0; copy < 2; copy++) {
+    for (byte item = 0; item <= CONTRIBUTORS; item++) {
+      int x = tickerPos[item] - offset + copy * tickerTotal;
+      if (x >= tickerWidth || x + tickerItemWidth[item] + TICKER_GAP <= 0) continue;
+      if (item) OneBigLineSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
+      else OneBigLineSprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
+      OneBigLineSprite.drawString(TickerText(item), x, 0);
+      OneBigLineSprite.fillCircle(x + tickerItemWidth[item] + TICKER_GAP / 2, 15, 3, ActiveColor);
+    }
+  }
+  tft.setViewport(tickerLeft, TICKER_Y, tickerWidth, 30, false);                               // Not over the OK button of the touch model
+  OneBigLineSprite.pushSprite(tickerLeft, TICKER_Y);
+  tft.resetViewport();
+}
+
+static void ShowAbout() {
+  tft.drawRoundRect(10, 6, 300, 230, 5, ActiveColor);
+  tft.fillRoundRect(12, 8, 296, 226, 5, BackgroundColor);
+  tftPrint(ACENTER, textUI(71), 155, 13, ActiveColor, ActiveColorSmooth, 28);
+  tftPrint(ACENTER, "PE5PVB", 155, 38, PrimaryColor, PrimaryColorSmooth, 16);
+  SplashFinalFrame(148);
+  tftPrint(ACENTER, "github.com/PE5PVB/TEF6686_ESP32", 155, 215, ActiveColor, ActiveColorSmooth, 16);
+  if (hardwaremodel == PORTABLE_TOUCH_ILI9341) {
+    tft.fillRoundRect(240, 36, 60, 40, 6, FrameColor);
+    tft.drawRoundRect(240, 36, 60, 40, 6, ActiveColor);
+    tftPrint(ACENTER, "OK", 270, 44, (ThemeBase() == 7 ? White : ActiveColor), ActiveColorSmooth, 28);
+  }
+  tickerTotal = 0;
+  for (byte item = 0; item <= CONTRIBUTORS; item++) {
+    tickerPos[item] = tickerTotal;
+    tickerItemWidth[item] = OneBigLineSprite.textWidth(TickerText(item));
+    tickerTotal += tickerItemWidth[item] + TICKER_GAP;
+  }
+  tickerWidth = hardwaremodel == PORTABLE_TOUCH_ILI9341 ? 216 : 270;
+  tickerLeft = hardwaremodel == PORTABLE_TOUCH_ILI9341 ? 20 : 25;
+  tickerAt = 0;
+  tickerOffset = -tickerWidth;                                                                  // Starts empty, the heading comes in from the right
+  aboutShown = true;
+  AboutTick();
+}
+
 void OpenSetupMenu() {
   if (!SetupMenuLabel(menupage, menuitem)) return;
   setupValue = SetupCurrentValue(menupage, menuitem);
   menuopen = true;
   cueOpen();
+  if (DeviceRow(menuitem) == DEV_ABOUT) {
+    ShowAbout();
+    return;
+  }
   tft.pushImage(13, 30, 292, 170, ThemeBase() == 7 ? popupbackground_wo : popupbackground);
   showMenuOpenTouchButtons();
   int label = SetupMenuLabel(menupage, menuitem);
@@ -6496,13 +6268,14 @@ void OpenSetupMenu() {
   CueSetupValue();
 }
 void AdjustSetupMenu(bool dir) {
-  if (meterCalibrationActive) return;
+  if (meterCalibrationActive || DeviceRow(menuitem) == DEV_ABOUT) return;
   const byte count = SetupValueCount();
   setupValue = (setupValue + (dir ? 1 : count - 1)) % count;
   DrawSetupValue();
   CueSetupValue();
 }
 void CancelSetupMenu() {
+  aboutShown = false;
   if (meterCalibrationActive) analogWrite(SMETERPIN, 0);
   meterCalibrationActive = false;
   setupValue = 0;

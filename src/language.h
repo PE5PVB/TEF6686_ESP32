@@ -3,7 +3,7 @@
 
 // [number of languages][number of texts]
 
-static const char* const myLanguage[23][386] PROGMEM = {
+static const char* const myLanguage[23][387] PROGMEM = {
   { "English", // English
     "Rotary direction changed", // 1
     "Please release button", // 2
@@ -227,7 +227,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Correct PI", // 220
     "Signal", // 221
     "Mute audio\nwhile scanning", // 222
-    "AIR", // 223
+    "VHF", // 223
     "5 sec. bandbutton press", // 224
     "Power off", // 225
     "Screen off", // 226
@@ -364,7 +364,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fixed", // 357
     "Scanning spectrum", "Free", // 358-359
     "Theme editor", "Save", "Reset", "Base", "New", "Edit", "Delete", "General", "Frequency", "Signal", "Indicators", "Primary", "Secondary", "Frame", "Inactive", "Background", "Active", "High", "Low", "Dropout", "Palette", "Discard", "Empty", "Name", // 360-383
-    "method", "lists" // 384-385
+    "method", "lists", // 384-385
+    "Games" // 386
   },
 
   { "Nederlands", // Dutch
@@ -590,7 +591,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Correcte PI", // 220
     "Signaal", // 221
     "Geen geluid\ntijdens scannen", // 222
-    "AIR", // 223
+    "VHF", // 223
     "5 sec.\nbandbutton ingedrukt", // 224
     "Uitschakelen", // 225
     "Scherm uit", // 226
@@ -727,7 +728,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Vast", // 357
     "Spectrum scannen", "Vrij", // 358-359
     "Thema bewerken", "Opslaan", "Herstel", "Basis", "Nieuw", "Bewerken", "Verwijderen", "Algemeen", "Frequentie", "Signaal", "Indicatoren", "Primair", "Secundair", "Kader", "Inactief", "Achtergrond", "Actief", "Hoog", "Laag", "Uitval", "Palet", "Negeren", "Leeg", "Naam", // 360-383
-    "methode", "lijsten" // 384-385
+    "methode", "lijsten", // 384-385
+    "Spellen" // 386
   },
 
   { "Polski", // Polish
@@ -953,7 +955,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Poprawne PI", // 220
     "Sygnał", // 221
     "Wycisz dźwięk\npodczas skanowania", // 222
-    "AIR", // 223
+    "VHF", // 223
     "5 sek. naciśnięcie przyc. BAND", // 224
     "Wyłącz", // 225
     "Wyłącz ekran", // 226
@@ -1090,7 +1092,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Stały", // 357
     "Skanowanie widma", "Wolne", // 358-359
     "Edytor motywu", "Zapisz", "Resetuj", "Baza", "Nowy", "Edytuj", "Usuń", "Ogólne", "Częstotliwość", "Sygnał", "Wskaźniki", "Główny", "Dodatkowy", "Ramka", "Nieaktywny", "Tło", "Aktywny", "Wysoki", "Niski", "Zanik", "Paleta", "Odrzuć", "Puste", "Nazwa", // 360-383
-    "metoda", "list" // 384-385
+    "metoda", "list", // 384-385
+    "Gry" // 386
   },
 
   { "Hrvatski", // Croatian
@@ -1316,7 +1319,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Točan PI", // 220
     "Signal", // 221
     "Isključi zvuk\ntijekom skeniranja", // 222
-    "AIR", // 223
+    "VHF", // 223
     "Pritisnite tipku band 5 sekundi", // 224
     "Isključivanje", // 225
     "Isključi zaslon", // 226
@@ -1453,7 +1456,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fiksno", // 357
     "Skeniranje spektra", "Slobodno", // 358-359
     "Uredi temu", "Spremi", "Vrati", "Osnova", "Nova", "Uredi", "Izbriši", "Opće", "Frekvencija", "Signal", "Pokazatelji", "Glavna", "Sporedna", "Okvir", "Neaktivno", "Pozadina", "Aktivno", "Visoko", "Nisko", "Gubitak", "Paleta", "Odbaci", "Prazno", "Naziv", // 360-383
-    "metoda", "popisa" // 384-385
+    "metoda", "popisa", // 384-385
+    "Igre" // 386
   },
 
   { "Ελληνικά", // Greek
@@ -1679,7 +1683,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Σωστό PI", // 220
     "Σήμα", // 221
     "Σίγαση ήχου\nκατά την ανίχνευση", // 222
-    "AIR", // 223
+    "VHF", // 223
     "Πιέση πλήκτρου\nμπάντας 5 δευτ.", // 224
     "Σβήσιμο", // 225
     "Σβήσιμο οθόνης", // 226
@@ -1816,7 +1820,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Σταθερό", // 357
     "Σάρωση φάσματος", "Ελεύθερη", // 358-359
     "Επεξεργασία θέματος", "Αποθήκευση", "Επαναφορά", "Βάση", "Δημιουργία", "Επεξεργασία", "Διαγραφή", "Γενικά", "Συχνότητα", "Σήμα", "Ενδείξεις", "Πρωτεύον", "Δευτερεύον", "Πλαίσιο", "Ανενεργό", "Φόντο", "Ενεργό", "Υψηλό", "Χαμηλό", "Απώλεια", "Παλέτα", "Απόρριψη", "Κενό", "Όνομα", // 360-383
-    "μέθοδος", "λίστες" // 384-385
+    "μέθοδος", "λίστες", // 384-385
+    "Παιχνίδια" // 386
   },
 
   { "Română", // Romanian
@@ -2042,7 +2047,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "PI corect", // 220
     "Semnal", // 221
     "Audio oprit\ncând scanează", // 222
-    "AIR", // 223
+    "VHF", // 223
     "Apasă 5sec. butonul bandă", // 224
     "Oprit", // 225
     "Ecran oprit", // 226
@@ -2179,7 +2184,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fix", // 357
     "Scanare spectru", "Liber", // 358-359
     "Editor de teme", "Salvare", "Resetare", "Bază", "Nou", "Editare", "Ștergere", "General", "Frecvență", "Semnal", "Indicatori", "Principal", "Secundar", "Cadru", "Inactiv", "Fundal", "Activ", "Ridicat", "Scăzut", "Pierdere", "Paletă", "Renunță", "Liber", "Nume", // 360-383
-    "metoda", "liste" // 384-385
+    "metoda", "liste", // 384-385
+    "Jocuri" // 386
   },
 
   { "Deutsch", // German
@@ -2405,7 +2411,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Korrekter PI-Code", // 220
     "Signal", // 221
     "Stumm beim Scannen", // 222
-    "AIR", // 223
+    "VHF", // 223
     "BAND-Knopf\n5 Sek. drücken", // 224
     "Ausschalten", // 225
     "Bildschirmschoner", // 226
@@ -2542,7 +2548,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fest", // 357
     "Spektrum scannen", "Frei", // 358-359
     "Design bearbeiten", "Speichern", "Zurücksetzen", "Basis", "Neu", "Bearbeiten", "Löschen", "Allgemein", "Frequenz", "Signal", "Anzeigen", "Primär", "Sekundär", "Rahmen", "Inaktiv", "Hintergrund", "Aktiv", "Hoch", "Niedrig", "Ausfall", "Palette", "Verwerfen", "Leer", "Name", // 360-383
-    "Methode", "Listen" // 384-385
+    "Methode", "Listen", // 384-385
+    "Spiele" // 386
   },
 
   { "Čeština", // Czech
@@ -2768,7 +2775,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Korektní PI", // 220
     "Signál", // 221
     "Ztlumit zvuk\nběhem skenování", // 222
-    "AIR", // 223
+    "VHF", // 223
     "Po 5 sec. stisknutí\ntl. BAND", // 224
     "Vypnout", // 225
     "Vypnout displej", // 226
@@ -2905,7 +2912,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Pevná", // 357
     "Skenování spektra", "Volné", // 358-359
     "Editor motivu", "Uložit", "Obnovit", "Základ", "Nové", "Upravit", "Smazat", "Obecné", "Frekvence", "Signál", "Indikátory", "Hlavní", "Vedlejší", "Rám", "Neaktivní", "Pozadí", "Aktivní", "Vysoká", "Nízká", "Výpadek", "Paleta", "Zahodit", "Volné", "Název", // 360-383
-    "metoda", "seznamů" // 384-385
+    "metoda", "seznamů", // 384-385
+    "Hry" // 386
   },
 
   { "Magyar", // Hungarian
@@ -3131,7 +3139,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Jó PI esetén", // 220
     "Jel esetén", // 221
     "Hang némítása\nkeresés közben", // 222
-    "AIR", // 223
+    "VHF", // 223
     "5 mp. sávgombnyomás", // 224
     "Kikapcsolás", // 225
     "Képernyőnémítás", // 226
@@ -3268,7 +3276,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Rögzített", // 357
     "Spektrum pásztázása", "Szabad", // 358-359
     "Témaszerkesztő", "Mentés", "Visszaállít", "Alap", "Új", "Szerkesztés", "Törlés", "Általános", "Frekvencia", "Jel", "Kijelzők", "Elsődleges", "Másodlagos", "Keret", "Inaktív", "Háttér", "Aktív", "Magas", "Alacsony", "Kimaradás", "Paletta", "Elvetés", "Üres", "Név", // 360-383
-    "módszer", "lista" // 384-385
+    "módszer", "lista", // 384-385
+    "Játékok" // 386
   },
 
   { "Français", // French
@@ -3494,7 +3503,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Code PI correct", // 220
     "Signal", // 221
     "Mettre l'audio en\nsourdine lors du scan", // 222
-    "AIR", // 223
+    "VHF", // 223
     "Appui de 5 sec.\nsur BAND", // 224
     "Éteindre l'appareil", // 225
     "Éteindre l'écran", // 226
@@ -3631,7 +3640,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fixe", // 357
     "Balayage du spectre", "Libre", // 358-359
     "Éditeur de thème", "Enregistrer", "Réinitialiser", "Base", "Créer", "Modifier", "Supprimer", "Général", "Fréquence", "Signal", "Indicateurs", "Principal", "Secondaire", "Cadre", "Inactif", "Fond", "Actif", "Haut", "Bas", "Perte", "Palette", "Annuler", "Vide", "Nom", // 360-383
-    "méthode", "listes" // 384-385
+    "méthode", "listes", // 384-385
+    "Jeux" // 386
   },
 
   { "Български", // Bulgarian
@@ -3857,7 +3867,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Коригиране на PI", // 220
     "Сигнал", // 221
     "Заглушаване на\nзвука при сканиране", // 222
-    "Въздушен", // 223
+    "VHF", // 223
     "5 сек. натискане\nна band бутон", // 224
     "Изключване на\nзахранването", // 225
     "Изключване на екрана", // 226
@@ -3994,7 +4004,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Фиксирано", // 357
     "Сканиране на спектъра", "Свободно", // 358-359
     "Редактор на тема", "Запази", "Нулирай", "Основа", "Нов", "Промяна", "Изтриване", "Общи", "Честота", "Сигнал", "Индикатори", "Основен", "Вторичен", "Рамка", "Неактивно", "Фон", "Активно", "Високо", "Ниско", "Загуба", "Палитра", "Отказ", "Празно", "Име", // 360-383
-    "метод", "списъка" // 384-385
+    "метод", "списъка", // 384-385
+    "Игри" // 386
   },
 
   { "Русский", // Russian
@@ -4220,7 +4231,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "При корректном PI", // 220
     "При наличии сигнала", // 221
     "Отключать аудио\nпри сканировании", // 222
-    "Эфир", // 223
+    "VHF", // 223
     "5 сек. нажатие Band", // 224
     "Отключить тюнер", // 225
     "Отключить экран", // 226
@@ -4357,7 +4368,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Фикс.", // 357
     "Обзор спектра", "Свободно", // 358-359
     "Редактор темы", "Сохранить", "Сброс", "Основа", "Создать", "Изменить", "Удалить", "Общие", "Частота", "Сигнал", "Индикаторы", "Основной", "Вторичный", "Рамка", "Неактивный", "Фон", "Активный", "Высокий", "Низкий", "Потеря", "Палитра", "Отменить", "Пусто", "Имя", // 360-383
-    "метод", "списков" // 384-385
+    "метод", "списков", // 384-385
+    "Игры" // 386
   },
 
   { "Українська", // Ukranian
@@ -4583,7 +4595,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Виправити PI", // 220
     "Сигнал", // 221
     "Вимкнути звук\nпід час сканування", // 222
-    "Ефір", // 223
+    "VHF", // 223
     "Дія, якщо тримати BAND 5 секунд", // 224
     "Вимкнення приймача", // 225
     "Вимкнення екрану", // 226
@@ -4720,7 +4732,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Фіксований", // 357
     "Огляд спектра", "Вільно", // 358-359
     "Редактор теми", "Зберегти", "Скинути", "Основа", "Створити", "Змінити", "Видалити", "Загальні", "Частота", "Сигнал", "Індикатори", "Основний", "Додатковий", "Рамка", "Неактивний", "Тло", "Активний", "Високий", "Низький", "Втрата", "Палітра", "Відкинути", "Вільно", "Назва", // 360-383
-    "метод", "списків" // 384-385
+    "метод", "списків", // 384-385
+    "Ігри" // 386
   },
 
   { "Italiano", // Italian
@@ -4946,7 +4959,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Correggi PI", // 220
     "Segnale", // 221
     "Disattiva audio\nmentre scansiona", // 222
-    "AEREO", // 223
+    "VHF", // 223
     "Premi per 5 sec. il pulsante di banda", // 224
     "Spegni", // 225
     "Schermo spento", // 226
@@ -5083,7 +5096,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fisso", // 357
     "Scansione spettro", "Libera", // 358-359
     "Editor tema", "Salva", "Ripristina", "Base", "Crea", "Modifica", "Elimina", "Generale", "Frequenza", "Segnale", "Indicatori", "Principale", "Secondario", "Cornice", "Inattivo", "Sfondo", "Attivo", "Alto", "Basso", "Perdita", "Tavolozza", "Scarta", "Vuoto", "Nome", // 360-383
-    "metodo", "liste" // 384-385
+    "metodo", "liste", // 384-385
+    "Giochi" // 386
   },
 
   { "Simplified Chinese", // Simplified Chinese
@@ -5309,7 +5323,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "正确的 PI", // 220
     "信号", // 221
     "扫描时静音", // 222
-    "航空", // 223
+    "VHF", // 223
     "按下波段键 5秒", // 224
     "关机", // 225
     "熄屏", // 226
@@ -5446,7 +5460,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "固定", // 357
     "扫描频谱", "自由", // 358-359
     "主题编辑", "保存", "重置", "原始", "新增", "编辑", "删除", "通用", "频率", "信号", "指示器", "主色", "次色", "边线", "未选中", "底色", "选中", "高", "低", "失落", "调色", "取消", "空", "名称", // 360-383
-    "方法", "个列表" // 384-385
+    "方法", "个列表", // 384-385
+    "游戏" // 386
   },
 
   { "Norsk", // Norwegian
@@ -5672,7 +5687,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Korriger PI", // 220
     "Signal", // 221
     "Demp lyd under\nskanning", // 222
-    "AIR", // 223
+    "VHF", // 223
     "Hold BAND-knappen i 5 sek", // 224
     "Slå av", // 225
     "Slå av skjerm", // 226
@@ -5809,7 +5824,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fast", // 357
     "Skanner spektrum", "Fri", // 358-359
     "Rediger tema", "Lagre", "Nullstill", "Base", "Ny", "Rediger", "Slett", "Generelt", "Frekvens", "Signal", "Indikatorer", "Primær", "Sekundær", "Ramme", "Inaktiv", "Bakgrunn", "Aktiv", "Høy", "Lav", "Bortfall", "Palett", "Forkast", "Tom", "Navn", // 360-383
-    "metode", "lister" // 384-385
+    "metode", "lister", // 384-385
+    "Spill" // 386
   },
 
   { "Español", // Spanish
@@ -6035,7 +6051,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "PI correcto", // 220
     "Señal", // 221
     "Silenciar audio\ndurante escaneo", // 222
-    "AIR", // 223
+    "VHF", // 223
     "Mantener BANDA 5 seg.", // 224
     "Apagar", // 225
     "Apagar pantalla", // 226
@@ -6172,7 +6188,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fijo", // 357
     "Barrido de espectro", "Libre", // 358-359
     "Editor de temas", "Guardar", "Restablecer", "Base", "Crear", "Editar", "Eliminar", "General", "Frecuencia", "Señal", "Indicadores", "Principal", "Secundario", "Marco", "Inactivo", "Fondo", "Activo", "Alto", "Bajo", "Pérdida", "Paleta", "Descartar", "Vacío", "Nombre", // 360-383
-    "método", "listas" // 384-385
+    "método", "listas", // 384-385
+    "Juegos" // 386
   },
 
   { "Português", // Portuguese
@@ -6398,7 +6415,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "PI correto", // 220
     "Sinal", // 221
     "Mudo áudio\nenquanto procura", // 222
-    "AIR", // 223
+    "VHF", // 223
     "Pressione o botão\nbanda por 5 seg.", // 224
     "Desligar", // 225
     "Tela desligado", // 226
@@ -6535,7 +6552,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fixo", // 357
     "Varrimento do espectro", "Livre", // 358-359
     "Editar tema", "Guardar", "Repor", "Base", "Criar", "Editar", "Eliminar", "Geral", "Frequência", "Sinal", "Indicadores", "Principal", "Secundário", "Moldura", "Inativo", "Fundo", "Ativo", "Alto", "Baixo", "Perda", "Paleta", "Descartar", "Vazio", "Nome", // 360-383
-    "método", "listas" // 384-385
+    "método", "listas", // 384-385
+    "Jogos" // 386
   },
 
   { "Srpski", // Serbian
@@ -6761,7 +6779,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Ispravi PI", // 220
     "Signal", // 221
     "Utišaj zvuk\nu toku skeniranja", // 222
-    "ZRAK", // 223
+    "VHF", // 223
     "5 sekundi pritiska na dugme", // 224
     "Isključivanje", // 225
     "Isključi ekran", // 226
@@ -6898,7 +6916,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fiksno", // 357
     "Skeniranje spektra", "Slobodno", // 358-359
     "Uredi temu", "Sačuvaj", "Vrati", "Osnova", "Nova", "Uredi", "Obriši", "Opšte", "Frekvencija", "Signal", "Indikatori", "Glavna", "Sporedna", "Okvir", "Neaktivno", "Pozadina", "Aktivno", "Visoko", "Nisko", "Gubitak", "Paleta", "Odbaci", "Prazno", "Naziv", // 360-383
-    "metoda", "lista" // 384-385
+    "metoda", "lista", // 384-385
+    "Igre" // 386
   },
 
   { "Suomi", // Finnish
@@ -7124,7 +7143,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Korjaa PI", // 220
     "Signaali", // 221
     "Hiljennä ääni\nskannauksen aikana", // 222
-    "ILMA", // 223
+    "VHF", // 223
     "5 sekunnin bandinäppäimen\npainallus", // 224
     "Virta pois", // 225
     "Näyttö pois", // 226
@@ -7261,7 +7280,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Kiinteä", // 357
     "Spektrin haku", "Vapaa", // 358-359
     "Teemaeditori", "Tallenna", "Palauta", "Pohja", "Uusi", "Muokkaa", "Poista", "Yleiset", "Taajuus", "Signaali", "Ilmaisimet", "Pääväri", "Toissijainen", "Kehys", "Ei käytössä", "Tausta", "Aktiivinen", "Korkea", "Matala", "Katkos", "Paletti", "Hylkää", "Tyhjä", "Nimi", // 360-383
-    "menetelmä", "listaa" // 384-385
+    "menetelmä", "listaa", // 384-385
+    "Pelit" // 386
   },
 
   { "Dansk", // Danish
@@ -7487,7 +7507,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Korrekt PI", // 220
     "Signal", // 221
     "Lyd dæmpet\nunder scanning", // 222
-    "LUFT", // 223
+    "VHF", // 223
     "5 sek. båndknap-tryk", // 224
     "Sluk", // 225
     "Skærm slukket", // 226
@@ -7624,7 +7644,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fast", // 357
     "Scanner spektrum", "Fri", // 358-359
     "Rediger tema", "Gem", "Nulstil", "Basis", "Ny", "Rediger", "Slet", "Generelt", "Frekvens", "Signal", "Indikatorer", "Primær", "Sekundær", "Ramme", "Inaktiv", "Baggrund", "Aktiv", "Høj", "Lav", "Udfald", "Palet", "Kassér", "Tom", "Navn", // 360-383
-    "metode", "lister" // 384-385
+    "metode", "lister", // 384-385
+    "Spil" // 386
   },
 
   { "Svenska", // Swedish
@@ -7850,7 +7871,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Korrekt PI", // 220
     "Signal", // 221
     "Tyst under\nskanning", // 222
-    "AIR", // 223
+    "VHF", // 223
     "5 sek. BAND-knapptryck", // 224
     "Stäng av", // 225
     "Stäng av skärm", // 226
@@ -7987,7 +8008,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Fast", // 357
     "Skannar spektrum", "Fri", // 358-359
     "Redigera tema", "Spara", "Återställ", "Bas", "Ny", "Redigera", "Ta bort", "Allmänt", "Frekvens", "Signal", "Indikatorer", "Primär", "Sekundär", "Ram", "Inaktiv", "Bakgrund", "Aktiv", "Hög", "Låg", "Bortfall", "Palett", "Förkasta", "Tom", "Namn", // 360-383
-    "metod", "listor" // 384-385
+    "metod", "listor", // 384-385
+    "Spel" // 386
   },
 
   { "Gaeilge", // Irish
@@ -8213,7 +8235,7 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Ceartaigh PI", // 220
     "Comhartha", // 221
     "Múch an fhuaim\nle linn scanta", // 222
-    "AER", // 223
+    "VHF", // 223
     "Brúigh an cnaipe banna ar feadh 5 shoic.", // 224
     "Cumhacht as", // 225
     "Scáileán as", // 226
@@ -8350,7 +8372,8 @@ static const char* const myLanguage[23][386] PROGMEM = {
     "Socraithe", // 357
     "Speictream á scanadh", "Saor", // 358-359
     "Eagarthóir téama", "Sábháil", "Athshocraigh", "Bonn", "Nua", "Cuir in eagar", "Scrios", "Ginearálta", "Minicíocht", "Comhartha", "Táscairí", "Príomhúil", "Tánaisteach", "Fráma", "Neamhghníomhach", "Cúlra", "Gníomhach", "Ard", "Íseal", "Caillteanas", "Pailéad", "Cuir ar ceal", "Folamh", "Ainm", // 360-383
-    "modh", "liosta" // 384-385
+    "modh", "liosta", // 384-385
+    "Cluichí" // 386
   }
 };
 #endif
