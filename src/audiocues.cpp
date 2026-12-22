@@ -30,8 +30,7 @@ void cuePosition(byte index, byte count) {
   cueTone(25, count > 1 ? 600 + 1200UL * index / (count - 1) : 1200);
 }
 
-// Report all three modes, including the last audible tick when turning cues off.
-// Opening an already disabled setting remains silent; setup also remains silent.
+// A tick per mode, also the last one when the cues go off; silent when they were off already
 void cueAudioFeedback(byte previousMode) {
   if (setupmode || audiofeedback > AUDIO_MORSE ||
       (audiofeedback == AUDIO_OFF && previousMode == AUDIO_OFF)) return;
@@ -79,7 +78,6 @@ void cueBackspace() {
   cueTone(25, 450);
 }
 
-// ---------------------------------------------------------------------------
 // Morse player. 20 words per minute: a dit is one unit, a dah three, the gap in a
 // character one, between characters three and between words seven.
 static const uint16_t MORSE_HZ = 700;

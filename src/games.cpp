@@ -8,20 +8,16 @@ extern volatile int rotary;
 extern unsigned int frequency;
 extern void tftReplace(int8_t offset, const String & textold, const String & text, int16_t x, int16_t y, int color, int smoothcolor, int background, uint8_t fontsize);
 
-// ============================================================================ shared
 static byte knobPin, modePin, bwPin, bandPin;
 static const byte SOUND_LEVEL = 5;  // -5 dB, like the beeps of the radio
 static uint16_t frameInner;         // the inner line of the frames, from the theme
 
-// ---------------------------------------------------------------------------- sound
-// A sound engine on the tone generator of the tuner that does not stop the game. A sound
-// effect is a row of segments, each sliding the lead voice from a to b in ms milliseconds
-// while a second voice holds the note h (0 = none). Under the effects a tune can loop: a
-// melody and a bass line of equal length in MIDI notes, one step each (0 = rest, bit 7 = tied
-// to the note before). The tuner sums the two voices, so a chord or a bass under a melody
-// costs nothing; an effect borrows both voices and the tune picks up in time afterwards.
-// The game calls sound::update() every frame and from its wait loops; every call is at most
-// one I2C command.
+// A sound engine on the tone generator of the tuner that does not stop the game. An effect
+// is a row of segments, each sliding the lead voice from a to b in ms milliseconds while a
+// second voice holds the note h (0 = none). Under the effects a tune can loop: a melody and
+// a bass line of equal length in MIDI notes, one step each (0 = rest, bit 7 = tied to the
+// note before). The game calls sound::update() every frame and from its wait loops; every
+// call is at most one I2C command.
 struct Seg { uint16_t ms; uint16_t a, b, h; };
 struct Tune { const uint8_t *melody, *bass; byte len; uint16_t step; };
 namespace sound {
@@ -77,7 +73,6 @@ static void voices(int8_t la, uint16_t a, int8_t lh, uint16_t h) {
   radio.toneSet(la, a, lh, h);
 }
 
-// Ends the effect and the tune; the generator goes off
 static void stop() {
   seq = nullptr;
   tune = nullptr;
@@ -236,8 +231,7 @@ static void bevel(int x, int y, int size, uint16_t color) {
   tft.drawFastVLine(x + size - 1, y, size, dark);
 }
 
-// ---------------------------------------------------------------- hall of fame
-// Five scores with three initials, kept in the EEPROM in 6 bytes each
+// Hall of fame: five scores with three initials, kept in the EEPROM in 6 bytes each
 static const byte SCORES = 5, NAME_LEN = 3;
 
 struct HallOfFame {
@@ -279,7 +273,6 @@ struct HallOfFame {
     return -1;
   }
 
-  // Three letters, chosen with the knob
   void enterName(char *name) {
     static const char letters[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const byte count = sizeof(letters) - 1;
@@ -359,7 +352,6 @@ static HallOfFame invadersFame = {EE_INVADERS_SCORES, {}};
 static HallOfFame tefbrosFame = {EE_TEFBROS_SCORES, {}};
 static HallOfFame rdsquizFame = {EE_RDSQUIZ_SCORES, {}};
 
-// ============================================================================ snake
 namespace snake {
 
 // Playfield of 30 x 20 cells of 10 px, framed, with the scores above it
@@ -374,9 +366,9 @@ enum { UP, RIGHT, DOWN, LEFT };
 enum { FREE, SNAKE, WALL };
 
 // The snake is a ring of cells, the head at the front
-static byte bodyX[CELLS], bodyY[CELLS];
-static int head, length;
-static byte grid[COLS][ROWS];
+static byte *bodyX, *bodyY;                   // CELLS each. The fields of all games are only there while the game runs:
+static int head, length;                      // the radio needs the memory for Wi-Fi
+static byte (*grid)[ROWS];                    // COLS of them
 static byte dir, turnQueue[2], turnCount;
 static byte foodX, foodY, bonusX, bonusY, bonusLeft, bonusCount;
 static byte grow, foods, level;
@@ -409,7 +401,6 @@ static void readKnob() {
   rotary = 0;
 }
 
-// ---------------------------------------------------------------- drawing
 static int px(byte x) { return FX + x * CELL; }
 static int py(byte y) { return FY + y * CELL; }
 static uint16_t cellBg(byte x, byte y) { return (x + y) & 1 ? bgB : bgA; }
@@ -558,7 +549,6 @@ static void flashFrame() {
   }
 }
 
-// ---------------------------------------------------------------- game
 // A free cell, away from the food and the bonus. Worked out in locals: the result may
 // be foodX and foodY themselves, which the check compares against. With the field
 // (nearly) full the result is off the field, so nothing can be eaten there.
@@ -588,7 +578,7 @@ static void addWalls() {
 }
 
 static void newGame() {
-  memset(grid, FREE, sizeof(grid));
+  memset(grid, FREE, COLS * ROWS);
   length = 4;
   dir = RIGHT;
   turnCount = 0;
@@ -802,7 +792,6 @@ static void run() {
 
 }  // namespace snake
 
-// ============================================================================ tetris
 namespace tetris {
 
 // Playfield of 10 x 20 cells of 10 px in the middle, level and lines on the left,
@@ -823,7 +812,7 @@ static const uint16_t shapes[7][4] = {
 };
 static const uint16_t colors[7] = {0x07FF, 0xFFE0, 0x901F, 0x07E0, 0xF800, 0x21BF, 0xFD20};
 
-static byte field[COLS][ROWS];  // 0 empty, else piece + 1
+static byte (*field)[ROWS];  // COLS of them; 0 empty, else piece + 1
 static byte cur, rot, nextPiece;
 static int cx, cy, ghostY;
 static uint16_t score, lines;
@@ -872,7 +861,6 @@ static bool fits(byte piece, byte r, int x, int y) {
   return true;
 }
 
-// ---------------------------------------------------------------- drawing
 static void drawBlock(int x, int y, uint16_t color) {
   if (y < 0) return;
   bevel(px(x), py(y), CELL, color);
@@ -991,7 +979,6 @@ static void redrawAll() {
   showPiece();
 }
 
-// ---------------------------------------------------------------- game
 static void setInterval() {
   interval = level < 10 ? 800 - 70 * level : 90;
 }
@@ -1096,7 +1083,7 @@ static void hardDrop() {
 }
 
 static void newGame() {
-  memset(field, 0, sizeof(field));
+  memset(field, 0, COLS * ROWS);
   score = 0;
   lines = 0;
   level = 0;
@@ -1205,7 +1192,6 @@ static void run() {
 
 }  // namespace tetris
 
-// ============================================================================ tefman
 namespace tefman {
 
 // Maze of 31 x 21 cells of 10 px: walls, pellets, power pellets, the ghost house with its
@@ -1236,7 +1222,7 @@ static const char *const maze[ROWS] = {
   "#.............................#",
   "###############################"
 };
-static char grid[ROWS][COLS];
+static char (*grid)[COLS];                    // ROWS of them
 
 enum { UP, RIGHT, DOWN, LEFT, NONE };
 static const int8_t DX[] = {0, 1, 0, -1}, DY[] = {-1, 0, 1, 0};
@@ -1279,7 +1265,6 @@ static void sfxDeath()       { PLAY(SND_DEATH, 3); }
 static void sfxStart()       { PLAY(SND_INTRO, 3); }
 static void sfxLevel()       { PLAY(SND_FANFARE, 3); }
 
-// ---------------------------------------------------------------- maze
 static char cellAt(int cx, int cy) {
   if (cy < 0 || cy >= ROWS) return '#';
   cx = (cx + COLS) % COLS;
@@ -1419,7 +1404,6 @@ static void redrawAll() {
   for (byte g = 0; g < 4; g++) drawGhost(g);
 }
 
-// ---------------------------------------------------------------- movers
 static bool aligned(const Mover &m) {
   return m.x % CELL == 0 && m.y % CELL == 0;
 }
@@ -1555,7 +1539,6 @@ static void pacStep() {
   }
 }
 
-// ---------------------------------------------------------------- game
 static void loadLevel() {
   pelletsLeft = 0;
   for (byte cy = 0; cy < ROWS; cy++) {
@@ -1766,7 +1749,6 @@ static void run() {
 
 }  // namespace tefman
 
-// ============================================================================ invaders
 namespace invaders {
 
 // Eleven by five invaders march across the screen above four shields; the cannon at the
@@ -1817,7 +1799,6 @@ static void sfxDeath()   { PLAY(SND_DEATH, 3); }
 static void sfxLevel()   { PLAY(SND_FANFARE, 3); }
 static void sfxStart()   { PLAY(SND_START, 3); }
 
-// ---------------------------------------------------------------- drawing
 static void drawSprite(int x, int y, const uint16_t *rows, uint16_t color) {
   spr.fillSprite(BackgroundColor);
   for (byte r = 0; r < SH; r++) {
@@ -1897,7 +1878,6 @@ static void redrawAll() {
   if (ufoOn) drawUfo(true);
 }
 
-// ---------------------------------------------------------------- game
 static void setStepInterval() {
   stepInterval = 40 + aliveCount * 12;
 }
@@ -2241,7 +2221,6 @@ static void run() {
 
 }  // namespace invaders
 
-// ============================================================================ tefbros
 namespace tefbros {
 
 // TEF Brothers: a platform game along the bands. The technician runs over rooftops and
@@ -2251,7 +2230,8 @@ namespace tefbros {
 // A push jumps, held longer for a higher jump. The levels are text maps of 14 rows of
 // 16 px tiles, drawn in bands of 32 lines through a sprite while the view scrolls.
 static const byte ROWS = 14, TILE = 16, LEVELS = 5, MAX_ENEMIES = 12, MAX_COLS = 128;
-static const int HUD = 16, VIEW_W = 320, VIEW_H = ROWS * TILE, BAND_H = 32;
+static const int HUD = 16, VIEW_W = 320, VIEW_H = ROWS * TILE;
+static int bandH = 32;                                      // Height of the strips the picture is drawn in
 static const int RUN = 3;                  // px per frame
 static const int JUMP = -22, GRAVITY = 2;  // quarter px per frame
 static const int MAX_FALL = 24;
@@ -2385,13 +2365,13 @@ static const uint16_t GIRDER = 0xFD20, BOX_COLOR = 0xFBE0, USED = 0x632C, MAST =
 static const uint16_t GROUND[LEVELS] = {0x8A22, 0x5AEB, 0x4C04, 0xA0C3, 0x7138};
 static const byte SNOW_LEVEL = 3;  // it snows on the OIRT band
 
-static char grid[ROWS][MAX_COLS];
+static char (*grid)[MAX_COLS];               // ROWS of them
 static byte cols, level, lives, livesShown, anim, finishRow;
 static int camX, px, pyq, vyq;             // the hero: x in px, y and vy in quarter px
 static int8_t heading;                         // -1 left, 0 standing, 1 right
 static bool faceRight, onGround;
 static uint16_t score, scoreShown;
-static Enemy en[MAX_ENEMIES];
+static Enemy *en;                             // MAX_ENEMIES
 static byte enCount;
 static TFT_eSprite band = TFT_eSprite(&tft);
 
@@ -2416,7 +2396,6 @@ static void drawHero(TFT_eSPI &g, int x, int y, byte frame, bool flip, byte scal
   blit(g, x, y, h, 16, 14, 16, BOOTS, flip, scale);
 }
 
-// The sounds: {ms, lead from, lead to, second voice}
 static const Seg SND_JUMP[] = {{70, 330, 880, 0}, {50, 880, 660, 0}};
 static const Seg SND_LAND[] = {{30, 180, 110, 0}};
 static const Seg SND_SIGNAL[] = {{40, 1319, 1319, 0}, {90, 1760, 1760, 0}};
@@ -2429,7 +2408,7 @@ static const Seg SND_START[] = {{70, 523, 523, 0}, {70, 659, 659, 0}, {70, 784, 
 static const Seg SND_CLEAR[] = {{80, 784, 784, 392}, {80, 659, 659, 392}, {80, 784, 784, 392}, {80, 1047, 1047, 523},
                                 {80, 988, 988, 494}, {80, 1175, 1175, 587}, {320, 1568, 1568, 784}};
 static const Seg SND_OVER[] = {{140, 523, 523, 262}, {140, 494, 494, 247}, {140, 466, 466, 233}, {480, 440, 440, 220}};
-// The tunes, one per band: melody and bass in MIDI notes, one step each, looping
+// One tune per band
 static const uint8_t MEL_LW[64] = {69, 197, 72, 200, 76, 204, 74, 72, 71, 199, 199, 199, 0, 0, 64, 67, 69, 197, 72, 200, 76, 204, 79, 76, 74, 202, 202, 202, 0, 0, 0, 0, 77, 205, 76, 204, 74, 202, 72, 71, 72, 200, 200, 200, 0, 0, 69, 71, 72, 200, 71, 199, 69, 197, 67, 69, 69, 197, 197, 197, 197, 197, 0, 0};
 static const uint8_t BAS_LW[64] = {57, 185, 185, 185, 64, 192, 192, 192, 55, 183, 183, 183, 62, 190, 190, 190, 57, 185, 185, 185, 64, 192, 192, 192, 55, 183, 183, 183, 59, 187, 187, 187, 62, 190, 190, 190, 57, 185, 185, 185, 53, 181, 181, 181, 60, 188, 188, 188, 57, 185, 185, 185, 52, 180, 180, 180, 57, 185, 185, 185, 185, 185, 185, 185};
 static const uint8_t MEL_MW[64] = {72, 74, 76, 79, 207, 207, 76, 79, 81, 209, 79, 207, 76, 204, 72, 0, 74, 76, 77, 81, 209, 209, 77, 81, 79, 207, 207, 207, 0, 0, 67, 67, 72, 74, 76, 79, 207, 207, 76, 79, 81, 209, 84, 212, 83, 211, 79, 0, 81, 79, 76, 74, 72, 74, 76, 74, 72, 200, 200, 200, 0, 0, 0, 0};
@@ -2538,15 +2517,15 @@ static void drawTile(char t, int x, int y, byte row, byte col) {
 static void drawFrame() {
   int py = pxOf(pyq);
   int c0 = camX / TILE, c1 = (camX + VIEW_W - 1) / TILE;
-  for (int by = 0; by < VIEW_H; by += BAND_H) {
+  for (int by = 0; by < VIEW_H; by += bandH) {
     band.fillSprite(BackgroundColor);
     if (level == SNOW_LEVEL) {  // flakes drift down and a little to the left, each on its own path
       for (byte i = 0; i < 40; i++) {
         int fx = (i * 53 + 4096 - (anim >> 2) - (camX >> 1)) % 320, fy = (i * 37 + anim + (i & 3) * 7 + (anim >> 1) * (i & 1)) % VIEW_H - by;
-        if (fy >= 0 && fy < BAND_H) band.drawPixel(fx, fy, White);
+        if (fy >= 0 && fy < bandH) band.drawPixel(fx, fy, White);
       }
     }
-    for (int r = by / TILE; r <= (by + BAND_H - 1) / TILE && r < ROWS; r++) {
+    for (int r = by / TILE; r <= (by + bandH - 1) / TILE && r < ROWS; r++) {
       for (int c = c0; c <= c1 && c < cols; c++) {
         char t = grid[r][c];
         if (t != ' ') drawTile(t, c * TILE - camX, r * TILE - by, r, c);
@@ -2556,12 +2535,12 @@ static void drawFrame() {
       Enemy &e = en[i];
       if (!e.alive) continue;
       int ex = e.x - camX, ey = e.y - by;
-      if (ex < -16 || ex >= VIEW_W || ey <= -16 || ey >= BAND_H) continue;
+      if (ex < -16 || ex >= VIEW_W || ey <= -16 || ey >= bandH) continue;
       if (e.type == WALKER) blit(band, ex, ey, QRM[(anim >> 3) & 1], 16, 0, 12, QRM_COLOR, e.dir > 0);
       else blit(band, ex, ey, SPARK[(anim >> 2) & 1], 8, 0, 8, SPARK_COLOR);
     }
     int hy = py - by;
-    if (hy > -16 && hy < BAND_H) drawHero(band, px - camX, hy, !onGround ? 2 : (heading ? (anim >> 2) & 1 : 0), !faceRight);
+    if (hy > -16 && hy < bandH) drawHero(band, px - camX, hy, !onGround ? 2 : (heading ? (anim >> 2) & 1 : 0), !faceRight);
     band.pushSprite(0, HUD + by);
   }
 }
@@ -2764,7 +2743,9 @@ static void run() {
   band.setColorDepth(16);
   // The sprites of the main screen hold some 56 kB of heap; the view here needs 20 kB of it
   ReleaseMainSprites();
-  if (!band.createSprite(VIEW_W, BAND_H)) {
+  bandH = 32;
+  if (!band.createSprite(VIEW_W, bandH)) bandH = 16;          // 20 kB in one piece is not always free with Wi-Fi on
+  if (bandH == 16 && !band.createSprite(VIEW_W, bandH)) {
     RestoreMainSprites();
     box("TEF BROTHERS", "Not enough memory", "Push the knob");
     waitForKnob();
@@ -2817,15 +2798,13 @@ static void run() {
 
 }  // namespace tefbros
 
-// ============================================================================ rdsquiz
 namespace rdsquiz {
 
 // RDS Quiz: the radio tunes to a random FM station with RDS and shows either its PI code or
 // its frequency; the player guesses the other one while the station plays. BW gives a hint:
 // the first shows the live PS, every next one reveals a character of the answer. Hints and
-// wrong guesses cost points, five wrong guesses end the game. A frequency also counts when
-// it is one of the alternative frequencies of the station that can be received here: they
-// are tried one by one before the round starts.
+// wrong guesses cost points, five wrong guesses end the game. An alternative frequency that
+// carries the station here counts too: they are tried one by one before the round starts.
 static const uint16_t ROUND_POINTS = 1000, HINT_COST = 150, MISS_COST = 100, MIN_POINTS = 50;
 static const byte MAX_MISSES = 5, MAX_HINTS = 5;
 static const int Y_CLUE = 58, Y_PS = 112, Y_MASK = 146, Y_GUESS = 176;
@@ -3218,8 +3197,7 @@ static void run() {
 
 }  // namespace rdsquiz
 
-// ============================================================================ menu
-// Six cards to choose from; the knob moves, a push starts, MODE goes back to the radio
+// The menu: six cards to choose from; the knob moves, a push starts, MODE goes back to the radio
 static void drawBits(int x, int y, const uint16_t *rows, byte width, byte height, byte scale, uint16_t color) {
   for (byte r = 0; r < height; r++) {
     for (byte c = 0; c < width; c++) if ((rows[r] >> (width - 1 - c)) & 1) tft.fillRect(x + c * scale, y + r * scale, scale, scale, color);
@@ -3300,6 +3278,16 @@ static void drawMenu(byte sel) {
   sound::music(&TUNE_MENU);
 }
 
+// Memory for a field while its game runs. Without it the game does not start
+template <typename T> static bool take(T *&field, size_t bytes) {
+  field = (T *)calloc(1, bytes);
+  return field;
+}
+template <typename T> static void drop(T *&field) {
+  free(field);
+  field = nullptr;
+}
+
 void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
   knobPin = knob;
   modePin = mode;
@@ -3318,15 +3306,10 @@ void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
   sound::setPassRadio(false);
   byte sel = 0;
   drawMenu(sel);
-  bool modeHeld = ReadButton(modePin) == LOW;  // still held from the long press that opened the menu
   rotary = 0;
   for (;;) {
     sound::update();
-    if (modeHeld) {
-      if (ReadButton(modePin) == HIGH) modeHeld = false;
-    } else if (pressed(modePin)) {
-      break;
-    }
+    if (pressed(modePin)) break;
     if (rotary) {
       byte old = sel;
       sel = (sel + (rotary < 0 ? 1 : 5)) % 6;
@@ -3343,11 +3326,23 @@ void GamesMenu(byte knob, byte mode, byte bw, byte bandbtn) {
     }
     if (pressed(knobPin)) {
       switch (sel) {
-        case 0: snake::run(); break;
-        case 1: tetris::run(); break;
-        case 2: tefman::run(); break;
+        case 0:
+          if (take(snake::bodyX, snake::CELLS) & take(snake::bodyY, snake::CELLS) & take(snake::grid, snake::COLS * snake::ROWS)) snake::run();
+          drop(snake::bodyX); drop(snake::bodyY); drop(snake::grid);
+          break;
+        case 1:
+          if (take(tetris::field, tetris::COLS * tetris::ROWS)) tetris::run();
+          drop(tetris::field);
+          break;
+        case 2:
+          if (take(tefman::grid, tefman::ROWS * tefman::COLS)) tefman::run();
+          drop(tefman::grid);
+          break;
         case 3: invaders::run(); break;
-        case 4: tefbros::run(); break;
+        case 4:
+          if (take(tefbros::grid, tefbros::ROWS * tefbros::MAX_COLS) & take(tefbros::en, tefbros::MAX_ENEMIES * sizeof(tefbros::Enemy))) tefbros::run();
+          drop(tefbros::grid); drop(tefbros::en);
+          break;
         default: rdsquiz::run(); break;
       }
       drawMenu(sel);

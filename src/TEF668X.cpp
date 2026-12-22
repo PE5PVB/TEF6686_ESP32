@@ -2773,20 +2773,24 @@ void TEF6686::tone(uint16_t time, int16_t amplitude, uint16_t frequency) {
 // The tone generator plays through the audio path, so the audio is unmuted for it
 void TEF6686::toneStart(int16_t amplitude, uint16_t frequency) {
   devTEF_Audio_Set_Mute(0);
+  if (noiseCut != 0) devTEF_Audio_Set_Volume(volumeSet);                                          // The tones are not noise
   devTEF_Radio_Set_Wavegen(1, amplitude, frequency);
 }
 
 void TEF6686::toneStop() {
   devTEF_Radio_Set_Wavegen(0, 0, 0);
+  if (noiseCut != 0) devTEF_Audio_Set_Volume(volumeSet - (int8_t)noiseCut);
 }
 
 // Silence: the tone generator stays the audio source, so the radio is not heard
 void TEF6686::toneSilence() {
+  if (noiseCut != 0) devTEF_Audio_Set_Volume(volumeSet);                                          // The tones are not noise
   devTEF_Radio_Set_Wavegen_Silent();
 }
 
 // Retunes a running tone without a click in the audio path; a second voice is optional
 void TEF6686::toneSet(int16_t amplitude1, uint16_t frequency1, int16_t amplitude2, uint16_t frequency2) {
+  if (noiseCut != 0) devTEF_Audio_Set_Volume(volumeSet);                                          // The tones are not noise
   devTEF_Radio_Set_Wavegen_Voices(amplitude1, frequency1, amplitude2, frequency2);
 }
 
