@@ -26,6 +26,7 @@ typedef enum {
   Cmd_Set_Highcut_Noise       = 53,
   Cmd_Set_Highcut_Mph         = 54,
   Cmd_Set_Highcut_Max         = 55,
+  Cmd_Set_Highcut_Min         = 56,
   Cmd_Set_Stereo_Level        = 62,
   Cmd_Set_Stereo_Noise        = 63,
   Cmd_Set_Stereo_Mph          = 64,
@@ -57,17 +58,20 @@ typedef enum {
 
 typedef enum {
   Cmd_Set_OperationMode       =   1,
-  Cmd_Set_GPIO           =   3,
+  Cmd_Set_GPIO                =   3,
   Cmd_Get_Operation_Status    = 128,
   Cmd_Get_Identification      = 130
 } TEF_APPL_COMMAND;
 
 void devTEF_Radio_Set_RDS(bool fullsearchrds);
+void devTEF_Radio_Set_RDS_Raw();
+bool devTEF_Radio_Get_RDS_Raw(uint16_t *status, uint32_t *bits);
 void devTEF_Radio_Set_Softmute_Max_FM(uint8_t mode);
-void devTEF_Radio_Set_Softmute_Max_AM(uint8_t mode);
+void devTEF_Radio_Set_Softmute_Max_AM(uint8_t mode, uint16_t limit);
+void devTEF_Radio_Set_Highcut_Min_AM(uint8_t mode, uint16_t limit);
 void devTEF_Set_Cmd(TEF_MODULE module, uint8_t cmd, uint16_t len, ...);
 void devTEF_Radio_Tune_To (uint16_t frequency );
-void devTEF_Radio_Tune_AM (uint16_t frequency );
+void devTEF_Radio_Tune_AM (uint16_t frequency);
 void devTEF_Audio_Set_Mute(uint8_t mode);
 void devTEF_Audio_Set_Volume(int16_t volume);
 void devTEF_APPL_Set_OperationMode(bool mode);
@@ -96,25 +100,18 @@ void devTEF_Radio_Set_Highcut_Max(uint8_t mode, uint16_t limit);
 void devTEF_Radio_Set_Highcut_Level(uint8_t mode, uint16_t start, uint16_t slope);
 void devTEF_Radio_Set_Highcut_Noise(uint8_t mode, uint16_t start, uint16_t slope);
 void devTEF_Radio_Set_Highcut_Mph(uint8_t mode, uint16_t start, uint16_t slope);
-void devTEF_Radio_Set_StHiBlend_Max(uint8_t mode, uint16_t limit);
-void devTEF_Radio_Set_StHiBlend_Level(uint8_t mode, uint16_t start, uint16_t slope);
-void devTEF_Radio_Set_StHiBlend_Noise(uint8_t mode, uint16_t start, uint16_t slope);
-void devTEF_Radio_Set_StHiBlend_Mph(uint8_t mode, uint16_t start, uint16_t slope);
 void devTEF_Radio_Set_NoisBlanker(uint8_t mode, uint16_t start);
 void devTEF_Radio_Set_Wavegen(bool mode, int16_t amplitude, uint16_t freq);
 void devTEF_Radio_Set_Wavegen_Voices(int16_t amplitude1, uint16_t freq1, int16_t amplitude2, uint16_t freq2);
 void devTEF_Radio_Set_Wavegen_Silent();
-void devTEF_Radio_Set_I2S_Input(bool mode);
 void devTEF_Radio_Set_GPIO(uint8_t mode);
 void devTEF_Radio_Extend_BW(bool yesno);
 
 bool devTEF_Radio_Get_Identification (uint16_t *device, uint16_t *hw_version, uint16_t *sw_version);
-bool devTEF_Radio_Get_Quality_Status (uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod, int8_t *snr);
-bool devTEF_Radio_Get_Quality_Data (uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod, int8_t *snr);
-bool devTEF_Radio_Get_Processing_Status (uint16_t *highcut, uint16_t *stereo, uint16_t *sthiblend, uint8_t *stband_1, uint8_t *stband_2, uint8_t *stband_3, uint8_t *stband_4);
-bool devTEF_Radio_Get_Quality_Status_AM (int16_t *level, uint16_t *noise, uint16_t *cochannel, int16_t *offset, uint16_t *bandwidth, uint16_t *mod, int8_t *snr);
+bool devTEF_Radio_Get_Quality_Status (uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod);
+bool devTEF_Radio_Get_Quality_Data (uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod);
+bool devTEF_Radio_Get_Quality_Status_AM (int16_t *level, uint16_t *noise, uint16_t *cochannel, int16_t *offset, uint16_t *bandwidth, uint16_t *mod);
 bool devTEF_APPL_Get_Operation_Status(uint8_t *bootstatus);
 bool devTEF_Radio_Get_Stereo_Status(uint16_t *status);
 bool devTEF_Radio_Get_RDS_Status(uint16_t *status, uint16_t *A_block, uint16_t *B_block, uint16_t *C_block, uint16_t *D_block, uint16_t *dec_error);
-bool devTEF_Radio_Get_RDS_Data(uint16_t *status, uint16_t *A_block, uint16_t *B_block, uint16_t *C_block, uint16_t *D_block, uint16_t *dec_error);
 #endif

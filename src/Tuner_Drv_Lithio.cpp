@@ -31,12 +31,15 @@ bool devTEF_Get_Cmd(TEF_MODULE module, uint8_t cmd, uint8_t *receive, uint16_t l
   buf[1] = cmd;
   buf[2] = 1;
 
+  Tuner_Lock();
   Tuner_WriteBuffer(buf, 3);
-  return Tuner_ReadBuffer(receive, len);
+  bool ok = Tuner_ReadBuffer(receive, len);
+  Tuner_Unlock();
+  return ok;
 }
 
 void devTEF_Radio_Tune_To (uint16_t frequency) {
-  devTEF_Set_Cmd(TEF_FM, Cmd_Tune_To, 7, 4, frequency);
+  devTEF_Set_Cmd(TEF_FM, Cmd_Tune_To, 7, 1, frequency);
 }
 
 void devTEF_Radio_Tune_AM (uint16_t frequency) {
@@ -79,6 +82,19 @@ void devTEF_Radio_Set_RDS(bool fullsearchrds) {
   if (fullsearchrds) devTEF_Set_Cmd(TEF_FM, Cmd_Set_RDS, 9, 3, 1, 0); else devTEF_Set_Cmd(TEF_FM, Cmd_Set_RDS, 9, 1, 1, 0);
 }
 
+// Mode 2: the bits from the demodulator instead of groups, 32 at a time. The tuner keeps about the last second
+void devTEF_Radio_Set_RDS_Raw() {
+  devTEF_Set_Cmd(TEF_FM, Cmd_Set_RDS, 9, 2, 1, 0);
+}
+
+bool devTEF_Radio_Get_RDS_Raw(uint16_t *status, uint32_t *bits) {
+  uint8_t buf[6] = {0};
+  bool r = devTEF_Get_Cmd(TEF_FM, Cmd_Get_RDS_Data, buf, sizeof(buf));
+  *status = r ? Convert8bto16b(buf) : 0;
+  *bits = (uint32_t)Convert8bto16b(buf + 2) << 16 | Convert8bto16b(buf + 4);
+  return r;
+}
+
 void devTEF_Radio_Set_Highcut_Level(uint8_t mode, uint16_t start, uint16_t slope) {
   devTEF_Set_Cmd(TEF_FM, Cmd_Set_Highcut_Level, 9, mode, start, slope);
 }
@@ -93,22 +109,6 @@ void devTEF_Radio_Set_Highcut_Mph(uint8_t mode, uint16_t start, uint16_t slope) 
 
 void devTEF_Radio_Set_Highcut_Max(uint8_t mode, uint16_t limit) {
   devTEF_Set_Cmd(TEF_FM, Cmd_Set_Highcut_Max, 7, mode, limit);
-}
-
-void devTEF_Radio_Set_StHiBlend_Level(uint8_t mode, uint16_t start, uint16_t slope) {
-  devTEF_Set_Cmd(TEF_FM, Cmd_Set_StHiBlend_Level, 9, mode, start, slope);
-}
-
-void devTEF_Radio_Set_StHiBlend_Noise(uint8_t mode, uint16_t start, uint16_t slope) {
-  devTEF_Set_Cmd(TEF_FM, Cmd_Set_StHiBlend_Noise, 9, mode, start, slope);
-}
-
-void devTEF_Radio_Set_StHiBlend_Mph(uint8_t mode, uint16_t start, uint16_t slope) {
-  devTEF_Set_Cmd(TEF_FM, Cmd_Set_StHiBlend_Mph, 9, mode, start, slope);
-}
-
-void devTEF_Radio_Set_StHiBlend_Max(uint8_t mode, uint16_t limit) {
-  devTEF_Set_Cmd(TEF_FM, Cmd_Set_StHiBlend_Max, 7, mode, limit);
 }
 
 void devTEF_Radio_Set_Stereo_Level(uint8_t mode, uint16_t start, uint16_t slope) {
@@ -191,34 +191,23 @@ void devTEF_Radio_Set_Softmute_Max_FM(uint8_t mode) {
   devTEF_Set_Cmd(TEF_FM, Cmd_Set_Softmute_Max, 7, uint16_t(mode), uint16_t(200));
 }
 
-void devTEF_Radio_Set_Softmute_Max_AM(uint8_t mode) {
-  devTEF_Set_Cmd(TEF_AM, Cmd_Set_Softmute_Max, 7, uint16_t(mode), uint16_t(250));
+void devTEF_Radio_Set_Softmute_Max_AM(uint8_t mode, uint16_t limit) {
+  devTEF_Set_Cmd(TEF_AM, Cmd_Set_Softmute_Max, 7, uint16_t(mode), limit);
+}
+
+void devTEF_Radio_Set_Highcut_Min_AM(uint8_t mode, uint16_t limit) {
+  devTEF_Set_Cmd(TEF_AM, Cmd_Set_Highcut_Min, 7, mode, limit);
 }
 
 bool devTEF_APPL_Get_Operation_Status (uint8_t *bootstatus) {
-  uint8_t buf[2];
+  uint8_t buf[2] = {0};
   bool r = devTEF_Get_Cmd(TEF_APPL, Cmd_Get_Operation_Status, buf, sizeof(buf));
   *bootstatus = Convert8bto16b(buf);
   return r;
 }
 
-bool devTEF_Radio_Get_Processing_Status (uint16_t *highcut, uint16_t *stereo, uint16_t *sthiblend, uint8_t *stband_1, uint8_t *stband_2, uint8_t *stband_3, uint8_t *stband_4) {
-  uint8_t buf[12];
-  bool r = devTEF_Get_Cmd(TEF_FM, Cmd_Get_Processing_Status, buf, sizeof(buf));
-  *highcut = Convert8bto16b(buf + 2) / 10;
-  *stereo = Convert8bto16b(buf + 4) / 10;
-  *sthiblend = Convert8bto16b(buf + 6) / 10;
-  uint16_t stband_1_2 = Convert8bto16b(buf + 8);
-  uint16_t stband_3_4 = Convert8bto16b(buf + 10);
-  *stband_1 = High_16bto8b(stband_1_2);
-  *stband_2 = Low_16bto8b(stband_1_2);
-  *stband_3 = High_16bto8b(stband_3_4);
-  *stband_4 = Low_16bto8b(stband_3_4);
-  return r;
-}
-
-static bool devTEF_Radio_Get_Quality_FM (uint8_t cmd, uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod, int8_t *snr) {
-  uint8_t buf[14];
+static bool devTEF_Radio_Get_Quality_FM (uint8_t cmd, uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod) {
+  uint8_t buf[14] = {0};
   bool r = devTEF_Get_Cmd(TEF_FM, cmd, buf, sizeof(buf));
   *status = Convert8bto16b(buf);
   *level = Convert8bto16b(buf + 2);
@@ -229,23 +218,22 @@ static bool devTEF_Radio_Get_Quality_FM (uint8_t cmd, uint16_t *status, int16_t 
   *mod = Convert8bto16b(buf + 12) / 10;
   if (*level < -200) *level = -200;
   if (*level > 1200) *level = 1200;
-  *snr = int(0.46222375 * (float)(*level) / 10 - 0.082495118 * (float)(*usn) / 10) + 10;
   return r;
 }
 
 // Get_Quality_Status (128): status poll, frozen AF_Update sample data stays frozen.
-bool devTEF_Radio_Get_Quality_Status (uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod, int8_t *snr) {
-  return devTEF_Radio_Get_Quality_FM(Cmd_Get_Quality_Status, status, level, usn, wam, offset, bandwidth, mod, snr);
+bool devTEF_Radio_Get_Quality_Status (uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod) {
+  return devTEF_Radio_Get_Quality_FM(Cmd_Get_Quality_Status, status, level, usn, wam, offset, bandwidth, mod);
 }
 
 // Get_Quality_Data (129): same data, but releases frozen AF_Update sample data after the
 // read so the detectors return to continuous data for the current frequency (UM 4.1).
-bool devTEF_Radio_Get_Quality_Data (uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod, int8_t *snr) {
-  return devTEF_Radio_Get_Quality_FM(Cmd_Get_Quality_Data, status, level, usn, wam, offset, bandwidth, mod, snr);
+bool devTEF_Radio_Get_Quality_Data (uint16_t *status, int16_t *level, uint16_t *usn, uint16_t *wam, int16_t *offset, uint16_t *bandwidth, uint16_t *mod) {
+  return devTEF_Radio_Get_Quality_FM(Cmd_Get_Quality_Data, status, level, usn, wam, offset, bandwidth, mod);
 }
 
-bool devTEF_Radio_Get_Quality_Status_AM (int16_t *level, uint16_t *noise, uint16_t *cochannel, int16_t *offset, uint16_t *bandwidth, uint16_t *mod, int8_t *snr) {
-  uint8_t buf[14];
+bool devTEF_Radio_Get_Quality_Status_AM (int16_t *level, uint16_t *noise, uint16_t *cochannel, int16_t *offset, uint16_t *bandwidth, uint16_t *mod) {
+  uint8_t buf[14] = {0};
   bool r = devTEF_Get_Cmd(TEF_AM, Cmd_Get_Quality_Status, buf, sizeof(buf));
 
   *level = Convert8bto16b(buf + 2);
@@ -256,26 +244,12 @@ bool devTEF_Radio_Get_Quality_Status_AM (int16_t *level, uint16_t *noise, uint16
   *mod = Convert8bto16b(buf + 12) / 10;
   if (*level < -200) *level = -200;
   if (*level > 1200) *level = 1200;
-  *snr = int(0.46222375 * (float)(*level) / 10 - 0.082495118 * (float)(*noise / 50) / 10) + 10;
   return r;
 }
-
 
 bool devTEF_Radio_Get_RDS_Status (uint16_t *status, uint16_t *A_block, uint16_t *B_block, uint16_t *C_block, uint16_t *D_block, uint16_t *dec_error) {
-  uint8_t buf[12];
-  uint8_t r = devTEF_Get_Cmd(TEF_FM, Cmd_Get_RDS_Status, buf, sizeof(buf));
-  *status = Convert8bto16b(buf);
-  *A_block = Convert8bto16b(buf + 2);
-  *B_block = Convert8bto16b(buf + 4);
-  *C_block = Convert8bto16b(buf + 6);
-  *D_block = Convert8bto16b(buf + 8);
-  *dec_error = Convert8bto16b(buf + 10);
-  return r;
-}
-
-bool devTEF_Radio_Get_RDS_Data (uint16_t *status, uint16_t *A_block, uint16_t *B_block, uint16_t *C_block, uint16_t *D_block, uint16_t *dec_error) {
-  uint8_t buf[12];
-  uint8_t r = devTEF_Get_Cmd(TEF_FM, Cmd_Get_RDS_Data, buf, sizeof(buf));
+  uint8_t buf[12] = {0};
+  bool r = devTEF_Get_Cmd(TEF_FM, Cmd_Get_RDS_Status, buf, sizeof(buf));
   *status = Convert8bto16b(buf);
   *A_block = Convert8bto16b(buf + 2);
   *B_block = Convert8bto16b(buf + 4);
@@ -286,7 +260,7 @@ bool devTEF_Radio_Get_RDS_Data (uint16_t *status, uint16_t *A_block, uint16_t *B
 }
 
 bool devTEF_Radio_Get_Stereo_Status(uint16_t *status) {
-  uint8_t buf[2];
+  uint8_t buf[2] = {0};
   bool r = devTEF_Get_Cmd(TEF_FM, Cmd_Get_Signal_Status, buf, sizeof(buf));
 
   *status = Convert8bto16b(buf);
@@ -294,7 +268,7 @@ bool devTEF_Radio_Get_Stereo_Status(uint16_t *status) {
 }
 
 bool devTEF_Radio_Get_Identification (uint16_t *device, uint16_t *hw_version, uint16_t *sw_version) {
-  uint8_t buf[6];
+  uint8_t buf[6] = {0};
   bool r = devTEF_Get_Cmd(TEF_APPL, Cmd_Get_Identification, buf, sizeof(buf));
 
   *device = Convert8bto16b(buf);
@@ -324,14 +298,6 @@ void devTEF_Radio_Set_Wavegen_Voices(int16_t amplitude1, uint16_t freq1, int16_t
 void devTEF_Radio_Set_Wavegen_Silent() {
   devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_Input, 5, 240);
   devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_WaveGen, 15, 0, 0, 0, 0, 0, 0);
-}
-
-void devTEF_Radio_Set_I2S_Input(bool mode) {
-  if (mode) {
-    devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_Input, 5, 32);
-  } else {
-    devTEF_Set_Cmd(TEF_AUDIO, Cmd_Set_Input, 5, 0);
-  }
 }
 
 void devTEF_Radio_Set_GPIO(uint8_t mode) {
