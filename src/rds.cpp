@@ -792,26 +792,22 @@ static void ShowClock24(bool known, int color, int smooth) {
 }
 
 void showCT() {
-  // Temporary string buffers for time and date formatting
   char timeStr[24];   // Room for the worst-case %d expansion in the AM/PM format
   char dateStr[9];    // DD-MM-YY
   time_t t;
 
-  // Determine the current time source
   if (radio.rds.hasCT && !dropout && !NTPupdated) {
-    // RDS CT active: use RDS time + RDS local offset
     t = radio.rds.time + radio.rds.offset;
   } else {
-    // Use RTC epoch; only apply rds.offset during dropout (hasCT still valid)
+    // The RDS offset only applies while its CT is still valid (a dropout)
     t = rtc.getEpoch() + ((!NTPupdated && radio.rds.hasCT) ? radio.rds.offset : 0);
 
-    // Update RDS time during dropout
     if (dropout) {
       radio.rds.time = static_cast<time_t>(rtc.getEpoch());
     }
   }
 
-  // Apply NTPoffset when no valid RDS CT offset is available
+  // No valid RDS CT offset: use the time zone of the menu
   if (NTPupdated || (!radio.rds.hasCT && rtcset)) {
     t += NTPoffsetSeconds();
 
@@ -820,36 +816,21 @@ void showCT() {
     }
   }
 
-  // Format the time based on region
-  if (clockampm) { // USA region: 12-hour AM/PM format
-    int hour = localtime(&t)->tm_hour;
-
-    // Ensure the hour is valid (between 1-12)
-    if (hour < 1 || hour > 12) {
-      if (hour == 0) {
-        hour = 12;  // Midnight case
-      } else if (hour > 12) {
-        hour -= 12;  // Convert PM hours
-      }
+  int hour = localtime(&t)->tm_hour;
+  if (clockampm) {
+    const char *ampm = hour >= 12 ? "PM" : "AM";
+    if (hour == 0) {
+      hour = 12;
+    } else if (hour > 12) {
+      hour -= 12;
     }
-
-    String ampm = (localtime(&t)->tm_hour >= 12) ? "PM" : "AM";
-    snprintf(timeStr, sizeof(timeStr), "%d:%02d %.2s", hour, localtime(&t)->tm_min, ampm.c_str());
-  } else { // Other regions: 24-hour format
-    int hour = localtime(&t)->tm_hour;
-
-    // Ensure the hour is valid (between 0-23)
-    if (hour < 0 || hour > 23) {
-      hour = 0; // Invalid hour, reset to 0
-    }
-
+    snprintf(timeStr, sizeof(timeStr), "%d:%02d %.2s", hour, localtime(&t)->tm_min, ampm);
+  } else {
     snprintf(timeStr, sizeof(timeStr), "%02d:%02d", hour, localtime(&t)->tm_min);
   }
 
-  // Store formatted time in rds_clock
   rds_clock = String(timeStr);
 
-  // Format the date as DD-MM-YY
   if (clockampm) {
     strftime(dateStr, sizeof(dateStr), "%m-%d-%y", localtime(&t));
   } else {
@@ -857,10 +838,10 @@ void showCT() {
   }
   rds_date = String(dateStr);
 
-  // Check if the clock or RDS CT status has changed
   if (!screenmute && showclock && (rds_clock != rds_clockold || rds_date != rds_dateold || hasCTold != radio.rds.hasCT)) {
+    bool known = true;
+    int color = RDSColor, smooth = RDSColorSmooth;
 
-    // Update RTC if RDS CT is available or NTP was updated
     if ((radio.rds.hasCT && RDSstatus) || NTPupdated) {
       rtcset = true;
       if (!NTPupdated) {
@@ -869,24 +850,25 @@ void showCT() {
         struct tm *tmnow = localtime(&ct);
         rx8010_setTime(tmnow);
       }
+    } else if (rtcset) {
+      color = RDSDropoutColor;
+      smooth = RDSDropoutColorSmooth;
+    } else {
+      known = false;                                                          // No time known: wipe the clock
+    }
 
-      // Display the updated time and date
-      tftReplace(ACENTER, rds_clockold, rds_clock, 134, 1, RDSColor, RDSColorSmooth, BackgroundColor, 16);
-      tftReplace(ACENTER, rds_dateold, rds_date, 134, 15, RDSColor, RDSColorSmooth, BackgroundColor, 16);
-    } else { // Handle dropout scenarios
-      if (rtcset) { // Display dropout message if RTC was set
-        tftReplace(ACENTER, rds_clockold, rds_clock, 134, 1, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
-        tftReplace(ACENTER, rds_dateold, rds_date, 134, 15, RDSDropoutColor, RDSDropoutColorSmooth, BackgroundColor, 16);
-      } else { // Clear and reprint the clock and date
-        tftPrint(ACENTER, rds_clockold, 134, 1, BackgroundColor, BackgroundColor, 16);
-        tftPrint(ACENTER, rds_clock, 134, 1, BackgroundColor, BackgroundColor, 16);
-        tftPrint(ACENTER, rds_dateold, 134, 15, BackgroundColor, BackgroundColor, 16);
-        tftPrint(ACENTER, rds_date, 134, 15, BackgroundColor, BackgroundColor, 16);
-      }
+    if (!clockampm) {
+      ShowClock24(known, color, smooth);
+    } else if (known) {
+      tftReplace(ACENTER, rds_clockold, rds_clock, 134, 1, color, smooth, BackgroundColor, 16);
+      tftReplace(ACENTER, rds_dateold, rds_date, 134, 15, color, smooth, BackgroundColor, 16);
+    } else {
+      tftPrint(ACENTER, rds_clockold, 134, 1, BackgroundColor, BackgroundColor, 16);
+      tftPrint(ACENTER, rds_clock, 134, 1, BackgroundColor, BackgroundColor, 16);
+      tftPrint(ACENTER, rds_dateold, 134, 15, BackgroundColor, BackgroundColor, 16);
+      tftPrint(ACENTER, rds_date, 134, 15, BackgroundColor, BackgroundColor, 16);
     }
   }
-
-  // Update previous clock, date, and RDS CT status
   rds_clockold = rds_clock;
   rds_dateold = rds_date;
   hasCTold = radio.rds.hasCT;
@@ -894,7 +876,6 @@ void showCT() {
 
 // Draw the radio text or the long PS, with the control codes (<0D>, <00>, ...) of the raw
 // text in ActiveColor as long as RDS is received.
-// Everything else is drawn in the RDS colour that is passed in.
 static void drawRTString(TFT_eSprite &spr, const String &text, int x, int y, int color, int smooth) {
   spr.setTextDatum(TL_DATUM);
   if (radio.rds.rtbuffer) {

@@ -17,6 +17,19 @@ TAP = 1.2        # tent filter radius in original pixels when resampling
 TAP_OVERRIDE = {'RDSLogo': 1.0}   # pictograms with 1-pixel detail keep a narrower filter
 
 ICONS = [
+    ("ClockIcon", [
+        "...#####...",
+        "..##...##..",
+        ".##.....##.",
+        ".#...#...#.",
+        "#....#....#",
+        "#....###..#",
+        "#.........#",
+        ".#.......#.",
+        ".##.....##.",
+        "..##...##..",
+        "...#####...",
+    ]),
     ("AutoSQ", [
         "......######......",
         "....##########....",

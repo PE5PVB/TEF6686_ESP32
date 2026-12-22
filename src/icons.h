@@ -4,8 +4,10 @@
 #define ICONS_H
 #include <Arduino.h>
 
+extern const uint8_t ClockIcon[];  // 11 x 11
 extern const uint8_t AutoSQ[];  // 18 x 18
 extern const uint8_t RDSLogo[];  // 35 x 22
+extern const uint8_t SlideshowLogo[];  // 30 x 22
 extern const uint8_t Speaker[];  // 28 x 24
 extern const uint8_t Mono[];  // 22 x 22
 extern const uint8_t Stereo[];  // 32 x 22
