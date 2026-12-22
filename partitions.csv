@@ -1,5 +1,5 @@
+# 4 MB models: nvs 16 KB, app 3776 KB, spiffs 256 KB (no coredump partition, its room went to SPIFFS)
 # Name      ,Type ,SubType  ,Offset   ,Size
 nvs         ,data ,nvs      ,0x9000   ,0x4000
 app         ,app  ,factory  ,0x10000  ,0x3B0000
-coredump    ,data ,coredump ,0x3C0000 ,0x10000
-spiffs      ,data ,spiffs   ,0x3D0000 ,0x30000
+spiffs      ,data ,spiffs   ,0x3C0000 ,0x40000
