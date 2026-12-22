@@ -38,7 +38,7 @@ static void busStart() {
 }
 
 void AttakyInit() {
-  pinMode(ATTAKY_BW_PIN, INPUT_PULLUP);                                                        // The ninth key, on its own GPIO
+  pinMode(ATTAKY_BW_PIN, INPUT_PULLUP);
   busStart();
   // AW9523: port 0 are the keys (GPIO inputs), port 1 drives the RGB LED (active low, off)
   // and the touch controller reset on P13, which must be high or the FT6636 never starts.
@@ -72,13 +72,9 @@ int AttakyReadButton(uint8_t pin) {
   return bitRead(AttakyKeys(), key) ? HIGH : LOW;
 }
 
-// Brownout detector. ESP-IDF 5 (Arduino core 3) runs it on the ESP32-S3 as an interrupt that
-// fires after two clock cycles below the threshold and restarts the chip in software. The
-// Attaky supply dips that briefly during power-up, so the chip restarted forever before it
-// reached setup(), where the firmware switches the detector off anyway. ESP-IDF 4 only reset
-// after 0x3ff cycles, which is why the same board booted on Arduino core 2. This definition
-// replaces the ESP-IDF function at link time (objects come before the archives) and leaves the
-// detector off from the first instruction.
+// Brownout detector off from the first instruction. On Arduino core 3 it restarts the ESP32-S3
+// after two clock cycles below the threshold; the Attaky supply dips that briefly at power-up,
+// so the chip never reached setup(). This definition replaces the ESP-IDF function at link time.
 extern "C" void esp_brownout_init(void) {}
 
 // Backlight: LEDC channel 0 at 5 kHz, 8 bit, set up on the first write only.

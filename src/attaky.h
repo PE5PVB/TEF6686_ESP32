@@ -2,10 +2,9 @@
 #define ATTAKY_H
 
 // Attaky Radio series: ESP32-S3 Core with the FM/AM radio module, enabled with ATTAKY in
-// config.h. The hardware has no GPIO buttons, encoder, pot, meter or battery divider. Its
-// eight keys sit behind an AW9523 I2C expander, the capacitive touch panel is an FT6636 and
-// the battery module carries an I2C fuel gauge. Everything that differs from the reference
-// hardware lives here; the shared files only carry small ATTAKY blocks.
+// config.h. No encoder, pot, meter or battery divider: eight keys sit behind an AW9523 I2C
+// expander, the capacitive touch panel is an FT6636 and the battery module carries an I2C
+// fuel gauge.
 // Based on the port by Attaky: https://github.com/Attaky-Module/TEF6686_ESP32
 
 #include <Arduino.h>
@@ -36,10 +35,8 @@
 
 // Key map. The sketch reads its buttons through ReadButton(); a button number of
 // ATTAKY_BUTTON + key answers with that key instead of a GPIO, so every button function
-// of the firmware (short and long presses, MODE + BAND key lock, boot combinations, games)
-// works unchanged. LEFT / RIGHT turn the encoder, UP / DOWN set the volume and POWER puts
-// the screen in standby; those are handled by AttakyKeyEvents() in the sketch.
-// Bandwidth has no key: it is set on the touch screen.
+// of the firmware works unchanged. LEFT / RIGHT turn the encoder, UP / DOWN set the volume
+// and POWER puts the screen in standby; those are handled by AttakyKeyEvents() in the sketch.
 #define ATTAKY_BUTTON           200
 #define ATTAKY_BTN_MODE         (ATTAKY_BUTTON + ATTAKY_KEY_L1)
 #define ATTAKY_BTN_BAND         (ATTAKY_BUTTON + ATTAKY_KEY_R1)
@@ -50,9 +47,9 @@
 #define ATTAKY_VOL_MAX          20
 
 #define ReadButton(pin)         AttakyReadButton(pin)
-// analogWrite() of the core re-runs the LEDC timer and pin setup on every call, which the Attaky
-// port found to hang the board during redraws and to leave the backlight dark. The backlight
-// gets one LEDC channel that is configured once; writes to other pins (S-meter) are dropped.
+// analogWrite() of the core re-runs the LEDC setup on every call, which hangs this board during
+// redraws and leaves the backlight dark. The backlight gets one LEDC channel that is configured
+// once; writes to other pins (S-meter) are dropped.
 #define analogWrite(pin, value) AttakyPwmWrite(pin, value)
 void AttakyPwmWrite(uint8_t pin, int value);
 
