@@ -74,8 +74,6 @@ static inline uint16_t recEnd(const EibiRecord &r) { return (r.packed >> 11) & 0
 static inline uint8_t recDays(const EibiRecord &r) { return (r.packed >> 22) & 0x7F; }
 static inline uint16_t recLang(const EibiRecord &r) { return r.lang | ((r.packed >> 29) & 0x7) << 8; }
 
-// ---------------------------------------------------------------- stored file
-
 static bool readTrailer(fs::File &f, EibiTrailer &t) {
   if (f.size() < sizeof(EibiTrailer) + sizeof(EibiRecord)) return false;
   if (!f.seek(f.size() - sizeof(EibiTrailer))) return false;
@@ -191,8 +189,6 @@ static byte lookup(uint16_t freq, int minute, int dow, EibiEntry *out) {
   return count;
 }
 
-// ---------------------------------------------------------------- screen
-
 static String twoDigits(int v) {
   String s = v < 10 ? "0" : "";
   s += v;
@@ -235,7 +231,18 @@ void EibiShow() {
   static unsigned long cycleTimer = 0, changeTimer = 0;
   static bool pending = false;
 
-  if (!EibiAvailable()) return;
+  if (!EibiAvailable() || band == BAND_AIR) return;
+
+  // The text of a memory channel always goes first. AM has no RDS, so a name here is the one of the memory:
+  // EiBi stays away from the same place, and takes the screen again when the text is gone
+  if (radio.trimTrailingSpaces(radio.rds.stationName).length() > 0) {
+    if (eibiDrawn) {
+      EibiClear();
+      PSold = "";                                                   // showPS() draws the memory text again
+    }
+    shownFreq = 0;
+    return;
+  }
 
   if (frequency_AM != shownFreq) {
     shownFreq = frequency_AM;
@@ -267,8 +274,7 @@ void EibiShow() {
   }
 }
 
-// ---------------------------------------------------------------- download and conversion
-
+// A string table of the file while it is built during the download
 struct StringTable {
   char *buf;
   uint16_t *offs;
