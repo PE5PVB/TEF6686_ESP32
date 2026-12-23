@@ -382,9 +382,14 @@ static void UsePatch(byte variant, bool fm = false) {
   for (byte gpio : coax) if (gpio != 255) devTEF_Radio_Set_GPIO(gpio);
 }
 
+static unsigned long deviationQuiet = 0;                                                        // millis() until which the deviation reads 0, set by SetFreq()
+
 // The peak deviation of FM since the last call, in 0.1 kHz, from the patch (V102 and V205)
 bool TEF6686::getDeviation(uint16_t &deviation) {
-  return (patchVariant == PATCH_NORMAL || patchVariant == PATCH_POLAR) && Tuner_Deviation(deviation);
+  if (patchVariant != PATCH_NORMAL && patchVariant != PATCH_POLAR) return false;
+  bool ok = Tuner_Deviation(deviation);                                                           // Read in any case: it also starts the next window
+  if (ok && (long)(deviationQuiet - millis()) > 0) deviation = 0;                                 // Nothing for 150 ms after a tune
+  return ok;
 }
 
 bool TEF6686::getIdentification(uint16_t &device, uint16_t &hw_version, uint16_t &sw_version) {
@@ -426,6 +431,7 @@ void TEF6686::SetFreq(uint16_t frequency, byte kHz) {
   rdsRaw.clear();
   currentfreq = ((frequency + 5) / 10) * 10;
   currentfreq2 = frequency;
+  deviationQuiet = millis() + 150;                                                              // The first window after a tune can hold a jump of the demodulator
 }
 
 // The MPX signal for the spectrum view. The tuner is made for an I2C clock of 400 kHz. Faster is only used for these
