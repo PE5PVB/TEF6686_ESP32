@@ -71,3 +71,59 @@ void UnloadSharedFont(TFT_eSPI &target) {
   }
   target.unloadFont();
 }
+
+// ---- The block of the main screen sprites ----
+static uint8_t *arenaBase = nullptr;
+static size_t arenaSize = 0, arenaUsed = 0;
+static int arenaLive = 0;
+
+void FontSprite::ArenaInit(size_t bytes) {
+  if (arenaBase) return;
+  arenaBase = (uint8_t *) heap_caps_malloc(bytes, MALLOC_CAP_8BIT);
+  arenaSize = arenaBase ? bytes : 0;
+}
+
+void *FontSprite::ArenaFree(size_t bytes) {
+  return (arenaBase && arenaLive == 0 && bytes <= arenaSize) ? arenaBase : nullptr;
+}
+
+void *FontSprite::createSpriteArena(int16_t w, int16_t h) {
+  if (_created) return _img8_1;
+  const size_t size = (((size_t) w * h * 2 + 2) + 3) & ~(size_t) 3;
+  if (_bpp != 16 || w < 1 || h < 1 || !arenaBase || arenaUsed + size > arenaSize) return createSprite(w, h);
+  _iwidth = _dwidth = _bitwidth = w;                                                            // As TFT_eSprite::createSprite() does it
+  _iheight = _dheight = h;
+  cursor_x = 0;
+  cursor_y = 0;
+  _sx = 0;
+  _sy = 0;
+  _sw = w;
+  _sh = h;
+  _scolor = TFT_BLACK;
+  _img8 = arenaBase + arenaUsed;
+  memset(_img8, 0, size);
+  arenaUsed += size;
+  arenaLive++;
+  _img8_1 = _img8;
+  _img8_2 = _img8;
+  _img = (uint16_t *) _img8;
+  _img4 = _img8;
+  _created = true;
+  fromArena = true;
+  rotation = 0;
+  setViewport(0, 0, _dwidth, _dheight);
+  setPivot(_iwidth / 2, _iheight / 2);
+  return _img8_1;
+}
+
+void FontSprite::deleteSprite() {
+  if (!(_created && fromArena)) {
+    TFT_eSprite::deleteSprite();
+    return;
+  }
+  fromArena = false;
+  _img8 = nullptr;
+  _created = false;
+  _vpOoB = true;
+  if (--arenaLive == 0) arenaUsed = 0;                                                          // All back: the block is free as a whole
+}

@@ -162,6 +162,7 @@ void LogoTick() {
 
 // PNG: the decoder only while it draws, it takes some 45 kB
 static PNG *png;
+static bool pngInArena = false;                      // The decoder sits in the block of the main screen sprites
 static fs::File pngFile;
 
 static void *PngOpen(const char *name, int32_t *size) {
@@ -190,7 +191,9 @@ static int PngDraw(PNGDRAW *draw) {
 }
 
 static bool DrawPng() {
-  png = new (std::nothrow) PNG;
+  void *block = FontSprite::ArenaFree(sizeof(PNG));                                             // The sprites are given back: 56 kB in one piece
+  pngInArena = block != nullptr;
+  png = block ? new (block) PNG : new (std::nothrow) PNG;
   if (!png) return false;
   bool ok = png->open(path, PngOpen, PngClose, PngRead, PngSeek, PngDraw) == PNG_SUCCESS;
   if (ok && (png->getWidth() > 320 || png->getHeight() > 240)) ok = false;                      // The line holds 320
@@ -200,17 +203,31 @@ static bool DrawPng() {
     tft.endWrite();
   }
   png->close();
-  delete png;
+  if (pngInArena) png->~PNG(); else delete png;
   png = nullptr;
+  pngInArena = false;
   return ok;
 }
 
+static bool spritesReleased = false;                                                            // The main screen sprites are given back while the logo shows
+
 bool LogoShow() {
   if (state != READY || !path[0]) return false;
-  // The PNG decoder takes 45 kB at once. With Wi-Fi on there is less than that, and Wi-Fi stops for good without
-  // memory, so then the picture is not shown. A baseline JPEG needs 2 kB; a progressive one checks for itself
+  // The PNG decoder takes 45 kB in one piece, and with Wi-Fi on there is no such piece in the heap (Wi-Fi stops for good
+  // without memory). The sprites of the main screen sit in one block of 56 kB, so while the picture is drawn they are given
+  // back and the decoder uses that block; they come back in LogoClose(). A baseline JPEG needs 2 kB; a progressive one checks for itself
   const bool isPng = strstr(path, ".png");
-  if (heap_caps_get_free_size(MALLOC_CAP_8BIT) < (isPng ? 57000U : 8000U)) return false;
+  if (isPng && heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < 48000U) {
+    ReleaseMainSprites();
+    spritesReleased = true;
+    if (!FontSprite::ArenaFree(sizeof(PNG))) {                                                  // No block (it could not be reserved): not shown
+      RestoreMainSprites();
+      spritesReleased = false;
+      return false;
+    }
+  } else if (!isPng && heap_caps_get_free_size(MALLOC_CAP_8BIT) < 8000U) {
+    return false;
+  }
   logoView = true;
   const bool swap = tft.getSwapBytes();
   tft.setSwapBytes(true);                                                                       // The decoders give native colour values
@@ -224,6 +241,10 @@ bool LogoShow() {
 void LogoClose() {                                                                              // As the spectrum view does it: every
   if (!logoView) return;                                                                        // field is drawn again, tuning and bandwidth kept
   logoView = false;
+  if (spritesReleased) {
+    RestoreMainSprites();
+    spritesReleased = false;
+  }
   const byte previousBW = BWset;
   BuildDisplay();
   SelectBand();

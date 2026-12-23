@@ -541,6 +541,7 @@ static void ShowTunerInfo() {
 }
 
 void setup() {
+  FontSprite::ArenaInit(56320);                                                                 // The main screen sprites live in this one block, first of all while the heap is whole
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
 #ifndef ATTAKY                                                                                  // Drive strength of the SPI lines on the reference board
   gpio_set_drive_capability((gpio_num_t) 5, GPIO_DRIVE_CAP_0);
@@ -5881,30 +5882,30 @@ void OpenDXModeMenu() {                                                         
 }
 
 void RestoreMainSprites() {
-  FrequencySprite.createSprite(200, 50);
+  FrequencySprite.createSpriteArena(200, 50);
   FrequencySprite.setTextDatum(TR_DATUM);
   FrequencySprite.setSwapBytes(true);
   FrequencySprite.setTextWrap(false);
 
-  RDSSprite.createSprite(165, 19);
+  RDSSprite.createSpriteArena(165, 19);
   RDSSprite.setTextDatum(TL_DATUM);
   RDSSprite.setTextWrap(false);
 
-  PSSprite.createSprite(150, 32);
+  PSSprite.createSpriteArena(150, 32);
   PSSprite.setTextDatum(TL_DATUM);
   PSSprite.setSwapBytes(true);
   PSSprite.setTextWrap(false);
 
-  SquelchSprite.createSprite(27, 19);
+  SquelchSprite.createSpriteArena(27, 19);
   SquelchSprite.setTextDatum(TL_DATUM);
   SquelchSprite.setSwapBytes(true);
   SquelchSprite.setTextWrap(false);
 
-  FullLineSprite.createSprite(308, 19);
+  FullLineSprite.createSpriteArena(308, 19);
   FullLineSprite.setSwapBytes(true);
   FullLineSprite.setTextWrap(false);
 
-  SignalSprite.createSprite(80, 48);
+  SignalSprite.createSpriteArena(80, 48);
   SignalSprite.setTextColor(PrimaryColor, PrimaryColorSmooth, false);
   SignalSprite.setTextDatum(TR_DATUM);
   SignalSprite.setSwapBytes(true);
