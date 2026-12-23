@@ -2466,7 +2466,7 @@ void ModeButtonPress() {
 }
 
 void ShowStepSize() {
-  if (FineActive()) {                                                                           // The digits are one place to the left of the 100 Hz
+  if (FineActive() || AirFineMode()) {                                                          // The digits are one place to the left of the 100 Hz; VHF AM and NFM look the same
     static const byte marks[][5] = {{222, 175, 144, 113, 82}, {225, 202, 179, 156, 123}, {225, 169, 146, 123, 100}, {225, 179, 156, 133, 100}};
     bool ten = TenHzActive();
     const byte *x = marks[(ten ? 2 : 0) + (band == BAND_AIR ? 1 : 0)];
@@ -2477,7 +2477,7 @@ void ShowStepSize() {
       int from = max((int)x[i], left);
       int to = max((int)x[i], min(left, 95)) + 15;
       if (i) to = min(to, x[i - 1] - 3);                                                        // And clear of the next mark
-      if (to > from) tft.fillRect(from, 38, to - from, 4, (i ? stepsize == i : ten) ? InsignificantColor : GreyoutColor);
+      if (to > from) tft.fillRect(from, 38, to - from, 4, (i ? stepsize == i : ten || AirHundredHz()) ? InsignificantColor : GreyoutColor);
     }
     return;
   }
@@ -2490,6 +2490,9 @@ void ShowStepSize() {
     return;
   }
   if (!advancedRDS) {
+    static const uint16_t names[] = {102, 103, 104, 223};                                       // LW, MW, SW, VHF
+    int left = 70 + tftTextWidth(textUI(names[band - BAND_LW]), 16) + 3;
+    tft.fillRect(left, 38, 245 - left, 4, BackgroundColor);                                     // The marks of the other font are gone then
     tft.fillRect(191, 38, 15, 4, GreyoutColor);
     tft.fillRect(222, 38, 15, 4, GreyoutColor);
     if (band == BAND_AIR) tft.fillRect(113, 38, 15, 4, GreyoutColor); else if (band != BAND_LW && band != BAND_MW) tft.fillRect(129, 38, 15, 4, GreyoutColor);
@@ -2549,7 +2552,7 @@ void Round5K(unsigned int freqAM) {
 }
 
 void RoundStep() {
-  if (FineActive() || KHzActive()) return;                                                      // The step is 100 Hz, 12.5 kHz or 1 kHz then
+  if (FineActive() || KHzActive() || AirHundredHz()) return;                                    // The step is 100 Hz, 12.5 kHz or 1 kHz then
   if (band == BAND_FM) {
     unsigned int freq = frequency;
     switch (fmdefaultstepsize) {
@@ -2637,13 +2640,15 @@ void ButtonPress() {
 
         if (counter - counterold < 1000) {
           if (tunemode == TUNE_MAN) {
-            if ((SSBActive() || band < BAND_GAP) && stepsize == 0 && !finestep) {               // SSB: 100 Hz, 10 Hz, 1 kHz and up. FM: default step, 1 kHz, 10 kHz and up
+            if ((SSBActive() || band < BAND_GAP || AirFineMode()) && stepsize == 0 && !finestep) {   // SSB: 100 Hz, 10 Hz, 1 kHz and up. FM: default step, 1 kHz, 10 kHz and up. VHF AM and NFM: channel, 100 Hz, 1 kHz and up
               finestep = true;
+              AirEnterFine();
             } else {
               stepsize++;
               if (finestep) {
                 finestep = false;
                 if (SSBActive()) radio.SetFreqFine(frequency_AM, radio.fine / 10 * 10);
+                else if (band == BAND_AIR && Demod() == DEMOD_AM) AirLeaveFine();                           // Back to whole kHz
                 if (band < BAND_GAP && KHzShown()) radio.SetFreq(band == BAND_FM ? frequency : frequency_OIRT);
                 ShowFreq(0);
               }
@@ -2691,8 +2696,8 @@ void ButtonPress() {
             }
 #ifdef HAS_AIR_BAND
             if (band == BAND_AIR && tunemode != TUNE_MEM) {                                     // Channel spacing 25 or 8.33 kHz
-              airstepsize = !airstepsize;
-              cueOnOff(airstepsize);
+              if (radio.rds.region == 0) airstepsize = !airstepsize;                            // Outside Europe it stays 25 kHz
+              cueOnOff(Air833());
               EEPROM.writeByte(EE_BYTE_AIRSTEPSIZE, airstepsize);
               EEPROM.commit();
               if (!screenmute) {
@@ -2700,7 +2705,7 @@ void ButtonPress() {
                 FrequencySprite.loadFont(FONT28);
                 FrequencySprite.setTextDatum(TC_DATUM);
                 FrequencySprite.setTextColor(ActiveColor, ActiveColorSmooth, false);
-                FrequencySprite.drawString(airstepsize ? "8.33 kHz" : "25 kHz", 100, 10);
+                FrequencySprite.drawString(Air833() ? "8.33 kHz" : "25 kHz", 100, 10);
                 FrequencySprite.pushSprite(46, 46);
                 FrequencySprite.unloadFont();
                 delay(1000);
@@ -3083,13 +3088,20 @@ void ShowFreq(int mode) {
 
       FrequencySprite.setTextDatum(TR_DATUM);
       FrequencySprite.setTextColor(FreqColor, FreqColorSmooth, false);
-      if (TenHzActive() || (band == BAND_AIR && FineActive())) {                                // More than six digits need a smaller font
+      if (TenHzActive() || (band == BAND_AIR && (FineActive() || AirFineMode()))) {             // More than six digits need a smaller font; VHF AM and NFM have the same
         char digits[4];
         snprintf(digits, sizeof(digits), "%02u", radio.fine);
         if (!TenHzActive()) digits[1] = 0;
+        unsigned int shown = frequency_AM;
+        if (band == BAND_AIR && Demod() == DEMOD_AM && !AirHundredHz()) {                       // SetFreqAIR() tunes 8 as 8.3 kHz and 17 as 16.7 kHz
+          unsigned int part = frequency_AM % FREQ_AIR_CHANNEL;
+          digits[0] = part == 8 ? '3' : part == 17 ? '7' : '0';
+          digits[1] = 0;
+          if (part == 17) shown--;
+        }
         FrequencySprite.unloadFont();
         FrequencySprite.loadFont(FONT48);
-        FrequencySprite.drawString((band == BAND_AIR ? AirFrequencyText(frequency_AM) : String(frequency_AM) + ".") + digits, 198, 10);
+        FrequencySprite.drawString((band == BAND_AIR ? AirFrequencyText(shown) : String(frequency_AM) + ".") + digits, 198, 10);
       } else if (band == BAND_AIR) {
         FrequencySprite.drawString(AirFrequencyText(frequency_AM) + " ", 218, -6);
       } else {
@@ -3107,6 +3119,13 @@ void ShowFreq(int mode) {
 
       FrequencySprite.unloadFont();
       FrequencySprite.pushSprite(46, 46);
+
+      static byte layoutold = 255;                                                              // The marks follow the font: another mode, another number of digits
+      byte layout = (TenHzActive() ? 2 : 0) | (FineActive() || (band == BAND_AIR && AirFineMode()) ? 1 : 0);
+      if (layout != layoutold) {
+        layoutold = layout;
+        ShowStepSize();
+      }
     }
 
     freqold = frequency_AM;
@@ -4193,6 +4212,15 @@ bool TenHzActive() {
   return finestep && stepsize == 0 && tunemode == TUNE_MAN && SSBActive() && !scandxmode;
 }
 
+// VHF: AM and NFM can be tuned in 100 Hz; the AM of LW, MW and SW can not, the tuner has steps of 1 kHz there
+bool AirFineMode() {
+  return band == BAND_AIR && (Demod() == DEMOD_AM || Demod() == DEMOD_NFM);
+}
+
+bool AirHundredHz() {
+  return finestep && stepsize == 0 && tunemode == TUNE_MAN && AirFineMode() && !scandxmode;
+}
+
 void updateBW() {
   if (BWset == 0) {
     if (!BWtune && !freqkeypadtune && !freqBandPicker && !screenmute && !advancedRDS && !afscreen && !rdsstatscreen) {
@@ -4990,20 +5018,44 @@ String AirFrequencyText(unsigned int freq) {
 }
 
 #ifdef HAS_AIR_BAND
-// The channel at or just below a frequency. With 8.33 kHz spacing there are three in every 25 kHz, shown in
-// whole kHz as 0, 8 and 17; the tuner gets 8.3 and 16.7 kHz, see SetFreqAIR().
-unsigned int AirChannel(unsigned int freq) {
-  unsigned int part = freq % FREQ_AIR_CHANNEL;
-  return freq - part + (!airstepsize || part < 8 ? 0 : part < 17 ? 8 : 17);
+// 8.33 kHz channels are only used in Europe: the other regions (USA, Canada) keep the 25 kHz channels
+bool Air833() {
+  return airstepsize && radio.rds.region == 0;
 }
 
-// The manual steps are 5, 10, 100 and 1000 kHz: the tuner has a 5 kHz raster here
+// 100 Hz steps start where the tuner is: an 8.33 kHz carrier is 8.3 or 16.7 kHz above a multiple of 25 kHz, which the
+// fine part holds, so nothing is rounded to a whole kHz by pressing the button
+void AirEnterFine() {
+  if (band != BAND_AIR || Demod() != DEMOD_AM) return;                                          // Whatever the region: the tuner is where it is
+  unsigned int part = frequency_AIR % FREQ_AIR_CHANNEL;
+  if (part != 8 && part != 17) return;
+  if (part == 17) frequency_AIR--;
+  frequency_AM = frequency_AIR;
+  radio.SetFreqAIR(frequency_AIR, part == 8 ? 30 : 70);
+}
+
+// And back to whole kHz: 16.7 kHz is the channel at 17 again
+void AirLeaveFine() {
+  if (frequency_AIR % FREQ_AIR_CHANNEL == 16 && radio.fine == 70) frequency_AIR++;
+  frequency_AM = frequency_AIR;
+  radio.SetFreqAIR(frequency_AIR);
+}
+
+// The channel at or just below a frequency. With 8.33 kHz spacing there are three in every 25 kHz, kept in
+// whole kHz as 0, 8 and 17; the tuner gets 8.3 and 16.7 kHz, see SetFreqAIR(). What is typed or stepped to can be the
+// channel name (5, 10, 15 above a multiple of 25 kHz) or that carrier: both end up on the same channel.
+unsigned int AirChannel(unsigned int freq) {
+  unsigned int part = freq % FREQ_AIR_CHANNEL;
+  return freq - part + (!Air833() || part < 8 ? 0 : part < 13 ? 8 : 17);
+}
+
+// The manual steps are 1, 10, 100 and 1000 kHz, as on the other bands
 void TuneAir(bool up) {
-  static const unsigned int steps[] = {0, FREQ_AIR_STEP, 10, 100, 1000};
+  static const unsigned int steps[] = {0, 1, 10, 100, 1000};
   unsigned int freq = frequency_AIR;
   for (byte i = 0; i < (rotarycounter > 2 ? 2 : 1); i++) {
     if (stepsize > 0 && stepsize < 5) {
-      freq = up ? freq / FREQ_AIR_STEP * FREQ_AIR_STEP + steps[stepsize] : (freq + FREQ_AIR_STEP - 1) / FREQ_AIR_STEP * FREQ_AIR_STEP - steps[stepsize];   // From a 12.5 kHz or SSB frequency back to the raster
+      freq = up ? freq + steps[stepsize] : freq - steps[stepsize];
     } else if (up) {
       unsigned int last = AirChannel(freq);
       while (AirChannel(freq) == last) freq += FREQ_AIR_STEP;
@@ -5037,7 +5089,8 @@ bool AMSignalPresent() {
 // With the automatic step SSB is tuned in 100 Hz (or 10 Hz), five times that when the knob is turned
 // fast, and NFM on the air band in 12.5 kHz
 bool TuneFine(bool up) {
-  if (!FineActive() || stepsize != 0) return false;
+  bool hundred = AirHundredHz() && !seek;                                                       // VHF AM and NFM in 100 Hz
+  if (!(FineActive() || hundred) || stepsize != 0) return false;
   if (SSBActive() && (tunemode != TUNE_MAN || seek)) return false;
   long low, high;
   switch (band) {
@@ -5049,7 +5102,7 @@ bool TuneFine(bool up) {
     default: low = SWLowEdgeSet; high = SWHighEdgeSet; break;
   }
   long freq = frequency_AM * 100L + radio.fine;
-  if (NFMActive()) {
+  if (NFMActive() && !hundred) {
     freq = up ? (freq / 1250 + 1) * 1250 : (freq - 1) / 1250 * 1250;
   } else {
     byte step = (TenHzActive() ? 1 : 10) * (rotarycounter > 2 ? 5 : 1);
@@ -5073,7 +5126,7 @@ bool TuneFine(bool up) {
     default: frequency_SW = frequency_AM; break;
   }
 #ifdef HAS_AIR_BAND
-  if (band == BAND_AIR && !FineActive()) radio.SetFreqAIR(frequency_AM); else
+  if (band == BAND_AIR && !FineActive()) radio.SetFreqAIR(frequency_AM, freq % 100); else
 #endif
     radio.SetFreqFine(frequency_AM, freq % 100);
 #ifdef HAS_AIR_BAND

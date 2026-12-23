@@ -590,7 +590,7 @@ void TEF6686::SetFreqFine(unsigned int frequency, byte hundredths) {
   }
 }
 
-void TEF6686::SetFreqAIR(unsigned int frequency) {
+void TEF6686::SetFreqAIR(unsigned int frequency, int tens) {
   if (demodAIR == DEMOD_WFM) {                                                                  // The FM part of the tuner, which goes up to 210 MHz
     SetFreq(frequency / 10, frequency % 10);
     return;
@@ -605,6 +605,8 @@ void TEF6686::SetFreqAIR(unsigned int frequency) {
   // has steps of 10 kHz, the patch adds the rest in 100 Hz (see microcode/11-vhf-fine-tuning.md).
   unsigned int part = frequency % FREQ_AIR_CHANNEL;
   unsigned int rest = part == 8 ? 83 : part == 17 ? 167 : part * 10;                            // In 100 Hz
+  if (tens >= 0) rest = part * 10 + tens / 10;                                                  // 100 Hz steps: not a channel
+  fine = tens >= 0 ? tens / 10 * 10 : 0;
   unsigned long total = (unsigned long)(frequency - part) * 10 + rest;                          // In 100 Hz
   Tuner_Write_Memory(tunerVersion == 102 ? 0x07FA : 0x17BA, total % 100);
   TuneAM(total / 100);
