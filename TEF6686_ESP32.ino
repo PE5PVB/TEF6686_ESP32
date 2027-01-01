@@ -4378,6 +4378,18 @@ void doBW() {
 // 15 - 22 the modes, 23 - 29 the settings of the mode, 30 OK, in 4 columns. In SSB the filter is always 3 kHz.
 // On FM the filter under the cursor is applied at once, on the AM bands only on a push. A push
 // confirms, saves and closes (except on iMS and EQ); MODE closes and restores what it opened with.
+static void BWSelectorPositionCue() {
+  const byte last = BWSelectorOK();
+  byte count = 0, index = 0;
+  if (!BWSlotUsed(BWsettemp)) return;
+  for (byte i = 1; i <= last; i++) {
+    if (!BWSlotUsed(i)) continue;
+    if (i == BWsettemp) index = count;
+    count++;
+  }
+  cuePosition(index, count);
+}
+
 void BWSelectorOpen() {
   BWsetOpen = BWset;
   memcpy(BWsetsOpen, BWsets, sizeof(BWsets));
@@ -4396,6 +4408,7 @@ void BWSelectorOpen() {
   freq_in = 0;
   BWtune = true;
   cueOpen();
+  BWSelectorPositionCue();
 }
 
 void RetuneAM() {
@@ -4520,10 +4533,12 @@ void BWOptionChange(byte sel) {
     case OPTION_AGC:
       agcFast = !agcFast;
       radio.setSSBAGC(agcFast);
+      cuePosition(agcFast, 2);  // slow / fast
       break;
     case OPTION_PITCH:
       radio.cwPitch = radio.cwPitch >= 1000 ? 400 : radio.cwPitch + 100;
       RetuneAM();
+      cuePosition((radio.cwPitch - 400) / 100, 7);  // 400 to 1000 Hz
       break;
     case OPTION_REVERSE:
       if (CWActive()) {
@@ -4532,18 +4547,22 @@ void BWOptionChange(byte sel) {
       } else {
         rttyReverse = !rttyReverse;
       }
+      cueOnOff(BWOptionActive(OPTION_REVERSE));
       break;
     case OPTION_NR:
       radio.nr = !radio.nr;
+      cueOnOff(radio.nr);
       break;
     case OPTION_SIDE:
       radio.samSide = (radio.samSide + 1) % 3;
       RetuneAM();
+      cuePosition(radio.samSide, 3);  // both / upper / lower
       break;
     case OPTION_SPEED:
       rttyMode = (rttyMode + 1) % 3;
       radio.rttyShift = rttyShifts[rttyMode];
       RetuneAM();
+      cuePosition(rttyMode, 3);
       break;
     case OPTION_SEARCH:                                                                           // On the main screen, where the result shows
       BWSelectorClose(true);
@@ -4704,18 +4723,13 @@ void BWSelectorClose(bool save) {
 
 static void BWSelectorStep(bool up) {
   rotary = 0;
-  byte old = BWsettemp, count = 0, index = 0;
+  byte old = BWsettemp;
   const byte last = BWSelectorOK();
   do BWsettemp = up ? BWsettemp % last + 1 : (BWsettemp + last - 2) % last + 1; while (!BWSlotUsed(BWsettemp));
-  for (byte i = 1; i <= last; i++) {
-    if (!BWSlotUsed(i)) continue;
-    if (i == BWsettemp) index = count;
-    count++;
-  }
   if (band < BAND_GAP) BWSelectorPreview();
   drawBWButton(old, false);
   drawBWButton(BWsettemp, true);
-  cuePosition(index, count);
+  BWSelectorPositionCue();
 }
 
 // Follow the same model-dependent direction as the regular menu and band picker.
